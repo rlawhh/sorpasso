@@ -44,6 +44,8 @@ const MIN_LEG_TIME_SCALE = 0.6;
 const MAX_LEG_TIME_SCALE = 1.8;
 /** How fast one motion blends into the next (higher = quicker switch). */
 const BLEND_RATE_PER_S = 6;
+/** Keep redrawing this long after the clock stops or changes, so turns and blends can finish. */
+const SETTLE_MS = 1000;
 
 type Gait = 'idle' | 'walk' | 'run';
 const GAITS: Gait[] = ['idle', 'walk', 'run'];
@@ -92,6 +94,14 @@ export function createTwinLayer(options: TwinLayerOptions): CustomLayerInterface
   let twins: Twin[] = [];
   let modelHeight = 1;
   let lastFrameMs = performance.now();
+  let redrawUntilMs = 0;
+  let stopListening: (() => void) | undefined;
+
+  /** The map only redraws when asked; ask now and for a short while after. */
+  function keepRedrawing(): void {
+    redrawUntilMs = performance.now() + SETTLE_MS;
+    map.triggerRepaint();
+  }
 
   function buildTwins(gltf: GLTF): void {
     modelHeight = new THREE.Box3().setFromObject(gltf.scene).getSize(new THREE.Vector3()).y || 1;
@@ -115,7 +125,7 @@ export function createTwinLayer(options: TwinLayerOptions): CustomLayerInterface
       const weights = { idle: 1, walk: 0, run: 0 };
       return { root, mixer, actions, weights, run, points, headings, heading: headings[0] };
     });
-    map.triggerRepaint();
+    keepRedrawing();
   }
 
   /** Metres east (x) and south (z) of the origin. */
@@ -140,9 +150,14 @@ export function createTwinLayer(options: TwinLayerOptions): CustomLayerInterface
       map = addedTo;
       renderer = new THREE.WebGLRenderer({ canvas: map.getCanvas(), context: gl, antialias: true });
       renderer.autoClear = false;
+      stopListening = options.clock.onChange(keepRedrawing);
       new GLTFLoader().loadAsync(options.modelUrl).then(buildTwins, (error: unknown) => {
         console.error('분신 모델을 불러오지 못했어요.', error);
       });
+    },
+
+    onRemove() {
+      stopListening?.();
     },
 
     render(_gl: WebGLRenderingContext | WebGL2RenderingContext, args: CustomRenderMethodInput) {
@@ -172,7 +187,9 @@ export function createTwinLayer(options: TwinLayerOptions): CustomLayerInterface
         .multiply(sceneToMercator);
       renderer.resetState();
       renderer.render(scene, camera);
-      map.triggerRepaint();
+      // Redraw the whole map only while something moves: playing, or settling after a change.
+      if (options.clock.playing) redrawUntilMs = nowMs + SETTLE_MS;
+      if (nowMs < redrawUntilMs) map.triggerRepaint();
     },
   };
 }
