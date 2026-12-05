@@ -65,6 +65,19 @@ interface Twin {
 }
 
 /**
+ * Adds the avatars to a map whose style has loaded (call it from the map's 'load' event).
+ * On phones MapLibre rebuilds its style when the tab comes back from the background (lost WebGL context or
+ * restarted workers) and drops custom layers then, so add the avatars again whenever a style loads.
+ */
+export function addTwinLayer(map: Map, options: TwinLayerOptions): void {
+  const add = () => {
+    if (!map.getLayer(options.id)) map.addLayer(createTwinLayer(options));
+  };
+  add();
+  map.on('style.load', add);
+}
+
+/**
  * A MapLibre custom layer that draws Three.js avatars on the map.
  * Positions are kept in metres around the first run's start point, so small moves stay precise.
  */
