@@ -34,9 +34,26 @@ const MIN_HEADING_MOVE_M = 0.5;
 /** How fast the body turns toward the running direction (higher = snappier). */
 const TURN_RATE_PER_S = 8;
 
+/** Speeds (m/s) where the avatar switches from standing to walking, and from walking to running (8:20/km). */
+const STAND_MAX_SPEED = 0.5;
+const WALK_MAX_SPEED = 2.0;
+/** Speeds at which the walk and run clips look natural at time scale 1. Tune these per model. */
+const WALK_CLIP_SPEED = 1.4;
+const RUN_CLIP_SPEED = 3.0;
+const MIN_LEG_TIME_SCALE = 0.6;
+const MAX_LEG_TIME_SCALE = 1.8;
+/** How fast one motion blends into the next (higher = quicker switch). */
+const BLEND_RATE_PER_S = 6;
+
+type Gait = 'idle' | 'walk' | 'run';
+const GAITS: Gait[] = ['idle', 'walk', 'run'];
+
 interface Twin {
   root: THREE.Object3D;
   mixer: THREE.AnimationMixer;
+  /** Missing when the model has no clip of that name. */
+  actions: Record<Gait, THREE.AnimationAction | undefined>;
+  weights: Record<Gait, number>;
   run: TwinSample[];
   /** Scene position of each second of the run. */
   points: THREE.Vector3[];
@@ -74,7 +91,6 @@ export function createTwinLayer(options: TwinLayerOptions): CustomLayerInterface
 
   function buildTwins(gltf: GLTF): void {
     modelHeight = new THREE.Box3().setFromObject(gltf.scene).getSize(new THREE.Vector3()).y || 1;
-    const idleClip = findClip(gltf.animations, 'idle');
     twins = options.runs.map((run) => {
       const root = SkeletonUtils.clone(gltf.scene);
       root.traverse((node) => {
@@ -83,9 +99,16 @@ export function createTwinLayer(options: TwinLayerOptions): CustomLayerInterface
       });
       scene.add(root);
       const mixer = new THREE.AnimationMixer(root);
-      if (idleClip) mixer.clipAction(idleClip).play();
+      const actions = {} as Twin['actions'];
+      for (const gait of GAITS) {
+        const clip = findClip(gltf.animations, gait);
+        // All three play at once; their weights decide what is visible.
+        actions[gait] = clip ? mixer.clipAction(clip).play() : undefined;
+        actions[gait]?.setEffectiveWeight(gait === 'idle' ? 1 : 0);
+      }
       const points = run.map(toScene);
-      return { root, mixer, run, points, heading: firstHeading(points) };
+      const weights = { idle: 1, walk: 0, run: 0 };
+      return { root, mixer, actions, weights, run, points, heading: firstHeading(points) };
     });
     map.triggerRepaint();
   }
@@ -126,12 +149,16 @@ export function createTwinLayer(options: TwinLayerOptions): CustomLayerInterface
       const seconds = options.clock.now();
       const scale = avatarScale();
       const turn = 1 - Math.exp(-TURN_RATE_PER_S * frameSeconds);
+      const blend = 1 - Math.exp(-BLEND_RATE_PER_S * frameSeconds);
+      // Legs never move faster than real time: at x10 playback the avatar glides, it doesn't sprint frantically.
+      const legSeconds = options.clock.playing ? frameSeconds * Math.min(options.clock.rate, 1) : 0;
       for (const twin of twins) {
         positionAt(twin.points, seconds, twin.root.position);
         twin.heading = turnToward(twin.heading, headingAt(twin.points, seconds, twin.heading), turn);
         twin.root.rotation.y = twin.heading;
         twin.root.scale.setScalar(scale);
-        twin.mixer.update(frameSeconds);
+        setGait(twin, speedAt(twin.run, seconds), blend);
+        twin.mixer.update(legSeconds);
       }
 
       camera.projectionMatrix = new THREE.Matrix4()
@@ -142,6 +169,30 @@ export function createTwinLayer(options: TwinLayerOptions): CustomLayerInterface
       map.triggerRepaint();
     },
   };
+}
+
+/** Blends toward standing, walking or running for this speed, and matches leg speed to it. */
+function setGait(twin: Twin, speed: number, blend: number): void {
+  const target: Gait = speed < STAND_MAX_SPEED ? 'idle' : speed < WALK_MAX_SPEED ? 'walk' : 'run';
+  for (const gait of GAITS) {
+    twin.weights[gait] += ((gait === target ? 1 : 0) - twin.weights[gait]) * blend;
+    twin.actions[gait]?.setEffectiveWeight(twin.weights[gait]);
+  }
+  twin.actions.walk?.setEffectiveTimeScale(legTimeScale(speed / WALK_CLIP_SPEED));
+  twin.actions.run?.setEffectiveTimeScale(legTimeScale(speed / RUN_CLIP_SPEED));
+}
+
+function legTimeScale(ratio: number): number {
+  return Math.min(Math.max(ratio, MIN_LEG_TIME_SCALE), MAX_LEG_TIME_SCALE);
+}
+
+/** Speed (m/s) between the two samples around `seconds`. */
+function speedAt(run: TwinSample[], seconds: number): number {
+  const last = run.length - 1;
+  const t = Math.min(Math.max(seconds, 0), last);
+  const i = Math.floor(t);
+  if (i >= last) return run[last].speed;
+  return run[i].speed + (run[i + 1].speed - run[i].speed) * (t - i);
 }
 
 /** Position between the two samples around `seconds`, written into `out`. */
