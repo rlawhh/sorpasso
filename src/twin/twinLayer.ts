@@ -67,8 +67,10 @@ interface Twin {
  * Positions are kept in metres around the first run's start point, so small moves stay precise.
  */
 export function createTwinLayer(options: TwinLayerOptions): CustomLayerInterface {
-  const firstPoint = options.runs[0]?.[0];
-  if (!firstPoint) throw new Error('분신을 띄우려면 기록이 하나 이상 필요해요.');
+  if (options.runs.length === 0 || options.runs.some((run) => run.length === 0)) {
+    throw new Error('분신을 띄우려면 비어 있지 않은 기록이 하나 이상 필요해요.');
+  }
+  const firstPoint = options.runs[0][0];
 
   const origin = MercatorCoordinate.fromLngLat([firstPoint.lng, firstPoint.lat]);
   const metreInMercator = origin.meterInMercatorCoordinateUnits();
