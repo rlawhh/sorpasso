@@ -8,6 +8,7 @@ export class PlayClock {
   private running = false;
   private speed = 1;
   private readonly durationSeconds: number;
+  private readonly listeners = new Set<() => void>();
 
   constructor(durationSeconds: number) {
     this.durationSeconds = durationSeconds;
@@ -35,21 +36,35 @@ export class PlayClock {
     if (this.baseSeconds >= this.durationSeconds) this.baseSeconds = 0;
     this.baseWallMs = performance.now();
     this.running = true;
+    this.changed();
   }
 
   pause(): void {
     this.pauseAt(this.now());
+    this.changed();
   }
 
   /** Playback speed, e.g. 1 = real time, 10 = ten times faster. */
   setRate(rate: number): void {
     this.rebase();
     this.speed = rate;
+    this.changed();
   }
 
   seek(seconds: number): void {
     this.baseSeconds = Math.min(Math.max(seconds, 0), this.durationSeconds);
     this.baseWallMs = performance.now();
+    this.changed();
+  }
+
+  /** Calls `listener` after play, pause, seek or a speed change. Returns a function that stops listening. */
+  onChange(listener: () => void): () => void {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  }
+
+  private changed(): void {
+    for (const listener of this.listeners) listener();
   }
 
   private pauseAt(seconds: number): void {
