@@ -186,12 +186,12 @@ function legTimeScale(ratio: number): number {
   return Math.min(Math.max(ratio, MIN_LEG_TIME_SCALE), MAX_LEG_TIME_SCALE);
 }
 
-/** Speed (m/s) between the two samples around `seconds`. */
+/** Speed (m/s) between the two samples around `seconds`. 0 once the run is over, so a finished runner stands. */
 function speedAt(run: TwinSample[], seconds: number): number {
   const last = run.length - 1;
-  const t = Math.min(Math.max(seconds, 0), last);
+  if (seconds >= last) return 0;
+  const t = Math.max(seconds, 0);
   const i = Math.floor(t);
-  if (i >= last) return run[last].speed;
   return run[i].speed + (run[i + 1].speed - run[i].speed) * (t - i);
 }
 
