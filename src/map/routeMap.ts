@@ -28,9 +28,13 @@ export function createRouteMap(container: HTMLElement, route: LngLat[]): Map {
     container,
     style: MAP_STYLE_URL,
     bounds,
-    // pitch goes here (not as a top-level option) so the first fit already accounts for the tilt.
     fitBoundsOptions: { padding: EDGE_PADDING_PX, pitch: TILT_DEGREES },
   });
+  // fitBounds tilts the map but picks the zoom as if it were flat, so the near edge can be cut off.
+  // Zoom out until the four corners of the route's box are on screen.
+  for (let step = 0; step < 40 && !cornersOnScreen(map, bounds); step++) {
+    map.setZoom(map.getZoom() - 0.25);
+  }
 
   map.on('load', () => {
     map.addSource(ROUTE_SOURCE_ID, {
@@ -51,4 +55,15 @@ export function createRouteMap(container: HTMLElement, route: LngLat[]): Map {
   });
 
   return map;
+}
+
+/** True when all four corners of the box sit inside the map view, with the edge padding kept free. */
+function cornersOnScreen(map: Map, bounds: LngLatBounds): boolean {
+  const width = map.getContainer().clientWidth;
+  const height = map.getContainer().clientHeight;
+  const corners = [bounds.getNorthWest(), bounds.getNorthEast(), bounds.getSouthEast(), bounds.getSouthWest()];
+  return corners.every((corner) => {
+    const { x, y } = map.project(corner);
+    return x >= EDGE_PADDING_PX && x <= width - EDGE_PADDING_PX && y >= EDGE_PADDING_PX && y <= height - EDGE_PADDING_PX;
+  });
 }
