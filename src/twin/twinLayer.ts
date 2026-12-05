@@ -57,6 +57,8 @@ interface Twin {
   run: TwinSample[];
   /** Scene position of each second of the run. */
   points: THREE.Vector3[];
+  /** Running direction of each second, worked out from the data alone (not from what was played before). */
+  headings: number[];
   heading: number;
 }
 
@@ -107,8 +109,9 @@ export function createTwinLayer(options: TwinLayerOptions): CustomLayerInterface
         actions[gait]?.setEffectiveWeight(gait === 'idle' ? 1 : 0);
       }
       const points = run.map(toScene);
+      const headings = headingPerSecond(points);
       const weights = { idle: 1, walk: 0, run: 0 };
-      return { root, mixer, actions, weights, run, points, heading: firstHeading(points) };
+      return { root, mixer, actions, weights, run, points, headings, heading: headings[0] };
     });
     map.triggerRepaint();
   }
@@ -154,7 +157,8 @@ export function createTwinLayer(options: TwinLayerOptions): CustomLayerInterface
       const legSeconds = options.clock.playing ? frameSeconds * Math.min(options.clock.rate, 1) : 0;
       for (const twin of twins) {
         positionAt(twin.points, seconds, twin.root.position);
-        twin.heading = turnToward(twin.heading, headingAt(twin.points, seconds, twin.heading), turn);
+        const second = Math.min(Math.max(Math.round(seconds), 0), twin.headings.length - 1);
+        twin.heading = turnToward(twin.heading, headingAt(twin.points, seconds, twin.headings[second]), turn);
         twin.root.rotation.y = twin.heading;
         twin.root.scale.setScalar(scale);
         setGait(twin, speedAt(twin.run, seconds), blend);
@@ -224,6 +228,17 @@ function firstHeading(points: THREE.Vector3[]): number {
     if (!Number.isNaN(heading)) return heading;
   }
   return 0;
+}
+
+/** Direction for every second; while standing, the direction carries over from the last move in the data. */
+function headingPerSecond(points: THREE.Vector3[]): number[] {
+  const headings: number[] = [];
+  let previous = firstHeading(points);
+  for (let second = 0; second < points.length; second++) {
+    previous = headingAt(points, second, previous);
+    headings.push(previous);
+  }
+  return headings;
 }
 
 /** Moves an angle part of the way toward a target, along the shorter way round. */
