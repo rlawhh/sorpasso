@@ -61,6 +61,8 @@ export function createRouteMap(container: HTMLElement, route: LngLat[]): Map {
 function cornersOnScreen(map: Map, bounds: LngLatBounds): boolean {
   const width = map.getContainer().clientWidth;
   const height = map.getContainer().clientHeight;
+  // Hidden or tiny container: there is no screen to fit into, so don't zoom out for nothing.
+  if (width <= 2 * EDGE_PADDING_PX || height <= 2 * EDGE_PADDING_PX) return true;
   const corners = [bounds.getNorthWest(), bounds.getNorthEast(), bounds.getSouthEast(), bounds.getSouthWest()];
   return corners.every((corner) => {
     const { x, y } = map.project(corner);
