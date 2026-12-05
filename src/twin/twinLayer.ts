@@ -148,7 +148,8 @@ export function createTwinLayer(options: TwinLayerOptions): CustomLayerInterface
 
     onAdd(addedTo: Map, gl: WebGLRenderingContext | WebGL2RenderingContext) {
       map = addedTo;
-      renderer = new THREE.WebGLRenderer({ canvas: map.getCanvas(), context: gl, antialias: true });
+      // Three draws into MapLibre's own context, so edge smoothing (MSAA) is MapLibre's setting, not Three's.
+      renderer = new THREE.WebGLRenderer({ canvas: map.getCanvas(), context: gl });
       renderer.autoClear = false;
       stopListening = options.clock.onChange(keepRedrawing);
       new GLTFLoader().loadAsync(options.modelUrl).then(buildTwins, (error: unknown) => {
