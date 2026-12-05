@@ -1,4 +1,4 @@
-import { LngLatBounds, Map, setWorkerUrl } from 'maplibre-gl';
+import { LngLatBounds, Map, setWorkerUrl, type StyleSpecification } from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 
@@ -7,6 +7,13 @@ setWorkerUrl(workerUrl);
 
 /** OpenFreeMap: free vector map tiles, no API key needed. */
 export const MAP_STYLE_URL = 'https://tiles.openfreemap.org/styles/liberty';
+
+/** Used when the map style can't be fetched: no streets, but the route and avatars can still be drawn on it. */
+const PLAIN_STYLE: StyleSpecification = {
+  version: 8,
+  sources: {},
+  layers: [{ id: 'plain-background', type: 'background', paint: { 'background-color': '#e9ece6' } }],
+};
 
 /** One route point as [longitude, latitude] (GeoJSON order). */
 export type LngLat = [number, number];
@@ -35,6 +42,18 @@ export function createRouteMap(container: HTMLElement, route: LngLat[]): Map {
   for (let step = 0; step < 40 && !cornersOnScreen(map, bounds); step++) {
     map.setZoom(map.getZoom() - 0.25);
   }
+
+  // If the style can't be fetched (OpenFreeMap down, offline, wifi blocking it), 'load' never fires and the
+  // screen stays empty. Errors before 'style.load' can only come from that fetch, so switch to the plain style.
+  // An 'error' listener stops MapLibre's own logging, so log every error here.
+  let styleSettled = false;
+  map.once('style.load', () => (styleSettled = true));
+  map.on('error', (event) => {
+    console.error(event.error);
+    if (styleSettled) return;
+    styleSettled = true;
+    map.setStyle(PLAIN_STYLE, { diff: false });
+  });
 
   map.on('load', () => {
     map.addSource(ROUTE_SOURCE_ID, {
