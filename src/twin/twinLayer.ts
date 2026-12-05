@@ -27,10 +27,20 @@ const EARTH_CIRCUMFERENCE_M = 40075016.686;
 /** MapLibre's world is 512 px wide at zoom 0. */
 const WORLD_SIZE_AT_ZOOM_0_PX = 512;
 
+/** Look this many seconds back and ahead to get the running direction; smooths out GPS jitter. */
+const HEADING_WINDOW_S = 2;
+/** Below this move inside the heading window, keep the last direction instead of spinning in place. */
+const MIN_HEADING_MOVE_M = 0.5;
+/** How fast the body turns toward the running direction (higher = snappier). */
+const TURN_RATE_PER_S = 8;
+
 interface Twin {
   root: THREE.Object3D;
   mixer: THREE.AnimationMixer;
   run: TwinSample[];
+  /** Scene position of each second of the run. */
+  points: THREE.Vector3[];
+  heading: number;
 }
 
 /**
@@ -74,7 +84,8 @@ export function createTwinLayer(options: TwinLayerOptions): CustomLayerInterface
       scene.add(root);
       const mixer = new THREE.AnimationMixer(root);
       if (idleClip) mixer.clipAction(idleClip).play();
-      return { root, mixer, run };
+      const points = run.map(toScene);
+      return { root, mixer, run, points, heading: firstHeading(points) };
     });
     map.triggerRepaint();
   }
@@ -112,9 +123,13 @@ export function createTwinLayer(options: TwinLayerOptions): CustomLayerInterface
       lastFrameMs = nowMs;
       if (twins.length === 0) return;
 
+      const seconds = options.clock.now();
       const scale = avatarScale();
+      const turn = 1 - Math.exp(-TURN_RATE_PER_S * frameSeconds);
       for (const twin of twins) {
-        twin.root.position.copy(toScene(twin.run[0]));
+        positionAt(twin.points, seconds, twin.root.position);
+        twin.heading = turnToward(twin.heading, headingAt(twin.points, seconds, twin.heading), turn);
+        twin.root.rotation.y = twin.heading;
         twin.root.scale.setScalar(scale);
         twin.mixer.update(frameSeconds);
       }
@@ -127,6 +142,43 @@ export function createTwinLayer(options: TwinLayerOptions): CustomLayerInterface
       map.triggerRepaint();
     },
   };
+}
+
+/** Position between the two samples around `seconds`, written into `out`. */
+function positionAt(points: THREE.Vector3[], seconds: number, out: THREE.Vector3): THREE.Vector3 {
+  const last = points.length - 1;
+  const t = Math.min(Math.max(seconds, 0), last);
+  const i = Math.min(Math.floor(t), last - 1);
+  if (i < 0) return out.copy(points[0]);
+  return out.lerpVectors(points[i], points[i + 1], t - i);
+}
+
+/**
+ * Body rotation (Three.js Y angle) for the running direction around `seconds`.
+ * The model faces +Z; in the scene +X is east and +Z is south, so the angle is atan2(east, south).
+ */
+function headingAt(points: THREE.Vector3[], seconds: number, fallback: number): number {
+  const behind = positionAt(points, seconds - HEADING_WINDOW_S, new THREE.Vector3());
+  const ahead = positionAt(points, seconds + HEADING_WINDOW_S, new THREE.Vector3());
+  const dx = ahead.x - behind.x;
+  const dz = ahead.z - behind.z;
+  if (Math.hypot(dx, dz) < MIN_HEADING_MOVE_M) return fallback;
+  return Math.atan2(dx, dz);
+}
+
+/** Direction of the first real move, so an avatar standing at the start already faces the way it will run. */
+function firstHeading(points: THREE.Vector3[]): number {
+  for (let second = 0; second < points.length; second++) {
+    const heading = headingAt(points, second, Number.NaN);
+    if (!Number.isNaN(heading)) return heading;
+  }
+  return 0;
+}
+
+/** Moves an angle part of the way toward a target, along the shorter way round. */
+function turnToward(current: number, target: number, amount: number): number {
+  const diff = Math.atan2(Math.sin(target - current), Math.cos(target - current));
+  return current + diff * amount;
 }
 
 /** Finds an animation by name, ignoring case (models name them "Idle", "idle", ...). */
