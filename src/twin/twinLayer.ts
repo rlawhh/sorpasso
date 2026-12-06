@@ -356,10 +356,15 @@ function turnToward(current: number, target: number, amount: number): number {
   return current + diff * amount;
 }
 
-/** Finds an animation by name, ignoring case (models name them "Idle", "idle", ...). */
+/**
+ * Finds an animation by name, ignoring case and the armature prefix
+ * (models name them "Idle", "idle", "CharacterArmature|Idle", ...).
+ */
 function findClip(
   clips: THREE.AnimationClip[],
   name: string,
 ): THREE.AnimationClip | undefined {
-  return clips.find((clip) => clip.name.toLowerCase() === name);
+  return clips.find(
+    (clip) => clip.name.toLowerCase().replace(/^.*\|/, '') === name,
+  );
 }
