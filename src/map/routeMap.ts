@@ -1,4 +1,9 @@
-import { LngLatBounds, Map, setWorkerUrl, type StyleSpecification } from 'maplibre-gl';
+import {
+  LngLatBounds,
+  Map,
+  setWorkerUrl,
+  type StyleSpecification,
+} from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 
@@ -12,7 +17,13 @@ export const MAP_STYLE_URL = 'https://tiles.openfreemap.org/styles/liberty';
 const PLAIN_STYLE: StyleSpecification = {
   version: 8,
   sources: {},
-  layers: [{ id: 'plain-background', type: 'background', paint: { 'background-color': '#e9ece6' } }],
+  layers: [
+    {
+      id: 'plain-background',
+      type: 'background',
+      paint: { 'background-color': '#e9ece6' },
+    },
+  ],
 };
 
 /** One route point as [longitude, latitude] (GeoJSON order). */
@@ -35,7 +46,10 @@ export function createRouteMap(container: HTMLElement, route: LngLat[][]): Map {
   }
 
   const points = route.flat();
-  const bounds = points.reduce((box, point) => box.extend(point), new LngLatBounds(points[0], points[0]));
+  const bounds = points.reduce(
+    (box, point) => box.extend(point),
+    new LngLatBounds(points[0], points[0]),
+  );
 
   const map = new Map({
     container,
@@ -87,10 +101,21 @@ function cornersOnScreen(map: Map, bounds: LngLatBounds): boolean {
   const width = map.getContainer().clientWidth;
   const height = map.getContainer().clientHeight;
   // Hidden or tiny container: there is no screen to fit into, so don't zoom out for nothing.
-  if (width <= 2 * EDGE_PADDING_PX || height <= 2 * EDGE_PADDING_PX) return true;
-  const corners = [bounds.getNorthWest(), bounds.getNorthEast(), bounds.getSouthEast(), bounds.getSouthWest()];
+  if (width <= 2 * EDGE_PADDING_PX || height <= 2 * EDGE_PADDING_PX)
+    return true;
+  const corners = [
+    bounds.getNorthWest(),
+    bounds.getNorthEast(),
+    bounds.getSouthEast(),
+    bounds.getSouthWest(),
+  ];
   return corners.every((corner) => {
     const { x, y } = map.project(corner);
-    return x >= EDGE_PADDING_PX && x <= width - EDGE_PADDING_PX && y >= EDGE_PADDING_PX && y <= height - EDGE_PADDING_PX;
+    return (
+      x >= EDGE_PADDING_PX &&
+      x <= width - EDGE_PADDING_PX &&
+      y >= EDGE_PADDING_PX &&
+      y <= height - EDGE_PADDING_PX
+    );
   });
 }
