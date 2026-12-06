@@ -24,6 +24,8 @@ export interface TwinLayerOptions {
   /** One run per avatar, all driven by the same clock. */
   runs: TwinSample[][];
   clock: PlayClock;
+  /** Called once per avatar copy before it is shown, e.g. to paint its clothes. */
+  dress?: (avatar: THREE.Object3D, index: number) => void;
 }
 
 /** How tall an avatar looks on screen. A real-size person would be a dot at running-map zoom levels. */
@@ -151,8 +153,9 @@ export function createTwinLayer(
     modelHeight =
       new THREE.Box3().setFromObject(gltf.scene).getSize(new THREE.Vector3())
         .y || 1;
-    twins = options.runs.map((run) => {
+    twins = options.runs.map((run, index) => {
       const root = SkeletonUtils.clone(gltf.scene);
+      options.dress?.(root, index);
       root.traverse((node) => {
         // Skinned meshes move away from their bind-pose bounds, so culling would wrongly hide them.
         node.frustumCulled = false;
