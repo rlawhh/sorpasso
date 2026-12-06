@@ -42,11 +42,19 @@ const TURN_RATE_PER_S = 8;
 /** Speeds (m/s) where the avatar switches from standing to walking, and from walking to running (8:20/km). */
 const STAND_MAX_SPEED = 0.5;
 const WALK_MAX_SPEED = 2.0;
-/** Speeds at which the walk and run clips look natural at time scale 1. Tune these per model. */
-const WALK_CLIP_SPEED = 1.4;
-const RUN_CLIP_SPEED = 3.0;
-const MIN_LEG_TIME_SCALE = 0.6;
-const MAX_LEG_TIME_SCALE = 1.8;
+/**
+ * Leg speed: a clip plays at time scale (speed / clip speed), kept between the limits below. Tune per model.
+ * Kenney Mini Characters: walk cycle 0.667 s, sprint cycle 0.5 s. These give about 1.8 steps/s at 1.4 m/s
+ * and 2.8 steps/s at 3 m/s, close to real walking and running cadence.
+ */
+const WALK_CLIP_SPEED = 2.3;
+const RUN_CLIP_SPEED = 4.3;
+/**
+ * Leg speed limits, so very slow or very fast records don't make the legs crawl or blur.
+ * The top limit caps running at about 3.2 steps/s (192 a minute), a fast but real cadence.
+ */
+const MIN_LEG_TIME_SCALE = 0.55;
+const MAX_LEG_TIME_SCALE = 0.8;
 /** How fast one motion blends into the next (higher = quicker switch). */
 const BLEND_RATE_PER_S = 6;
 /** Keep redrawing this long after the clock stops or changes, so turns and blends can finish. */
@@ -54,6 +62,12 @@ const SETTLE_MS = 1000;
 
 type Gait = 'idle' | 'walk' | 'run';
 const GAITS: Gait[] = ['idle', 'walk', 'run'];
+/** Clip names tried for each motion, in order. Kenney calls running "sprint". */
+const CLIP_NAMES: Record<Gait, string[]> = {
+  idle: ['idle'],
+  walk: ['walk'],
+  run: ['run', 'sprint'],
+};
 
 interface Twin {
   root: THREE.Object3D;
@@ -147,7 +161,9 @@ export function createTwinLayer(
       const mixer = new THREE.AnimationMixer(root);
       const actions = {} as Twin['actions'];
       for (const gait of GAITS) {
-        const clip = findClip(gltf.animations, gait);
+        const clip = CLIP_NAMES[gait]
+          .map((name) => findClip(gltf.animations, name))
+          .find((found) => found !== undefined);
         // All three play at once; their weights decide what is visible.
         actions[gait] = clip ? mixer.clipAction(clip).play() : undefined;
         actions[gait]?.setEffectiveWeight(gait === 'idle' ? 1 : 0);
