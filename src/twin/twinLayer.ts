@@ -272,6 +272,8 @@ export function createTwinLayer(
         .fromArray(args.defaultProjectionData.mainMatrix)
         .multiply(sceneToMercator);
       renderer.resetState();
+      // Avatars are the point of the screen: draw them over 3D buildings instead of hiding them behind.
+      renderer.clearDepth();
       renderer.render(scene, camera);
       // Redraw the whole map only while something moves: playing, or settling after a change.
       if (options.clock.playing) redrawUntilMs = nowMs + SETTLE_MS;
