@@ -1,4 +1,9 @@
-import { MercatorCoordinate, type CustomLayerInterface, type CustomRenderMethodInput, type Map } from 'maplibre-gl';
+import {
+  MercatorCoordinate,
+  type CustomLayerInterface,
+  type CustomRenderMethodInput,
+  type Map,
+} from 'maplibre-gl';
 import * as THREE from 'three';
 import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
@@ -81,18 +86,30 @@ export function addTwinLayer(map: Map, options: TwinLayerOptions): void {
  * A MapLibre custom layer that draws Three.js avatars on the map.
  * Positions are kept in metres around the first run's start point, so small moves stay precise.
  */
-export function createTwinLayer(options: TwinLayerOptions): CustomLayerInterface {
-  if (options.runs.length === 0 || options.runs.some((run) => run.length === 0)) {
-    throw new Error('분신을 띄우려면 비어 있지 않은 기록이 하나 이상 필요해요.');
+export function createTwinLayer(
+  options: TwinLayerOptions,
+): CustomLayerInterface {
+  if (
+    options.runs.length === 0 ||
+    options.runs.some((run) => run.length === 0)
+  ) {
+    throw new Error(
+      '분신을 띄우려면 비어 있지 않은 기록이 하나 이상 필요해요.',
+    );
   }
   const firstPoint = options.runs[0][0];
 
-  const origin = MercatorCoordinate.fromLngLat([firstPoint.lng, firstPoint.lat]);
+  const origin = MercatorCoordinate.fromLngLat([
+    firstPoint.lng,
+    firstPoint.lat,
+  ]);
   const metreInMercator = origin.meterInMercatorCoordinateUnits();
   // Three.js is Y-up; MapLibre's world is Z-up with Y pointing south.
   const sceneToMercator = new THREE.Matrix4()
     .makeTranslation(origin.x, origin.y, origin.z)
-    .scale(new THREE.Vector3(metreInMercator, -metreInMercator, metreInMercator))
+    .scale(
+      new THREE.Vector3(metreInMercator, -metreInMercator, metreInMercator),
+    )
     .multiply(new THREE.Matrix4().makeRotationX(Math.PI / 2));
 
   const scene = new THREE.Scene();
@@ -117,7 +134,9 @@ export function createTwinLayer(options: TwinLayerOptions): CustomLayerInterface
   }
 
   function buildTwins(gltf: GLTF): void {
-    modelHeight = new THREE.Box3().setFromObject(gltf.scene).getSize(new THREE.Vector3()).y || 1;
+    modelHeight =
+      new THREE.Box3().setFromObject(gltf.scene).getSize(new THREE.Vector3())
+        .y || 1;
     twins = options.runs.map((run) => {
       const root = SkeletonUtils.clone(gltf.scene);
       root.traverse((node) => {
@@ -136,7 +155,16 @@ export function createTwinLayer(options: TwinLayerOptions): CustomLayerInterface
       const points = run.map(toScene);
       const headings = headingPerSecond(points);
       const weights = { idle: 1, walk: 0, run: 0 };
-      return { root, mixer, actions, weights, run, points, headings, heading: headings[0] };
+      return {
+        root,
+        mixer,
+        actions,
+        weights,
+        run,
+        points,
+        headings,
+        heading: headings[0],
+      };
     });
     keepRedrawing();
   }
@@ -144,14 +172,22 @@ export function createTwinLayer(options: TwinLayerOptions): CustomLayerInterface
   /** Metres east (x) and south (z) of the origin. */
   function toScene(sample: TwinSample): THREE.Vector3 {
     const point = MercatorCoordinate.fromLngLat([sample.lng, sample.lat]);
-    return new THREE.Vector3((point.x - origin.x) / metreInMercator, 0, (point.y - origin.y) / metreInMercator);
+    return new THREE.Vector3(
+      (point.x - origin.x) / metreInMercator,
+      0,
+      (point.y - origin.y) / metreInMercator,
+    );
   }
 
   /** Scale that keeps avatars about AVATAR_SCREEN_HEIGHT_PX tall at the current zoom, never below real size. */
   function avatarScale(): number {
     const latRad = (firstPoint.lat * Math.PI) / 180;
-    const metresPerPx = (EARTH_CIRCUMFERENCE_M * Math.cos(latRad)) / (WORLD_SIZE_AT_ZOOM_0_PX * 2 ** map.getZoom());
-    return Math.max(AVATAR_SCREEN_HEIGHT_PX * metresPerPx, modelHeight) / modelHeight;
+    const metresPerPx =
+      (EARTH_CIRCUMFERENCE_M * Math.cos(latRad)) /
+      (WORLD_SIZE_AT_ZOOM_0_PX * 2 ** map.getZoom());
+    return (
+      Math.max(AVATAR_SCREEN_HEIGHT_PX * metresPerPx, modelHeight) / modelHeight
+    );
   }
 
   return {
@@ -162,19 +198,27 @@ export function createTwinLayer(options: TwinLayerOptions): CustomLayerInterface
     onAdd(addedTo: Map, gl: WebGLRenderingContext | WebGL2RenderingContext) {
       map = addedTo;
       // Three draws into MapLibre's own context, so edge smoothing (MSAA) is MapLibre's setting, not Three's.
-      renderer = new THREE.WebGLRenderer({ canvas: map.getCanvas(), context: gl });
+      renderer = new THREE.WebGLRenderer({
+        canvas: map.getCanvas(),
+        context: gl,
+      });
       renderer.autoClear = false;
       stopListening = options.clock.onChange(keepRedrawing);
-      new GLTFLoader().loadAsync(options.modelUrl).then(buildTwins, (error: unknown) => {
-        console.error('분신 모델을 불러오지 못했어요.', error);
-      });
+      new GLTFLoader()
+        .loadAsync(options.modelUrl)
+        .then(buildTwins, (error: unknown) => {
+          console.error('분신 모델을 불러오지 못했어요.', error);
+        });
     },
 
     onRemove() {
       stopListening?.();
     },
 
-    render(_gl: WebGLRenderingContext | WebGL2RenderingContext, args: CustomRenderMethodInput) {
+    render(
+      _gl: WebGLRenderingContext | WebGL2RenderingContext,
+      args: CustomRenderMethodInput,
+    ) {
       const nowMs = performance.now();
       const frameSeconds = Math.min((nowMs - lastFrameMs) / 1000, 0.1);
       lastFrameMs = nowMs;
@@ -185,11 +229,20 @@ export function createTwinLayer(options: TwinLayerOptions): CustomLayerInterface
       const turn = 1 - Math.exp(-TURN_RATE_PER_S * frameSeconds);
       const blend = 1 - Math.exp(-BLEND_RATE_PER_S * frameSeconds);
       // Legs never move faster than real time: at x10 playback the avatar glides, it doesn't sprint frantically.
-      const legSeconds = options.clock.playing ? frameSeconds * Math.min(options.clock.rate, 1) : 0;
+      const legSeconds = options.clock.playing
+        ? frameSeconds * Math.min(options.clock.rate, 1)
+        : 0;
       for (const twin of twins) {
         positionAt(twin.points, seconds, twin.root.position);
-        const second = Math.min(Math.max(Math.round(seconds), 0), twin.headings.length - 1);
-        twin.heading = turnToward(twin.heading, headingAt(twin.points, seconds, twin.headings[second]), turn);
+        const second = Math.min(
+          Math.max(Math.round(seconds), 0),
+          twin.headings.length - 1,
+        );
+        twin.heading = turnToward(
+          twin.heading,
+          headingAt(twin.points, seconds, twin.headings[second]),
+          turn,
+        );
         twin.root.rotation.y = twin.heading;
         twin.root.scale.setScalar(scale);
         setGait(twin, speedAt(twin.run, seconds), blend);
@@ -210,12 +263,16 @@ export function createTwinLayer(options: TwinLayerOptions): CustomLayerInterface
 
 /** Blends toward standing, walking or running for this speed, and matches leg speed to it. */
 function setGait(twin: Twin, speed: number, blend: number): void {
-  const target: Gait = speed < STAND_MAX_SPEED ? 'idle' : speed < WALK_MAX_SPEED ? 'walk' : 'run';
+  const target: Gait =
+    speed < STAND_MAX_SPEED ? 'idle' : speed < WALK_MAX_SPEED ? 'walk' : 'run';
   for (const gait of GAITS) {
-    twin.weights[gait] += ((gait === target ? 1 : 0) - twin.weights[gait]) * blend;
+    twin.weights[gait] +=
+      ((gait === target ? 1 : 0) - twin.weights[gait]) * blend;
     twin.actions[gait]?.setEffectiveWeight(twin.weights[gait]);
   }
-  twin.actions.walk?.setEffectiveTimeScale(legTimeScale(speed / WALK_CLIP_SPEED));
+  twin.actions.walk?.setEffectiveTimeScale(
+    legTimeScale(speed / WALK_CLIP_SPEED),
+  );
   twin.actions.run?.setEffectiveTimeScale(legTimeScale(speed / RUN_CLIP_SPEED));
 }
 
@@ -233,7 +290,11 @@ function speedAt(run: TwinSample[], seconds: number): number {
 }
 
 /** Position between the two samples around `seconds`, written into `out`. */
-function positionAt(points: THREE.Vector3[], seconds: number, out: THREE.Vector3): THREE.Vector3 {
+function positionAt(
+  points: THREE.Vector3[],
+  seconds: number,
+  out: THREE.Vector3,
+): THREE.Vector3 {
   const last = points.length - 1;
   const t = Math.min(Math.max(seconds, 0), last);
   const i = Math.min(Math.floor(t), last - 1);
@@ -245,9 +306,21 @@ function positionAt(points: THREE.Vector3[], seconds: number, out: THREE.Vector3
  * Body rotation (Three.js Y angle) for the running direction around `seconds`.
  * The model faces +Z; in the scene +X is east and +Z is south, so the angle is atan2(east, south).
  */
-function headingAt(points: THREE.Vector3[], seconds: number, fallback: number): number {
-  const behind = positionAt(points, seconds - HEADING_WINDOW_S, new THREE.Vector3());
-  const ahead = positionAt(points, seconds + HEADING_WINDOW_S, new THREE.Vector3());
+function headingAt(
+  points: THREE.Vector3[],
+  seconds: number,
+  fallback: number,
+): number {
+  const behind = positionAt(
+    points,
+    seconds - HEADING_WINDOW_S,
+    new THREE.Vector3(),
+  );
+  const ahead = positionAt(
+    points,
+    seconds + HEADING_WINDOW_S,
+    new THREE.Vector3(),
+  );
   const dx = ahead.x - behind.x;
   const dz = ahead.z - behind.z;
   if (Math.hypot(dx, dz) < MIN_HEADING_MOVE_M) return fallback;
@@ -276,11 +349,17 @@ function headingPerSecond(points: THREE.Vector3[]): number[] {
 
 /** Moves an angle part of the way toward a target, along the shorter way round. */
 function turnToward(current: number, target: number, amount: number): number {
-  const diff = Math.atan2(Math.sin(target - current), Math.cos(target - current));
+  const diff = Math.atan2(
+    Math.sin(target - current),
+    Math.cos(target - current),
+  );
   return current + diff * amount;
 }
 
 /** Finds an animation by name, ignoring case (models name them "Idle", "idle", ...). */
-function findClip(clips: THREE.AnimationClip[], name: string): THREE.AnimationClip | undefined {
+function findClip(
+  clips: THREE.AnimationClip[],
+  name: string,
+): THREE.AnimationClip | undefined {
   return clips.find((clip) => clip.name.toLowerCase() === name);
 }
