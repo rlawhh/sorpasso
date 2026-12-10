@@ -1,0 +1,486 @@
+{
+  "status": "partially-agreed",
+  "note": "2026-12-08 사용자 전달 팀원 회신으로 기본 정책 합의. expectedInput는 원본 사실, candidateOutput은 미구현 변환의 부분 예상 결과다. 정지·평균 수치와 종료·구간 경계는 추가 결정 필요.",
+  "cases": [
+    {
+      "id": "steady",
+      "file": "steady.gpx",
+      "description": "일정한 좌표 변화로 달리는 이상적인 가상 기록",
+      "expectedInput": {
+        "startTimestampMs": 1767225600000,
+        "durationSeconds": 6,
+        "segments": [
+          [
+            {
+              "elapsedSeconds": 0,
+              "lat": 0.001,
+              "lng": 0.002,
+              "elevationMeters": null
+            },
+            {
+              "elapsedSeconds": 2,
+              "lat": 0.00102,
+              "lng": 0.00204,
+              "elevationMeters": null
+            },
+            {
+              "elapsedSeconds": 4,
+              "lat": 0.00104,
+              "lng": 0.00208,
+              "elevationMeters": null
+            },
+            {
+              "elapsedSeconds": 6,
+              "lat": 0.00106,
+              "lng": 0.00212,
+              "elevationMeters": null
+            }
+          ]
+        ]
+      },
+      "candidateOutput": {
+        "length": 7,
+        "gapRangesInclusive": [],
+        "checkpoints": [
+          {
+            "index": 1,
+            "expected": {
+              "lat": 0.00101,
+              "lng": 0.00202
+            }
+          }
+        ],
+        "speedExpectation": "각 1초 이동은 약 2.49m. 거리 계산·평균 정책을 정한 뒤 속도 수치를 확정한다.",
+        "pending": ["거리 계산 방식", "속도 평균 방식·첫/마지막 칸 속도"]
+      }
+    },
+    {
+      "id": "stop-jitter",
+      "file": "stop-jitter.gpx",
+      "description": "작성자가 4~8초 정지를 의도하고 작은 GPS 흔들림을 넣은 가상 기록. 실측 정지가 아니다.",
+      "expectedInput": {
+        "startTimestampMs": 1767225600000,
+        "durationSeconds": 12,
+        "segments": [
+          [
+            {
+              "elapsedSeconds": 0,
+              "lat": 0.001,
+              "lng": 0.002,
+              "elevationMeters": null
+            },
+            {
+              "elapsedSeconds": 2,
+              "lat": 0.00102,
+              "lng": 0.00204,
+              "elevationMeters": null
+            },
+            {
+              "elapsedSeconds": 4,
+              "lat": 0.00104,
+              "lng": 0.00208,
+              "elevationMeters": null
+            },
+            {
+              "elapsedSeconds": 6,
+              "lat": 0.001052,
+              "lng": 0.002066,
+              "elevationMeters": null
+            },
+            {
+              "elapsedSeconds": 8,
+              "lat": 0.001028,
+              "lng": 0.002094,
+              "elevationMeters": null
+            },
+            {
+              "elapsedSeconds": 10,
+              "lat": 0.00106,
+              "lng": 0.00212,
+              "elevationMeters": null
+            },
+            {
+              "elapsedSeconds": 12,
+              "lat": 0.00108,
+              "lng": 0.00216,
+              "elevationMeters": null
+            }
+          ]
+        ]
+      },
+      "candidateOutput": {
+        "length": 13,
+        "gapRangesInclusive": [],
+        "checkpoints": [],
+        "speedExpectation": "정지로 판정한 칸은 좌표 고정·speed 0. 정지로 분류할 칸과 고정 좌표는 아직 미정이다.",
+        "pending": [
+          "정지 판정 거리·관찰 시간",
+          "좌표 고정 기준",
+          "정지 전후 평균 창·출발 재개 처리"
+        ]
+      }
+    },
+    {
+      "id": "smart-intervals",
+      "file": "smart-intervals.gpx",
+      "description": "0·5·15·26초에만 점이 있는 스마트 기록 모양의 가상 입력. 10초 경계와 11초 간격을 비교한다.",
+      "expectedInput": {
+        "startTimestampMs": 1767225600000,
+        "durationSeconds": 26,
+        "segments": [
+          [
+            {
+              "elapsedSeconds": 0,
+              "lat": 0.001,
+              "lng": 0.002,
+              "elevationMeters": null
+            },
+            {
+              "elapsedSeconds": 5,
+              "lat": 0.00105,
+              "lng": 0.0021,
+              "elevationMeters": null
+            },
+            {
+              "elapsedSeconds": 15,
+              "lat": 0.00115,
+              "lng": 0.0023,
+              "elevationMeters": null
+            },
+            {
+              "elapsedSeconds": 26,
+              "lat": 0.00126,
+              "lng": 0.00252,
+              "elevationMeters": null
+            }
+          ]
+        ]
+      },
+      "candidateOutput": {
+        "length": 27,
+        "gapRangesInclusive": [[16, 25]],
+        "checkpoints": [
+          {
+            "index": 6,
+            "expected": {
+              "lat": 0.00106,
+              "lng": 0.00212
+            }
+          },
+          {
+            "index": 16,
+            "expected": {
+              "lat": 0.00115,
+              "lng": 0.0023,
+              "speed": 0,
+              "gap": true
+            }
+          },
+          {
+            "index": 26,
+            "expected": {
+              "lat": 0.00126,
+              "lng": 0.00252
+            },
+            "distanceEqualsIndex": 15
+          }
+        ],
+        "speedExpectation": "합의한 초기 기준 10초에서 16~25초는 speed 0의 gap. 정상 스마트 기록에도 gap이 생기는 한계 사례이므로 실사용 검증이 필요하다.",
+        "pending": [
+          "실제 기기의 스마트 기록 간격 검증",
+          "초기 10초 기준 변경이 필요하면 재협의"
+        ]
+      }
+    },
+    {
+      "id": "long-gap-far",
+      "file": "long-gap-far.gpx",
+      "description": "2초와 25초 사이 기록이 없고 재등장 위치가 멀리 있는 가상 입력",
+      "expectedInput": {
+        "startTimestampMs": 1767225600000,
+        "durationSeconds": 27,
+        "segments": [
+          [
+            {
+              "elapsedSeconds": 0,
+              "lat": 0.001,
+              "lng": 0.002,
+              "elevationMeters": null
+            },
+            {
+              "elapsedSeconds": 2,
+              "lat": 0.00102,
+              "lng": 0.00204,
+              "elevationMeters": null
+            },
+            {
+              "elapsedSeconds": 25,
+              "lat": 0.0015,
+              "lng": 0.003,
+              "elevationMeters": null
+            },
+            {
+              "elapsedSeconds": 27,
+              "lat": 0.00152,
+              "lng": 0.00304,
+              "elevationMeters": null
+            }
+          ]
+        ]
+      },
+      "candidateOutput": {
+        "length": 28,
+        "gapRangesInclusive": [[3, 24]],
+        "checkpoints": [
+          {
+            "index": 3,
+            "expected": {
+              "lat": 0.00102,
+              "lng": 0.00204,
+              "speed": 0,
+              "gap": true
+            },
+            "distanceEqualsIndex": 2
+          },
+          {
+            "index": 24,
+            "expected": {
+              "lat": 0.00102,
+              "lng": 0.00204,
+              "speed": 0,
+              "gap": true
+            },
+            "distanceEqualsIndex": 2
+          },
+          {
+            "index": 25,
+            "expected": {
+              "lat": 0.0015,
+              "lng": 0.003
+            },
+            "distanceEqualsIndex": 2
+          }
+        ],
+        "speedExpectation": "gap 칸은 speed 0이지만 정지 시간에 포함하지 않는다. 25초 이후 속도에 공백 점프 거리를 넣지 않는다.",
+        "pending": ["gap 고도 표현", "공백 경계의 속도 평균"]
+      }
+    },
+    {
+      "id": "long-gap-near",
+      "file": "long-gap-near.gpx",
+      "description": "긴 공백의 앞뒤 좌표가 완전히 같은 가상 입력. 정지했는지 나갔다 돌아왔는지는 입력만으로 알 수 없다.",
+      "expectedInput": {
+        "startTimestampMs": 1767225600000,
+        "durationSeconds": 27,
+        "segments": [
+          [
+            {
+              "elapsedSeconds": 0,
+              "lat": 0.001,
+              "lng": 0.002,
+              "elevationMeters": null
+            },
+            {
+              "elapsedSeconds": 2,
+              "lat": 0.00102,
+              "lng": 0.00204,
+              "elevationMeters": null
+            },
+            {
+              "elapsedSeconds": 25,
+              "lat": 0.00102,
+              "lng": 0.00204,
+              "elevationMeters": null
+            },
+            {
+              "elapsedSeconds": 27,
+              "lat": 0.00104,
+              "lng": 0.00208,
+              "elevationMeters": null
+            }
+          ]
+        ]
+      },
+      "candidateOutput": {
+        "length": 28,
+        "gapRangesInclusive": [[3, 24]],
+        "checkpoints": [
+          {
+            "index": 3,
+            "expected": {
+              "lat": 0.00102,
+              "lng": 0.00204,
+              "speed": 0,
+              "gap": true
+            },
+            "distanceEqualsIndex": 2
+          },
+          {
+            "index": 25,
+            "expected": {
+              "lat": 0.00102,
+              "lng": 0.00204
+            },
+            "distanceEqualsIndex": 2
+          }
+        ],
+        "speedExpectation": "2026-12-08 회신으로 가까워도 정지 추정하지 않고 gap으로 처리하기로 합의했다. gap은 정지 시간에 포함하지 않는다.",
+        "pending": ["gap 고도 표현", "공백 경계의 속도 평균"]
+      }
+    },
+    {
+      "id": "segment-break",
+      "file": "segment-break.gpx",
+      "description": "2~4초 간격은 짧지만 trkseg가 분리된 가상 입력",
+      "expectedInput": {
+        "startTimestampMs": 1767225600000,
+        "durationSeconds": 6,
+        "segments": [
+          [
+            {
+              "elapsedSeconds": 0,
+              "lat": 0.001,
+              "lng": 0.002,
+              "elevationMeters": null
+            },
+            {
+              "elapsedSeconds": 2,
+              "lat": 0.00102,
+              "lng": 0.00204,
+              "elevationMeters": null
+            }
+          ],
+          [
+            {
+              "elapsedSeconds": 4,
+              "lat": 0.002,
+              "lng": 0.003,
+              "elevationMeters": null
+            },
+            {
+              "elapsedSeconds": 6,
+              "lat": 0.00202,
+              "lng": 0.00304,
+              "elevationMeters": null
+            }
+          ]
+        ]
+      },
+      "candidateOutput": {
+        "length": 7,
+        "gapRangesInclusive": [[3, 3]],
+        "checkpoints": [
+          {
+            "index": 3,
+            "expected": {
+              "lat": 0.00102,
+              "lng": 0.00204,
+              "speed": 0,
+              "gap": true
+            },
+            "distanceEqualsIndex": 2
+          },
+          {
+            "index": 4,
+            "expected": {
+              "lat": 0.002,
+              "lng": 0.003
+            },
+            "distanceEqualsIndex": 2
+          }
+        ],
+        "speedExpectation": "합의대로 구간을 직선으로 연결하지 않는다. 3초는 gap이다. 중간 정수 초가 없는 단절의 표현은 별도 합의해야 한다.",
+        "pending": [
+          "서로 인접한 정수 초 사이에 구간이 끊겨 gap 칸이 하나도 없는 경우의 표현",
+          "원본 구간 경계를 변환 결과에 보존하는 방법"
+        ]
+      }
+    },
+    {
+      "id": "fractional-end",
+      "file": "fractional-end.gpx",
+      "description": "첫 시각이 .250초이고 종료가 출발 2.5초 뒤인 가상 입력",
+      "expectedInput": {
+        "startTimestampMs": 1767225600250,
+        "durationSeconds": 2.5,
+        "segments": [
+          [
+            {
+              "elapsedSeconds": 0,
+              "lat": 0.001,
+              "lng": 0.002,
+              "elevationMeters": null
+            },
+            {
+              "elapsedSeconds": 1,
+              "lat": 0.00101,
+              "lng": 0.00202,
+              "elevationMeters": null
+            },
+            {
+              "elapsedSeconds": 2.5,
+              "lat": 0.001025,
+              "lng": 0.00205,
+              "elevationMeters": null
+            }
+          ]
+        ]
+      },
+      "candidateOutput": {
+        "length": null,
+        "gapRangesInclusive": [],
+        "checkpoints": [
+          {
+            "index": 0,
+            "expected": {
+              "lat": 0.001,
+              "lng": 0.002
+            }
+          },
+          {
+            "index": 1,
+            "expected": {
+              "lat": 0.00101,
+              "lng": 0.00202
+            }
+          },
+          {
+            "index": 2,
+            "expected": {
+              "lat": 0.00102,
+              "lng": 0.00204
+            }
+          }
+        ],
+        "speedExpectation": "1초 눈금에 없는 마지막 0.5초는 출력 길이·재생 종료 시각 정책을 합의해야 하므로 예상 칸 수를 고정하지 않는다.",
+        "pending": [
+          "마지막 소수초와 최종 좌표 보존",
+          "배열 길이-1 재생 시계와 실제 종료 시각의 관계"
+        ]
+      }
+    }
+  ],
+  "agreementSource": {
+    "date": "2026-12-08",
+    "kind": "teammate-reply-relayed-by-user"
+  },
+  "agreedPolicy": {
+    "resampleIntervalSeconds": 1,
+    "interpolationMaxGapSeconds": 10,
+    "crossSegmentInterpolation": false,
+    "longGapPolicy": "gap-even-when-endpoints-are-close",
+    "gapDistancePolicy": "hold-and-do-not-add-jump",
+    "nearEndpointStopInference": false,
+    "gapCountsAsStoppedTime": false,
+    "parserErrorPolicy": "strict",
+    "distanceDisplayLabel": "GPS로 확인한 거리"
+  },
+  "pendingPolicy": {
+    "stopDetection": null,
+    "speedSmoothing": null,
+    "fractionalEndPolicy": null,
+    "gapElevation": null,
+    "segmentBoundaryRepresentation": null,
+    "distanceCalculation": null
+  }
+}
