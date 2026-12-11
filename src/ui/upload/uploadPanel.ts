@@ -26,7 +26,7 @@ export function createUploadPanel(): HTMLElement {
       <input type="file" multiple accept=".gpx,.fit,.zip" hidden />
     </header>
     <p class="up-hint">GPX 파일을 여기에 끌어다 놓거나 [기록 올리기]를 눌러요.</p>
-    <ul class="up-problems"></ul>
+    <ul class="up-problems" aria-live="polite"></ul>
     <div class="up-list"></div>
     <p class="up-note">기록은 이 브라우저 안에서만 읽어요. 새로고침하면 사라져요 (저장은 준비 중).</p>
   `;
@@ -46,9 +46,27 @@ export function createUploadPanel(): HTMLElement {
     showRecords(list, records);
   }
 
+  // Uploads run one after another: a second pick while the first is still reading must see its records,
+  // or the same run would be added twice. The list is aria-busy while files are being read.
+  let queue = Promise.resolve();
+  let pending = 0;
+  function enqueue(files: File[]): void {
+    pending++;
+    list.setAttribute('aria-busy', 'true');
+    queue = queue
+      .then(() => add(files))
+      .catch((error: unknown) => {
+        console.error(error);
+      })
+      .finally(() => {
+        pending--;
+        if (pending === 0) list.setAttribute('aria-busy', 'false');
+      });
+  }
+
   addButton.addEventListener('click', () => input.click());
   input.addEventListener('change', () => {
-    void add(Array.from(input.files ?? []));
+    enqueue(Array.from(input.files ?? []));
     input.value = ''; // so picking the same file again still fires 'change'
   });
 
@@ -62,7 +80,7 @@ export function createUploadPanel(): HTMLElement {
   panel.addEventListener('drop', (event) => {
     event.preventDefault();
     panel.classList.remove('up-dragging');
-    void add(Array.from(event.dataTransfer?.files ?? []));
+    enqueue(Array.from(event.dataTransfer?.files ?? []));
   });
 
   showRecords(list, records);
