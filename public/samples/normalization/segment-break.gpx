@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<gpx version="1.1" creator="Sorpasso synthetic normalization fixture" xmlns="http://www.topografix.com/GPX/1/1">
+  <metadata><name>Synthetic segment-break</name><desc>Entirely fictional offshore coordinates and times. No actual personal running data.</desc></metadata>
+  <trk>
+    <name>Synthetic segment-break</name>
+    <trkseg>
+      <trkpt lat="0.001000" lon="0.002000"><time>2026-01-01T00:00:00.000Z</time></trkpt>
+      <trkpt lat="0.001020" lon="0.002040"><time>2026-01-01T00:00:02.000Z</time></trkpt>
+    </trkseg>
+    <trkseg>
+      <trkpt lat="0.002000" lon="0.003000"><time>2026-01-01T00:00:04.000Z</time></trkpt>
+      <trkpt lat="0.002020" lon="0.003040"><time>2026-01-01T00:00:06.000Z</time></trkpt>
+    </trkseg>
+  </trk>
+</gpx>
