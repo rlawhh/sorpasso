@@ -3,7 +3,9 @@ import {
   formatDay,
   formatDuration,
   readRecordFiles,
+  type UploadedRecord,
 } from '../src/ui/upload/records';
+import { baseRecord, togglePick } from '../src/ui/upload/pick';
 
 const results: string[] = [];
 let failed = 0;
@@ -154,6 +156,40 @@ await test('formats', () => {
   equal(formatDuration(1_541_000), '25:41', 'minutes');
   equal(formatDuration(3_725_000), '1:02:05', 'hours');
   equal(formatDuration(59_999), '0:59', 'floor');
+});
+
+const same = (a: readonly string[], b: readonly string[]): boolean =>
+  a.join(',') === b.join(',');
+
+await test('pick adds and removes', () => {
+  assert(same(togglePick([], 'a'), ['a']), 'add');
+  assert(same(togglePick(['a'], 'a'), []), 'remove');
+});
+
+await test('fifth pick is refused', () => {
+  const full = ['a', 'b', 'c', 'd'];
+  const after = togglePick(full, 'e');
+  assert(same(after, full), `got ${after.join(',')}`);
+  assert(after !== full, 'returns a copy');
+});
+
+const record = (startMs: number): UploadedRecord => ({
+  id: String(startMs),
+  fileName: `${startMs}.gpx`,
+  startMs,
+  endMs: startMs,
+  segments: [],
+});
+const RECORDS = [record(1), record(3), record(2)];
+
+await test('base is newest picked', () => {
+  equal(baseRecord(RECORDS, ['1', '2'])?.startMs, 2, 'base');
+  equal(baseRecord(RECORDS, []), null, 'nothing picked');
+});
+
+await test('unpicking base moves base', () => {
+  const picked = togglePick(['3', '2'], '3');
+  equal(baseRecord(RECORDS, picked)?.startMs, 2, 'base');
 });
 
 const output = document.querySelector<HTMLPreElement>('#results');
