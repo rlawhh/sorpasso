@@ -1,0 +1,8 @@
+node_modules/
+dist/
+package-lock.json
+
+# Preserve existing project instructions and planning documents.
+README.md
+AGENTS.md
+docs/
