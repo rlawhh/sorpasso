@@ -238,6 +238,18 @@ await test('unpicking base moves base', () => {
   equal(baseRecord(RECORDS, picked)?.startMs, 2, 'base');
 });
 
+await test('checkbox is named by its whole row', async () => {
+  const panel = createUploadPanel();
+  choose(panel, [gpxFile('a.gpx', RUN)]);
+  await whenRead(panel);
+  const box = panel.querySelector<HTMLInputElement>('label.up-row .up-box')!;
+  equal(box.hasAttribute('aria-label'), false, 'aria-label hiding the row');
+  assert(
+    box.closest('label')?.textContent?.includes('a.gpx') ?? false,
+    'row text names the checkbox',
+  );
+});
+
 const output = document.querySelector<HTMLPreElement>('#results');
 if (!output) throw new Error('Missing test output element');
 output.textContent = `${results.join('\n')}\nTOTAL ${results.length}; FAILED ${failed}`;

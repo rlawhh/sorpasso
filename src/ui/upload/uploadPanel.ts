@@ -190,7 +190,6 @@ function recordLine(record: UploadedRecord): RecordRow {
   const box = document.createElement('input');
   box.type = 'checkbox';
   box.className = 'up-box';
-  box.setAttribute('aria-label', `${day} 기록 고르기`);
   line.querySelector('.up-box')!.replaceWith(box);
 
   const dayText = document.createElement('b');
