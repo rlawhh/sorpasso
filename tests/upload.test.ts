@@ -1,3 +1,4 @@
+import { createUploadPanel } from '../src/ui/upload/uploadPanel';
 import {
   formatClock,
   formatDay,
@@ -144,6 +145,51 @@ await test('single point track has zero duration', async () => {
   equal(formatDuration(0), '0:00', 'duration');
 });
 
+/** Hands files to the panel the way the file picker does. */
+function choose(panel: HTMLElement, files: File[]): void {
+  const input = panel.querySelector<HTMLInputElement>('input[type="file"]')!;
+  const transfer = new DataTransfer();
+  files.forEach((file) => transfer.items.add(file));
+  input.files = transfer.files;
+  input.dispatchEvent(new Event('change'));
+}
+
+/** Resolves once the panel has finished reading every file handed to it (its list stops being aria-busy). */
+function whenRead(panel: HTMLElement): Promise<void> {
+  const list = panel.querySelector('.up-list')!;
+  const busy = (): boolean => list.getAttribute('aria-busy') === 'true';
+  return new Promise((resolve) => {
+    if (!busy()) return resolve();
+    new MutationObserver((_, observer) => {
+      if (busy()) return;
+      observer.disconnect();
+      resolve();
+    }).observe(list, { attributes: true, attributeFilter: ['aria-busy'] });
+  });
+}
+
+await test('overlapping uploads do not add a record twice', async () => {
+  const panel = createUploadPanel();
+  choose(panel, [gpxFile('a.gpx', RUN)]);
+  choose(panel, [gpxFile('a again.gpx', RUN)]); // picked while the first is still being read
+  await whenRead(panel);
+  equal(panel.querySelectorAll('.up-row:not(.up-th)').length, 1, 'rows');
+  equal(
+    panel.querySelector('.up-problems')?.textContent,
+    'a again.gpx: 이미 올린 기록이에요.',
+    'problem',
+  );
+});
+
+await test('problems are announced to screen readers', () => {
+  const panel = createUploadPanel();
+  equal(
+    panel.querySelector('.up-problems')?.getAttribute('aria-live'),
+    'polite',
+    'aria-live',
+  );
+});
+
 await test('formats', () => {
   const morning = new Date(2026, 11, 6, 7, 12).getTime();
   equal(formatDay(morning), '12/06 (일)', 'day');
@@ -190,6 +236,18 @@ await test('base is newest picked', () => {
 await test('unpicking base moves base', () => {
   const picked = togglePick(['3', '2'], '3');
   equal(baseRecord(RECORDS, picked)?.startMs, 2, 'base');
+});
+
+await test('checkbox is named by its whole row', async () => {
+  const panel = createUploadPanel();
+  choose(panel, [gpxFile('a.gpx', RUN)]);
+  await whenRead(panel);
+  const box = panel.querySelector<HTMLInputElement>('label.up-row .up-box')!;
+  equal(box.hasAttribute('aria-label'), false, 'aria-label hiding the row');
+  assert(
+    box.closest('label')?.textContent?.includes('a.gpx') ?? false,
+    'row text names the checkbox',
+  );
 });
 
 const output = document.querySelector<HTMLPreElement>('#results');
