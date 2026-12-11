@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>분신 하나 달리기 확인</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        font-family: system-ui, sans-serif;
+      }
+      #map {
+        position: absolute;
+        inset: 0;
+      }
+      #panel {
+        position: absolute;
+        top: 12px;
+        left: 12px;
+        right: 12px;
+        max-width: 420px;
+        z-index: 1;
+        background: #fff;
+        padding: 8px 12px;
+        border-radius: 8px;
+        box-shadow: 0 2px 8px #0003;
+        font-size: 13px;
+      }
+      #panel p {
+        margin: 4px 0 0;
+        color: #555;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="map"></div>
+    <div id="panel">
+      <strong>분신 하나 달리기 확인 (가짜 기록)</strong>
+      <p>
+        <button id="play">재생</button>
+        <button data-rate="1">×1</button>
+        <button data-rate="10">×10</button>
+        <button data-rate="30">×30</button>
+        <span id="time"></span>
+      </p>
+      <p id="renders"></p>
+      <p>
+        가짜 기록: 3초 서 있기 → 달리기 → 걷기 → 6초 멈춤 → 빨리 달리기 →
+        결승점에 서 있기. 일시정지하면 "다시 그린 횟수"가 멈춰야 해요.
+      </p>
+    </div>
+    <script type="module" src="./twin.ts"></script>
+  </body>
+</html>
