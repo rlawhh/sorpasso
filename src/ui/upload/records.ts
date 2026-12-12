@@ -132,3 +132,20 @@ export function formatDuration(ms: number): string {
     ? `${hours}:${twoDigits(minutes)}:${seconds}`
     : `${minutes}:${seconds}`;
 }
+
+/** Longer than this between two points = GPS was lost. Same as MAX_INTERVAL_MS in the playback converter (#19). */
+const GPS_GAP_MS = 10_000;
+
+/** The track's parts, also cut inside a part where GPS was lost, so the map draws no line across a gap. */
+export function splitAtGaps(segments: GpxPoint[][]): GpxPoint[][] {
+  return segments.flatMap((segment) => {
+    const parts = [[segment[0]]];
+    for (let i = 1; i < segment.length; i++) {
+      if (segment[i].timestampMs - segment[i - 1].timestampMs > GPS_GAP_MS) {
+        parts.push([]);
+      }
+      parts[parts.length - 1].push(segment[i]);
+    }
+    return parts;
+  });
+}
