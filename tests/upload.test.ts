@@ -1,0 +1,224 @@
+import { createUploadPanel } from '../src/ui/upload/uploadPanel';
+import {
+  formatClock,
+  formatDay,
+  formatDuration,
+  readRecordFiles,
+} from '../src/ui/upload/records';
+
+const results: string[] = [];
+let failed = 0;
+
+function assert(condition: boolean, message: string): void {
+  if (!condition) throw new Error(message);
+}
+
+function equal<T>(actual: T, expected: T, what: string): void {
+  assert(
+    actual === expected,
+    `${what}: expected ${String(expected)}, got ${String(actual)}`,
+  );
+}
+
+async function test(
+  name: string,
+  run: () => void | Promise<void>,
+): Promise<void> {
+  try {
+    await run();
+    results.push(`PASS ${name}`);
+  } catch (error) {
+    failed++;
+    results.push(`FAIL ${name}: ${String(error)}`);
+  }
+}
+
+/** Made-up points at 0,0. Not anyone's real run. */
+function trackAt(lat: number, ...times: string[]): string {
+  const points = times
+    .map((time) => `<trkpt lat="${lat}" lon="0"><time>${time}</time></trkpt>`)
+    .join('');
+  return `<trk><trkseg>${points}</trkseg></trk>`;
+}
+const track = (...times: string[]): string => trackAt(0, ...times);
+
+function gpxFile(name: string, ...tracks: string[]): File {
+  const xml = `<gpx version="1.1" xmlns="http://www.topografix.com/GPX/1/1">${tracks.join('')}</gpx>`;
+  return new File([xml], name);
+}
+
+const NONE = new Set<string>();
+const RUN = track('2026-01-01T00:00:00Z', '2026-01-01T00:25:41Z');
+
+await test('good gpx becomes one record', async () => {
+  const { added, problems } = await readRecordFiles(
+    [gpxFile('a.gpx', RUN)],
+    NONE,
+  );
+  equal(added.length, 1, 'records');
+  equal(added[0].startMs, Date.UTC(2026, 0, 1), 'startMs');
+  equal(added[0].endMs - added[0].startMs, 1_541_000, 'duration');
+  equal(added[0].fileName, 'a.gpx', 'fileName');
+  equal(problems.length, 0, 'problems');
+});
+
+await test('two tracks become two records, newest first', async () => {
+  const { added } = await readRecordFiles(
+    [
+      gpxFile(
+        'two.gpx',
+        track('2026-01-01T00:00:00Z', '2026-01-01T00:10:00Z'),
+        track('2026-01-01T01:00:00Z', '2026-01-01T01:10:00Z'),
+      ),
+    ],
+    NONE,
+  );
+  equal(added.length, 2, 'records');
+  assert(added[0].startMs > added[1].startMs, 'newest first');
+});
+
+await test('fit and zip get their own message, any case', async () => {
+  const { added, problems } = await readRecordFiles(
+    [new File(['x'], 'run.FIT'), new File(['x'], 'export.Zip')],
+    NONE,
+  );
+  equal(added.length, 0, 'records');
+  equal(
+    problems[0].message,
+    'FIT 파일은 아직 읽을 수 없어요. 지금은 GPX 파일을 올려 주세요.',
+    'fit message',
+  );
+  equal(
+    problems[1].message,
+    'zip 파일은 풀어서 올려 주세요. Apple 건강은 apple_health_export/workout-routes 폴더 안의 GPX 파일이에요.',
+    'zip message',
+  );
+});
+
+await test('parser error message is shown with file name', async () => {
+  const { problems } = await readRecordFiles(
+    [new File(['<gpx'], 'bad.gpx')],
+    NONE,
+  );
+  equal(problems.length, 1, 'problems');
+  equal(problems[0].fileName, 'bad.gpx', 'fileName');
+  equal(
+    problems[0].message,
+    'GPX XML이 손상되었거나 올바르지 않습니다.',
+    'message',
+  );
+});
+
+await test('good and bad in one batch', async () => {
+  const { added, problems } = await readRecordFiles(
+    [gpxFile('a.gpx', RUN), new File(['<gpx'], 'bad.gpx')],
+    NONE,
+  );
+  equal(added.length, 1, 'records');
+  equal(problems.length, 1, 'problems');
+});
+
+await test('the same record uploaded again is skipped', async () => {
+  const twice = await readRecordFiles(
+    [gpxFile('a.gpx', RUN), gpxFile('a copy.gpx', RUN)],
+    NONE,
+  );
+  equal(twice.added.length, 1, 'records in one batch');
+  equal(twice.problems[0].message, '이미 올린 기록이에요.', 'message');
+  equal(twice.problems[0].fileName, 'a copy.gpx', 'fileName');
+
+  const again = await readRecordFiles(
+    [gpxFile('a.gpx', RUN)],
+    new Set([twice.added[0].id]),
+  );
+  equal(again.added.length, 0, 'records already known');
+});
+
+await test('different records that start at the same time are both kept', async () => {
+  const { added, problems } = await readRecordFiles(
+    [
+      gpxFile('a.gpx', RUN),
+      gpxFile(
+        'b.gpx',
+        trackAt(1, '2026-01-01T00:00:00Z', '2026-01-01T00:25:41Z'),
+      ),
+    ],
+    NONE,
+  );
+  equal(added.length, 2, 'records');
+  equal(problems.length, 0, 'problems');
+  assert(added[0].id !== added[1].id, 'different ids');
+});
+
+await test('single point track has zero duration', async () => {
+  const { added } = await readRecordFiles(
+    [gpxFile('one.gpx', track('2026-01-01T00:00:00Z'))],
+    NONE,
+  );
+  equal(added[0].endMs, added[0].startMs, 'endMs');
+  equal(formatDuration(0), '0:00', 'duration');
+});
+
+/** Hands files to the panel the way the file picker does. */
+function choose(panel: HTMLElement, files: File[]): void {
+  const input = panel.querySelector<HTMLInputElement>('input[type="file"]')!;
+  const transfer = new DataTransfer();
+  files.forEach((file) => transfer.items.add(file));
+  input.files = transfer.files;
+  input.dispatchEvent(new Event('change'));
+}
+
+/** Resolves once the panel has finished reading every file handed to it (its list stops being aria-busy). */
+function whenRead(panel: HTMLElement): Promise<void> {
+  const list = panel.querySelector('.up-list')!;
+  const busy = (): boolean => list.getAttribute('aria-busy') === 'true';
+  return new Promise((resolve) => {
+    if (!busy()) return resolve();
+    new MutationObserver((_, observer) => {
+      if (busy()) return;
+      observer.disconnect();
+      resolve();
+    }).observe(list, { attributes: true, attributeFilter: ['aria-busy'] });
+  });
+}
+
+await test('overlapping uploads do not add a record twice', async () => {
+  const panel = createUploadPanel();
+  choose(panel, [gpxFile('a.gpx', RUN)]);
+  choose(panel, [gpxFile('a again.gpx', RUN)]); // picked while the first is still being read
+  await whenRead(panel);
+  equal(panel.querySelectorAll('.up-row:not(.up-th)').length, 1, 'rows');
+  equal(
+    panel.querySelector('.up-problems')?.textContent,
+    'a again.gpx: 이미 올린 기록이에요.',
+    'problem',
+  );
+});
+
+await test('problems are announced to screen readers', () => {
+  const panel = createUploadPanel();
+  equal(
+    panel.querySelector('.up-problems')?.getAttribute('aria-live'),
+    'polite',
+    'aria-live',
+  );
+});
+
+await test('formats', () => {
+  const morning = new Date(2026, 11, 6, 7, 12).getTime();
+  equal(formatDay(morning), '12/06 (일)', 'day');
+  equal(formatClock(morning), '오전 7:12', 'morning');
+  equal(
+    formatClock(new Date(2026, 11, 6, 12, 5).getTime()),
+    '오후 12:05',
+    'noon',
+  );
+  equal(formatDuration(1_541_000), '25:41', 'minutes');
+  equal(formatDuration(3_725_000), '1:02:05', 'hours');
+  equal(formatDuration(59_999), '0:59', 'floor');
+});
+
+const output = document.querySelector<HTMLPreElement>('#results');
+if (!output) throw new Error('Missing test output element');
+output.textContent = `${results.join('\n')}\nTOTAL ${results.length}; FAILED ${failed}`;
+document.body.dataset.testStatus = failed === 0 ? 'passed' : 'failed';

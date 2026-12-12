@@ -60,3 +60,15 @@ h1 {
   line-height: 1.7;
   word-break: keep-all;
 }
+
+.start-button {
+  margin-top: 32px;
+  padding: 14px 22px;
+  border: 0;
+  border-radius: 10px;
+  background: #356c4a;
+  color: #fff;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
