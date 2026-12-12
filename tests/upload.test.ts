@@ -266,6 +266,29 @@ await test('checkbox is named by its whole row', async () => {
   );
 });
 
+await test('date and file name stay readable on a 320 px phone', async () => {
+  // A 320 px screen leaves the panel about 296 px wide.
+  const panel = createUploadPanel();
+  panel.style.width = '296px';
+  document.body.append(panel);
+  try {
+    choose(panel, [gpxFile('a long file name.gpx', RUN)]);
+    await whenRead(panel);
+    const row = panel.querySelector<HTMLLabelElement>('label.up-row')!;
+    const main = row.querySelector<HTMLElement>('.up-main')!;
+    const readable = (when: string) =>
+      assert(
+        main.getBoundingClientRect().width >= 150,
+        `${when}: date and file name get ${Math.round(main.getBoundingClientRect().width)} px`,
+      );
+    readable('before picking');
+    row.click();
+    readable('after picking');
+  } finally {
+    panel.remove();
+  }
+});
+
 const output = document.querySelector<HTMLPreElement>('#results');
 if (!output) throw new Error('Missing test output element');
 output.textContent = `${results.join('\n')}\nTOTAL ${results.length}; FAILED ${failed}`;

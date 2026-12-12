@@ -253,3 +253,29 @@ label.up-row {
     width: 62px;
   }
 }
+
+/* Narrow panel (small phones): the date and file name get the whole first line, the numbers go under them. */
+.up-panel {
+  container-type: inline-size;
+}
+
+@container (max-width: 420px) {
+  .up-row {
+    flex-wrap: wrap;
+    row-gap: 4px;
+  }
+
+  .up-main {
+    flex-basis: calc(100% - 28px);
+  }
+
+  .up-c,
+  .up-main + .up-c {
+    flex: 1 1 0;
+    width: auto;
+  }
+
+  .up-main + .up-c {
+    margin-left: 28px;
+  }
+}
