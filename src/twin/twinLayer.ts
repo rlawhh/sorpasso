@@ -95,7 +95,7 @@ interface Twin {
   /** Scene position of each second of the run. */
   points: THREE.Vector3[];
   sections: RunSections;
-  /** First second of the stretch drawn last frame; a change means the avatar just jumped or reappeared. */
+  /** frameStretch of the last frame (-1 = hidden or not drawn yet); a change means the avatar jumped or reappeared. */
   stretch: number;
   /** Running direction of each second, worked out from the data alone (not from what was played before). */
   headings: number[];
@@ -200,7 +200,7 @@ export function createTwinLayer(
         run,
         points,
         sections,
-        stretch: 0,
+        stretch: -1,
         headings,
         heading: headings[0],
       };
@@ -272,16 +272,17 @@ export function createTwinLayer(
         ? frameSeconds * Math.min(options.clock.rate, 1)
         : 0;
       for (const twin of twins) {
-        twin.root.visible = !isHiddenAt(twin.run, seconds);
+        // After a gap or a break the avatar is somewhere new: face the new way and take the new pace at once.
+        const stretch = frameStretch(twin.run, twin.sections, seconds);
+        const jumped = stretch !== twin.stretch;
+        twin.stretch = stretch;
+        twin.root.visible = stretch >= 0;
         if (!twin.root.visible) continue;
         positionAt(twin.points, twin.sections, seconds, twin.root.position);
         const second = Math.min(
           Math.max(Math.floor(seconds), 0),
           twin.run.length - 1,
         );
-        // After a gap or a break the avatar is somewhere new: face the new way and take the new pace at once.
-        const jumped = twin.sections.start[second] !== twin.stretch;
-        twin.stretch = twin.sections.start[second];
         twin.heading = turnToward(
           twin.heading,
           headingAt(twin.points, twin.sections, seconds, twin.headings[second]),
@@ -340,7 +341,8 @@ export function speedAt(
   if (seconds >= last) return 0;
   const t = Math.max(seconds, 0);
   const i = Math.floor(t);
-  if (sections.end[i] === i) return run[i].speed;
+  // The position holds still in the last second of a stretch (see positionAt), so the legs stand still too.
+  if (sections.end[i] === i) return 0;
   return run[i].speed + (run[i + 1].speed - run[i].speed) * (t - i);
 }
 
@@ -364,6 +366,18 @@ export function runSections(run: TwinSample[]): RunSections {
 export function isHiddenAt(run: TwinSample[], seconds: number): boolean {
   const i = Math.min(Math.max(Math.floor(seconds), 0), run.length - 1);
   return run[i].gap === true;
+}
+
+/** First second of the stretch shown at `seconds`, or -1 while the avatar is hidden in a gap. */
+export function frameStretch(
+  run: TwinSample[],
+  sections: RunSections,
+  seconds: number,
+): number {
+  if (isHiddenAt(run, seconds)) return -1;
+  return sections.start[
+    Math.min(Math.max(Math.floor(seconds), 0), run.length - 1)
+  ];
 }
 
 /** Position between the two samples around `seconds`, written into `out`. Holds still at the end of a stretch. */

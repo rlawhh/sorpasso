@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import {
+  frameStretch,
   headingAt,
   isHiddenAt,
   positionAt,
@@ -134,7 +135,44 @@ test('speed is not blended across a break', () => {
   ];
   const sections = runSections(run);
   equal(speedAt(run, sections, 0.5), 3, 'inside a stretch');
-  equal(speedAt(run, sections, 1.5), 4, 'before the break');
+  // The avatar holds still in the last second of a stretch, so its legs stand still too.
+  equal(speedAt(run, sections, 1.5), 0, 'held before the break');
+  equal(speedAt(run, sections, 2.5), 1, 'running again after the break');
+});
+
+test('direction right after a gap does not look back at the spot held during the gap', () => {
+  // Runs east, GPS drops for 2 s (the spot is held), then the runner shows up 100 m north, running east.
+  const run = [0, 1, 2, 3, 4, 5, 6, 7].map((i) =>
+    second(i === 3 || i === 4 ? GAP : {}),
+  );
+  const points = [
+    ...along(0, 1, 2, 2, 2),
+    ...along(10, 11, 12).map((point) => point.setZ(-100)),
+  ];
+  equal(
+    degrees(headingAt(points, runSections(run), 5, NaN)),
+    degrees(EAST),
+    'first second after the gap',
+  );
+});
+
+test('position stays inside the run before the start and after the end', () => {
+  const run = [second(), second(), second(BREAK)];
+  const points = along(0, 1, 9);
+  const sections = runSections(run);
+  const at = (seconds: number) =>
+    positionAt(points, sections, seconds, new THREE.Vector3()).x;
+  equal(at(-3), 0, 'before the start');
+  equal(at(2), 9, 'last second, which starts a stretch');
+  equal(at(99), 9, 'after the end');
+});
+
+test('the stretch drawn this frame is -1 while hidden, so coming back always counts as a jump', () => {
+  const run = [second(), second(), second(GAP), second()];
+  const sections = runSections(run);
+  equal(frameStretch(run, sections, 1.5), 0, 'first stretch');
+  equal(frameStretch(run, sections, 2.5), -1, 'hidden in the gap');
+  equal(frameStretch(run, sections, 3), 3, 'back after the gap');
 });
 
 const output = document.querySelector<HTMLPreElement>('#results');
