@@ -142,6 +142,7 @@ export function createTwinLayer(
   let lastFrameMs = performance.now();
   let redrawUntilMs = 0;
   let stopListening: (() => void) | undefined;
+  let removed = false;
 
   /** The map only redraws when asked; ask now and for a short while after. */
   function keepRedrawing(): void {
@@ -150,6 +151,8 @@ export function createTwinLayer(
   }
 
   function buildTwins(gltf: GLTF): void {
+    // The model can finish loading after the layer was taken off the map (e.g. a style reload on a phone).
+    if (removed) return;
     modelHeight =
       new THREE.Box3().setFromObject(gltf.scene).getSize(new THREE.Vector3())
         .y || 1;
@@ -231,7 +234,20 @@ export function createTwinLayer(
     },
 
     onRemove() {
+      removed = true;
       stopListening?.();
+      // Free what Three made in MapLibre's WebGL context and its listeners on the map canvas:
+      // phones add the layer again on every style load, so leftovers would pile up.
+      scene.traverse((node) => {
+        if (!(node instanceof THREE.Mesh)) return;
+        node.geometry.dispose();
+        for (const material of [node.material].flat()) {
+          (material as THREE.MeshStandardMaterial).map?.dispose();
+          material.dispose();
+        }
+      });
+      renderer.dispose();
+      twins = [];
     },
 
     render(
