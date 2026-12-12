@@ -66,7 +66,7 @@ export function createUploadPanel(
 
   async function add(files: File[]): Promise<void> {
     if (files.length === 0) return;
-    const known = new Set(records.map((record) => record.startMs));
+    const known = new Set(records.map((record) => record.id));
     const { added, problems } = await readRecordFiles(files, known);
     records = [...records, ...added].sort((a, b) => b.startMs - a.startMs);
     showProblems(problemList, problems);

@@ -36,19 +36,20 @@ async function test(
 }
 
 /** Made-up points at 0,0. Not anyone's real run. */
-function track(...times: string[]): string {
+function trackAt(lat: number, ...times: string[]): string {
   const points = times
-    .map((time) => `<trkpt lat="0" lon="0"><time>${time}</time></trkpt>`)
+    .map((time) => `<trkpt lat="${lat}" lon="0"><time>${time}</time></trkpt>`)
     .join('');
   return `<trk><trkseg>${points}</trkseg></trk>`;
 }
+const track = (...times: string[]): string => trackAt(0, ...times);
 
 function gpxFile(name: string, ...tracks: string[]): File {
   const xml = `<gpx version="1.1" xmlns="http://www.topografix.com/GPX/1/1">${tracks.join('')}</gpx>`;
   return new File([xml], name);
 }
 
-const NONE = new Set<number>();
+const NONE = new Set<string>();
 const RUN = track('2026-01-01T00:00:00Z', '2026-01-01T00:25:41Z');
 
 await test('good gpx becomes one record', async () => {
@@ -59,7 +60,6 @@ await test('good gpx becomes one record', async () => {
   equal(added.length, 1, 'records');
   equal(added[0].startMs, Date.UTC(2026, 0, 1), 'startMs');
   equal(added[0].endMs - added[0].startMs, 1_541_000, 'duration');
-  equal(added[0].id, String(added[0].startMs), 'id');
   equal(added[0].fileName, 'a.gpx', 'fileName');
   equal(problems.length, 0, 'problems');
 });
@@ -120,7 +120,7 @@ await test('good and bad in one batch', async () => {
   equal(problems.length, 1, 'problems');
 });
 
-await test('same start time is skipped', async () => {
+await test('the same record uploaded again is skipped', async () => {
   const twice = await readRecordFiles(
     [gpxFile('a.gpx', RUN), gpxFile('a copy.gpx', RUN)],
     NONE,
@@ -131,9 +131,25 @@ await test('same start time is skipped', async () => {
 
   const again = await readRecordFiles(
     [gpxFile('a.gpx', RUN)],
-    new Set([Date.UTC(2026, 0, 1)]),
+    new Set([twice.added[0].id]),
   );
   equal(again.added.length, 0, 'records already known');
+});
+
+await test('different records that start at the same time are both kept', async () => {
+  const { added, problems } = await readRecordFiles(
+    [
+      gpxFile('a.gpx', RUN),
+      gpxFile(
+        'b.gpx',
+        trackAt(1, '2026-01-01T00:00:00Z', '2026-01-01T00:25:41Z'),
+      ),
+    ],
+    NONE,
+  );
+  equal(added.length, 2, 'records');
+  equal(problems.length, 0, 'problems');
+  assert(added[0].id !== added[1].id, 'different ids');
 });
 
 await test('single point track has zero duration', async () => {
