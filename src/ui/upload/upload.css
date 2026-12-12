@@ -28,9 +28,26 @@
 
 .up-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: 8px 12px;
+}
+
+.up-title {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+
+.up-count {
+  color: #9fb0c0;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.up-count b {
+  color: #ff7a45;
 }
 
 .up-head h2 {
@@ -93,6 +110,45 @@
   border-bottom: 0;
 }
 
+label.up-row {
+  cursor: pointer;
+}
+
+.up-row.up-picked {
+  background: rgba(255, 255, 255, 0.045);
+}
+
+.up-row.up-off {
+  cursor: default;
+}
+
+.up-row.up-off .up-main,
+.up-row.up-off .up-c {
+  color: #6f8193;
+}
+
+.up-row.up-off .up-box {
+  opacity: 0.55;
+}
+
+.up-box {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin: 0 4px 0 0;
+  accent-color: #ff7a45;
+}
+
+.up-tag {
+  margin-left: 6px;
+  padding: 1px 6px;
+  border: 1px solid #ff7a45;
+  border-radius: 4px;
+  color: #ff7a45;
+  font-size: 11px;
+  font-weight: 700;
+}
+
 .up-row.up-th {
   padding-top: 0;
   padding-bottom: 6px;
@@ -126,12 +182,45 @@
   white-space: nowrap;
 }
 
-.up-c:nth-child(2) {
+.up-main + .up-c {
   width: 72px;
 }
 
 .up-c.up-not-yet {
   color: #6f8193;
+}
+
+.up-start {
+  display: block;
+  width: 100%;
+  margin-top: 14px;
+  padding: 12px;
+  border: 0;
+  border-radius: 10px;
+  background: #ff7a45;
+  color: #fff;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.up-start:disabled {
+  background: #2a3441;
+  color: #6f8193;
+  cursor: not-allowed;
+}
+
+.up-start:focus-visible {
+  outline: 2px solid #e8eef4;
+  outline-offset: 2px;
+}
+
+.up-start-hint {
+  margin: 6px 0 0;
+  color: #9fb0c0;
+  font-size: 12px;
+  text-align: center;
 }
 
 .up-empty {
@@ -160,7 +249,33 @@
     width: 40px;
   }
 
-  .up-c:nth-child(2) {
+  .up-main + .up-c {
     width: 62px;
+  }
+}
+
+/* Narrow panel (small phones): the date and file name get the whole first line, the numbers go under them. */
+.up-panel {
+  container-type: inline-size;
+}
+
+@container (max-width: 420px) {
+  .up-row {
+    flex-wrap: wrap;
+    row-gap: 4px;
+  }
+
+  .up-main {
+    flex-basis: calc(100% - 28px);
+  }
+
+  .up-c,
+  .up-main + .up-c {
+    flex: 1 1 0;
+    width: auto;
+  }
+
+  .up-main + .up-c {
+    margin-left: 28px;
   }
 }
