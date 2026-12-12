@@ -2,7 +2,7 @@ import { GpxParseError, parseGpx, type GpxPoint } from '../../parse/gpx';
 
 /** One run read from an uploaded file. A GPX file with several tracks gives several records. */
 export interface UploadedRecord {
-  /** Start time as text; two records never share a start time. */
+  /** Made from the record's times and spots (see recordId): the same record uploaded twice gets the same id. */
   id: string;
   fileName: string;
   /** Time of the first point, UTC milliseconds. */
@@ -33,14 +33,33 @@ const DUPLICATE_MESSAGE = '이미 올린 기록이에요.';
 const UNREADABLE_MESSAGE = '파일을 읽지 못했어요.';
 
 /**
+ * Same start and end time, same number of points and same first and last spot = the same record uploaded again.
+ * Two different runs that start at the same second still get different ids.
+ */
+function recordId(segments: GpxPoint[][]): string {
+  const points = segments.flat();
+  const first = points[0];
+  const last = points[points.length - 1];
+  return [
+    first.timestampMs,
+    last.timestampMs,
+    points.length,
+    first.lat,
+    first.lng,
+    last.lat,
+    last.lng,
+  ].join('|');
+}
+
+/**
  * Reads uploaded files into records. Bad files don't stop the good ones: each gets a problem line.
- * A record whose start time is already known (or appeared earlier in this batch) is skipped.
+ * A record whose id is already known (or appeared earlier in this batch) is skipped.
  */
 export async function readRecordFiles(
   files: readonly File[],
-  knownStartMs: ReadonlySet<number>,
+  knownIds: ReadonlySet<string>,
 ): Promise<ReadResult> {
-  const seen = new Set(knownStartMs);
+  const seen = new Set(knownIds);
   const added: UploadedRecord[] = [];
   const problems: UploadProblem[] = [];
 
@@ -71,12 +90,13 @@ export async function readRecordFiles(
       const lastPart = segments[segments.length - 1];
       const startMs = segments[0][0].timestampMs;
       const endMs = lastPart[lastPart.length - 1].timestampMs;
-      if (seen.has(startMs)) {
+      const id = recordId(segments);
+      if (seen.has(id)) {
         problems.push({ fileName, message: DUPLICATE_MESSAGE });
         continue;
       }
-      seen.add(startMs);
-      added.push({ id: String(startMs), fileName, startMs, endMs, segments });
+      seen.add(id);
+      added.push({ id, fileName, startMs, endMs, segments });
     }
   }
 
