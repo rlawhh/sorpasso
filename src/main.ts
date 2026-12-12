@@ -1,7 +1,7 @@
 import type { Map as MapLibreMap } from 'maplibre-gl';
 import './style.css';
 import { createRouteMap, type LngLat } from './map/routeMap';
-import type { UploadedRecord } from './ui/upload/records';
+import { splitAtGaps, type UploadedRecord } from './ui/upload/records';
 import { createUploadPanel } from './ui/upload/uploadPanel';
 
 const app = document.querySelector<HTMLDivElement>('#app');
@@ -58,7 +58,7 @@ function baseRouteMap(
     map?.remove();
     map = null;
     if (!base) return;
-    const route = base.segments.map((part) =>
+    const route = splitAtGaps(base.segments).map((part) =>
       part.map((point): LngLat => [point.lng, point.lat]),
     );
     // A record of single points has no line to draw (createRouteMap would throw): keep the plain background.

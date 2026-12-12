@@ -4,6 +4,7 @@ import {
   formatDay,
   formatDuration,
   readRecordFiles,
+  splitAtGaps,
   type UploadedRecord,
 } from '../src/ui/upload/records';
 import { baseRecord, togglePick } from '../src/ui/upload/pick';
@@ -287,6 +288,25 @@ await test('date and file name stay readable on a 320 px phone', async () => {
   } finally {
     panel.remove();
   }
+});
+
+await test('the route is cut where GPS was lost for more than 10 s', async () => {
+  // Made-up points; only the times matter. Same 10 s rule as the playback converter (#19).
+  const at = (seconds: number) => ({
+    lat: 0,
+    lng: seconds,
+    timestampMs: seconds * 1000,
+    elevationMeters: null,
+  });
+  const parts = splitAtGaps([
+    [at(0), at(2), at(25), at(27), at(37)],
+    [at(100), at(101)],
+  ]);
+  equal(
+    parts.map((part) => part.map((point) => point.lng).join(' ')).join(' | '),
+    '0 2 | 25 27 37 | 100 101',
+    'parts',
+  );
 });
 
 const output = document.querySelector<HTMLPreElement>('#results');
