@@ -16,7 +16,7 @@ const NOT_YET_TITLE = '거리 계산 준비 중';
 const MIN_START = 2;
 
 export interface UploadPanelOptions {
-  /** "같이 달리기" was pressed. Gets the picked records, newest first. */
+  /** "비교하기" was pressed. Gets the picked records, newest first. */
   onStart?: (records: UploadedRecord[]) => void;
   /** The picks changed. Gets the base record (newest picked), or null when nothing is picked. */
   onPickChange?: (base: UploadedRecord | null) => void;
@@ -41,17 +41,17 @@ export function createUploadPanel(
   panel.innerHTML = `
     <header class="up-head">
       <div class="up-title">
-        <h2>같이 달릴 기록을 골라요</h2>
+        <h2>비교할 기록을 골라요</h2>
         <span class="up-count"></span>
       </div>
       <button type="button" class="up-add">기록 올리기</button>
       <input type="file" multiple accept=".gpx,.fit,.zip" hidden />
     </header>
-    <p class="up-hint">최대 4개까지 같이 달릴 수 있어요. GPX 파일은 여기에 끌어다 놓거나 [기록 올리기]를 눌러요.</p>
+    <p class="up-hint">최대 4개까지 나란히 비교할 수 있어요. GPX 파일은 여기에 끌어다 놓거나 [기록 올리기]를 눌러요.</p>
     <ul class="up-problems" aria-live="polite"></ul>
     <div class="up-list"></div>
-    <button type="button" class="up-start" disabled>같이 달리기</button>
-    <p class="up-start-hint">2개 이상 고르면 같이 달릴 수 있어요</p>
+    <button type="button" class="up-start" disabled>비교하기</button>
+    <p class="up-start-hint">2개 이상 고르면 비교할 수 있어요</p>
     <p class="up-note">기록은 이 브라우저 안에서만 읽어요. 새로고침하면 사라져요 (저장은 준비 중).</p>
   `;
   const count = panel.querySelector<HTMLElement>('.up-count')!;

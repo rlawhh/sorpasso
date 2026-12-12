@@ -34,10 +34,10 @@ function showUploadScreen(root: HTMLElement): void {
   const showBaseRoute = baseRouteMap(mapBox);
   const panel = createUploadPanel({
     onPickChange: showBaseRoute,
-    // ponytail: placeholder until the race screen exists (after #15); then hand the picked records to it.
+    // ponytail: placeholder until the split-screen comparison exists; then hand the picked records to it.
     onStart: () => {
       panel.querySelector('.up-note')!.textContent =
-        '레이스 화면은 다음 작업에서 연결해요.';
+        '비교 화면은 다음 작업에서 연결해요.';
     },
   });
   screen.append(mapBox, panel);
