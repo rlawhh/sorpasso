@@ -33,22 +33,33 @@ const DUPLICATE_MESSAGE = '이미 올린 기록이에요.';
 const UNREADABLE_MESSAGE = '파일을 읽지 못했어요.';
 
 /**
- * Same start and end time, same number of points and same first and last spot = the same record uploaded again.
- * Two different runs that start at the same second still get different ids.
+ * Every point's time and spot, boiled down to a short text: the same record uploaded twice gets the same id,
+ * and two runs that differ anywhere (even one middle point) get different ids.
  */
 function recordId(segments: GpxPoint[][]): string {
   const points = segments.flat();
-  const first = points[0];
-  const last = points[points.length - 1];
-  return [
-    first.timestampMs,
-    last.timestampMs,
-    points.length,
-    first.lat,
-    first.lng,
-    last.lat,
-    last.lng,
-  ].join('|');
+  const text = points
+    .map((point) => `${point.timestampMs},${point.lat},${point.lng}`)
+    .join(';');
+  return `${points[0].timestampMs}-${points.length}-${hash53(text)}`;
+}
+
+/** cyrb53: a small, fast 53-bit string hash (public domain). Not for security, only to tell records apart. */
+function hash53(text: string): string {
+  let h1 = 0xdeadbeef;
+  let h2 = 0x41c6ce57;
+  for (let i = 0; i < text.length; i++) {
+    const code = text.charCodeAt(i);
+    h1 = Math.imul(h1 ^ code, 2654435761);
+    h2 = Math.imul(h2 ^ code, 1597334677);
+  }
+  h1 =
+    Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^
+    Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+  h2 =
+    Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^
+    Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+  return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36);
 }
 
 /**

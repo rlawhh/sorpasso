@@ -152,6 +152,27 @@ await test('different records that start at the same time are both kept', async 
   assert(added[0].id !== added[1].id, 'different ids');
 });
 
+await test('records that differ only in the middle are both kept', async () => {
+  // Same start and end time and spot, same number of points; only the middle point moved.
+  const via = (lat: number) =>
+    `<trk><trkseg>${[
+      [0, '00:00:00'],
+      [lat, '00:10:00'],
+      [0, '00:25:41'],
+    ]
+      .map(
+        ([pointLat, time]) =>
+          `<trkpt lat="${pointLat}" lon="0"><time>2026-01-01T${time}Z</time></trkpt>`,
+      )
+      .join('')}</trkseg></trk>`;
+  const { added, problems } = await readRecordFiles(
+    [gpxFile('a.gpx', via(1)), gpxFile('b.gpx', via(2))],
+    NONE,
+  );
+  equal(added.length, 2, 'records');
+  equal(problems.length, 0, 'problems');
+});
+
 await test('single point track has zero duration', async () => {
   const { added } = await readRecordFiles(
     [gpxFile('one.gpx', track('2026-01-01T00:00:00Z'))],
