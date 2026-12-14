@@ -1,0 +1,165 @@
+import { openTodayScreen } from '../src/ui/today/todayScreen';
+import {
+  formatClock,
+  formatDay,
+  type UploadedRecord,
+} from '../src/ui/upload/records';
+
+const results: string[] = [];
+let failed = 0;
+
+function assert(condition: boolean, message: string): void {
+  if (!condition) throw new Error(message);
+}
+
+function equal<T>(actual: T, expected: T, what: string): void {
+  assert(
+    actual === expected,
+    `${what}: expected ${String(expected)}, got ${String(actual)}`,
+  );
+}
+
+async function test(
+  name: string,
+  run: () => void | Promise<void>,
+): Promise<void> {
+  try {
+    await run();
+    results.push(`PASS ${name}`);
+  } catch (error) {
+    failed++;
+    results.push(`FAIL ${name}: ${String(error)}`);
+  }
+}
+
+const wait = (ms: number) =>
+  new Promise<void>((resolve) => setTimeout(resolve, ms));
+
+const START_MS = Date.UTC(2026, 0, 1, 22, 12);
+
+/** A made-up 2-minute run heading east, one point a second. Not anyone's real run. */
+function madeUpRecord(): UploadedRecord {
+  const points = Array.from({ length: 121 }, (_, second) => ({
+    lat: 37.52,
+    lng: 126.92 + second * 0.00003,
+    timestampMs: START_MS + second * 1000,
+    elevationMeters: 10,
+  }));
+  return {
+    id: 'made-up',
+    fileName: 'made-up.gpx',
+    startMs: START_MS,
+    endMs: START_MS + 120_000,
+    segments: [points],
+  };
+}
+
+/** Opens the screen in a box of its own, runs `check`, then closes it. */
+async function withScreen(
+  check: (
+    screen: ReturnType<typeof openTodayScreen>,
+    root: HTMLElement,
+  ) => void | Promise<void>,
+): Promise<void> {
+  const root = document.createElement('div');
+  document.body.append(root);
+  const screen = openTodayScreen(root, madeUpRecord());
+  try {
+    await check(screen, root);
+  } finally {
+    screen.close();
+    root.remove();
+  }
+}
+
+const text = (element: Element | null) => element?.textContent ?? '(none)';
+
+await test('summary shows its labels with — until the summary calculation lands', () =>
+  withScreen(({ element }) => {
+    const labels = [...element.querySelectorAll('.td-summary dt')].map(text);
+    const values = [...element.querySelectorAll('.td-summary dd')].map(text);
+    equal(labels.join(), '거리,총 시간,평균 페이스,고도', 'labels');
+    equal(values.join(), '—,—,—,—', 'values');
+  }));
+
+await test('title shows the day and start time of the record', () =>
+  withScreen(({ element }) => {
+    const title = text(element.querySelector('.td-title'));
+    assert(title.includes(formatDay(START_MS)), `day in "${title}"`);
+    assert(title.includes(formatClock(START_MS)), `time in "${title}"`);
+  }));
+
+await test('time shows now and the whole run', () =>
+  withScreen(async ({ element }) => {
+    await wait(300);
+    equal(text(element.querySelector('.td-time')), '0:00 / 2:00', 'time');
+    equal(
+      element.querySelector<HTMLInputElement>('.td-seek')?.max,
+      '120',
+      'seek max',
+    );
+  }));
+
+await test('play button plays and pauses', () =>
+  withScreen(async ({ element, clock }) => {
+    const play = element.querySelector<HTMLButtonElement>('.td-play')!;
+    play.click();
+    equal(clock.playing, true, 'playing after first click');
+    await wait(300);
+    equal(text(play), '일시정지', 'label while playing');
+    play.click();
+    equal(clock.playing, false, 'playing after second click');
+    await wait(300);
+    equal(text(play), '재생', 'label while paused');
+  }));
+
+await test('speed buttons set the speed and show which one is on', () =>
+  withScreen(async ({ element, clock }) => {
+    const pressed = () =>
+      [...element.querySelectorAll('.td-rates [aria-pressed="true"]')]
+        .map(text)
+        .join();
+    await wait(300);
+    equal(clock.rate, 10, 'starting speed');
+    equal(pressed(), '×10', 'pressed at start');
+    element.querySelector<HTMLButtonElement>('[data-rate="30"]')!.click();
+    equal(clock.rate, 30, 'speed');
+    await wait(300);
+    equal(pressed(), '×30', 'pressed after click');
+  }));
+
+await test('moving the slider moves the run', () =>
+  withScreen(async ({ element, clock }) => {
+    const seek = element.querySelector<HTMLInputElement>('.td-seek')!;
+    seek.value = '60';
+    seek.dispatchEvent(new Event('input'));
+    equal(clock.now(), 60, 'clock');
+    await wait(300);
+    equal(text(element.querySelector('.td-time')), '1:00 / 2:00', 'time');
+  }));
+
+await test('back closes the screen and its map', async () => {
+  const root = document.createElement('div');
+  document.body.append(root);
+  let closed = 0;
+  const screen = openTodayScreen(root, madeUpRecord(), () => closed++);
+  try {
+    screen.clock.play();
+    screen.element.querySelector<HTMLButtonElement>('.td-back')!.click();
+    equal(root.querySelector('.today-screen'), null, 'screen left');
+    equal(closed, 1, 'onClose calls');
+    equal(screen.clock.playing, false, 'still playing');
+    equal(
+      screen.map.getContainer().querySelector('canvas'),
+      null,
+      'map canvas left',
+    );
+  } finally {
+    root.remove();
+  }
+});
+
+document.getElementById('results')!.textContent = [
+  ...results,
+  `TOTAL ${results.length}; FAILED ${failed}`,
+].join('\n');

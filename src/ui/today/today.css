@@ -1,0 +1,145 @@
+/* Look P (Figma "20 오늘 기록 PC"): dark cards float over the full-screen map. */
+.today-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  background: #0f1720;
+  color: #e8eef4;
+  font-family: 'Noto Sans KR', 'Apple SD Gothic Neo', system-ui, sans-serif;
+}
+
+.td-map {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+}
+
+/* Cards stack in a column over the map; the gaps between them let the map be dragged. */
+.td-ui {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 20px;
+  pointer-events: none;
+}
+
+.td-ui > * > *,
+.td-summary,
+.td-bar {
+  pointer-events: auto;
+}
+
+.td-card {
+  background: rgba(15, 23, 32, 0.86);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 14px;
+  backdrop-filter: blur(8px);
+}
+
+.td-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  gap: 10px;
+}
+
+.td-title {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 8px 18px;
+}
+
+.td-title b {
+  font-size: 19px;
+}
+
+.td-title span {
+  font-size: 13px;
+  color: #a9b6c3;
+}
+
+.td-btn {
+  padding: 10px 16px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 10px;
+  background: rgba(15, 23, 32, 0.86);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.td-btn[aria-pressed='true'] {
+  border-color: #ff7a45;
+  color: #ff7a45;
+}
+
+.td-btn:focus-visible,
+.td-seek:focus-visible {
+  outline: 2px solid #ff7a45;
+  outline-offset: 2px;
+}
+
+.td-summary {
+  align-self: flex-start;
+  width: min(320px, 100%);
+  padding: 14px 18px 16px;
+}
+
+.td-summary h2 {
+  margin: 0 0 10px;
+  font-size: 17px;
+}
+
+.td-summary dl {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px 16px;
+  margin: 0;
+}
+
+.td-summary dt {
+  font-size: 12px;
+  color: #a9b6c3;
+}
+
+.td-summary dd {
+  margin: 2px 0 0;
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.td-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-top: auto;
+  padding: 12px 16px;
+}
+
+.td-play {
+  min-width: 96px;
+}
+
+.td-rates {
+  display: flex;
+  gap: 6px;
+}
+
+.td-rates .td-btn {
+  padding: 10px 12px;
+}
+
+.td-seek {
+  flex: 1 1 200px;
+  accent-color: #ff7a45;
+}
+
+.td-time {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}

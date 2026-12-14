@@ -2,6 +2,7 @@ import type { Map as MapLibreMap } from 'maplibre-gl';
 import './style.css';
 import { createRouteMap, type LngLat } from './map/routeMap';
 import { splitAtGaps, type UploadedRecord } from './ui/upload/records';
+import { openTodayScreen } from './ui/today/todayScreen';
 import { createUploadPanel } from './ui/upload/uploadPanel';
 
 const app = document.querySelector<HTMLDivElement>('#app');
@@ -34,14 +35,25 @@ function showUploadScreen(root: HTMLElement): void {
   const showBaseRoute = baseRouteMap(mapBox);
   const panel = createUploadPanel({
     onPickChange: showBaseRoute,
-    // ponytail: placeholder until the split-screen comparison exists; then hand the picked records to it.
-    onStart: () => {
-      panel.querySelector('.up-note')!.textContent =
-        '비교 화면은 다음 작업에서 연결해요.';
+    onStart: (records) => {
+      const note = panel.querySelector('.up-note')!;
+      // ponytail: placeholder until the split-screen comparison exists; then hand the picked records to it.
+      if (records.length > 1) {
+        note.textContent = '비교 화면은 다음 작업에서 연결해요.';
+      } else if (!hasLine(records[0])) {
+        note.textContent = '점이 하나뿐인 기록은 지도에서 다시 달릴 수 없어요.';
+      } else {
+        openTodayScreen(root, records[0]);
+      }
     },
   });
   screen.append(mapBox, panel);
   root.replaceChildren(screen);
+}
+
+/** True when the record has two points in a row to draw a line between (createRouteMap needs that). */
+function hasLine(record: UploadedRecord): boolean {
+  return splitAtGaps(record.segments).some((part) => part.length >= 2);
 }
 
 /** Draws the base record's route on the map behind the panel; a plain dark background when there is none. */
@@ -62,7 +74,7 @@ function baseRouteMap(
       part.map((point): LngLat => [point.lng, point.lat]),
     );
     // A record of single points has no line to draw (createRouteMap would throw): keep the plain background.
-    if (route.some((part) => part.length >= 2)) {
+    if (hasLine(base)) {
       map = createRouteMap(container, route);
     }
   };
