@@ -288,6 +288,35 @@ await test('checkbox is named by its whole row', async () => {
   );
 });
 
+await test('one picked record can be viewed, two or more are compared', async () => {
+  const handed: number[] = [];
+  const panel = createUploadPanel({
+    onStart: (records) => handed.push(records.length),
+  });
+  const button = panel.querySelector<HTMLButtonElement>('.up-start')!;
+  // A checkbox outside the page fires no 'change' when clicked.
+  document.body.append(panel);
+  try {
+    const later = track('2026-01-02T00:00:00Z', '2026-01-02T00:20:00Z');
+    choose(panel, [gpxFile('two runs.gpx', RUN, later)]);
+    await whenRead(panel);
+    const boxes = panel.querySelectorAll<HTMLInputElement>(
+      'label.up-row .up-box',
+    );
+    equal(button.disabled, true, 'nothing picked: disabled');
+    boxes[0].click();
+    equal(button.disabled, false, 'one picked: disabled');
+    equal(button.textContent, '기록 보기', 'one picked: label');
+    button.click();
+    boxes[1].click();
+    equal(button.textContent, '비교하기', 'two picked: label');
+    button.click();
+    equal(handed.join(), '1,2', 'records handed over');
+  } finally {
+    panel.remove();
+  }
+});
+
 await test('date and file name stay readable on a 320 px phone', async () => {
   // A 320 px screen leaves the panel about 296 px wide.
   const panel = createUploadPanel();

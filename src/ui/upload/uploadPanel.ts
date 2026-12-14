@@ -12,11 +12,11 @@ import {
 /** Shown until the summary calculation (김재환) gives distance and pace. */
 const NOT_YET = '–';
 const NOT_YET_TITLE = '거리 계산 준비 중';
-/** Running together needs at least two records. */
-const MIN_START = 2;
+/** One picked record is viewed on its own; from two on they are compared. */
+const MIN_COMPARE = 2;
 
 export interface UploadPanelOptions {
-  /** "비교하기" was pressed. Gets the picked records, newest first. */
+  /** "기록 보기" (one picked) or "비교하기" (two or more) was pressed. Gets the picked records, newest first. */
   onStart?: (records: UploadedRecord[]) => void;
   /** The picks changed. Gets the base record (newest picked), or null when nothing is picked. */
   onPickChange?: (base: UploadedRecord | null) => void;
@@ -29,9 +29,9 @@ interface RecordRow {
 }
 
 /**
- * The "my records" panel: pick or drop GPX files, see why a file was refused, and pick up to four
- * records to run together. Records live only in this panel for now; saving (IndexedDB) comes with
- * 김재환's store module.
+ * The "my records" panel: pick or drop GPX files, see why a file was refused, and pick records:
+ * one to view on its own, or up to four to compare. Records live only in this panel for now; saving
+ * (IndexedDB) comes with 김재환's store module.
  */
 export function createUploadPanel(
   options: UploadPanelOptions = {},
@@ -41,7 +41,7 @@ export function createUploadPanel(
   panel.innerHTML = `
     <header class="up-head">
       <div class="up-title">
-        <h2>비교할 기록을 골라요</h2>
+        <h2>기록을 골라요</h2>
         <span class="up-count"></span>
       </div>
       <button type="button" class="up-add">기록 올리기</button>
@@ -50,8 +50,8 @@ export function createUploadPanel(
     <p class="up-hint">최대 4개까지 나란히 비교할 수 있어요. GPX 파일은 여기에 끌어다 놓거나 [기록 올리기]를 눌러요.</p>
     <ul class="up-problems" aria-live="polite"></ul>
     <div class="up-list"></div>
-    <button type="button" class="up-start" disabled>비교하기</button>
-    <p class="up-start-hint">2개 이상 고르면 비교할 수 있어요</p>
+    <button type="button" class="up-start" disabled>기록 보기</button>
+    <p class="up-start-hint">1개를 고르면 기록을 보고, 2개 이상 고르면 비교할 수 있어요</p>
     <p class="up-note">기록은 이 브라우저 안에서만 읽어요. 새로고침하면 사라져요 (저장은 준비 중).</p>
   `;
   const count = panel.querySelector<HTMLElement>('.up-count')!;
@@ -119,8 +119,10 @@ export function createUploadPanel(
       tag.hidden = base?.id !== id;
     }
     count.innerHTML = `<b>${picked.length}</b> / ${MAX_PICK}`;
-    startButton.disabled = picked.length < MIN_START;
-    startHint.hidden = picked.length >= MIN_START;
+    startButton.disabled = picked.length === 0;
+    startButton.textContent =
+      picked.length >= MIN_COMPARE ? '비교하기' : '기록 보기';
+    startHint.hidden = picked.length > 0;
     options.onPickChange?.(base);
   }
 
