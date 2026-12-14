@@ -7,19 +7,8 @@ import {
 import * as THREE from 'three';
 import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
+import type { RunPoint } from '../types';
 import type { PlayClock } from './playClock';
-
-/** One second of a run. The index in the array is the number of seconds since the start. */
-export interface TwinSample {
-  lng: number;
-  lat: number;
-  /** metres per second */
-  speed: number;
-  /** No GPS for this second: the avatar is hidden. Same flags as RunPoint in src/types.ts (#19). */
-  gap?: true;
-  /** A new stretch starts here: the avatar jumps to it instead of sliding from the second before. */
-  breakBefore?: true;
-}
 
 /**
  * For every second, the first and last second of its stretch. A stretch ends where the data breaks:
@@ -36,7 +25,7 @@ export interface TwinLayerOptions {
   /** glTF/GLB character with idle, walk and run animations. */
   modelUrl: string;
   /** One run per avatar, all driven by the same clock. */
-  runs: TwinSample[][];
+  runs: RunPoint[][];
   clock: PlayClock;
   /** Called once per avatar copy before it is shown, e.g. to paint its clothes. */
   dress?: (avatar: THREE.Object3D, index: number) => void;
@@ -91,7 +80,7 @@ interface Twin {
   /** Missing when the model has no clip of that name. */
   actions: Record<Gait, THREE.AnimationAction | undefined>;
   weights: Record<Gait, number>;
-  run: TwinSample[];
+  run: RunPoint[];
   /** Scene position of each second of the run. */
   points: THREE.Vector3[];
   sections: RunSections;
@@ -212,7 +201,7 @@ export function createTwinLayer(
   }
 
   /** Metres east (x) and south (z) of the origin. */
-  function toScene(sample: TwinSample): THREE.Vector3 {
+  function toScene(sample: RunPoint): THREE.Vector3 {
     const point = MercatorCoordinate.fromLngLat([sample.lng, sample.lat]);
     return new THREE.Vector3(
       (point.x - origin.x) / metreInMercator,
@@ -349,7 +338,7 @@ function legTimeScale(ratio: number): number {
 
 /** Speed (m/s) between the two samples around `seconds`. 0 once the run is over, so a finished runner stands. */
 export function speedAt(
-  run: TwinSample[],
+  run: RunPoint[],
   sections: RunSections,
   seconds: number,
 ): number {
@@ -362,7 +351,7 @@ export function speedAt(
   return run[i].speed + (run[i + 1].speed - run[i].speed) * (t - i);
 }
 
-export function runSections(run: TwinSample[]): RunSections {
+export function runSections(run: RunPoint[]): RunSections {
   const start: number[] = [];
   for (let i = 0; i < run.length; i++) {
     const breaks =
@@ -379,14 +368,14 @@ export function runSections(run: TwinSample[]): RunSections {
 }
 
 /** True during a gap second (no GPS), when the avatar is not shown. */
-export function isHiddenAt(run: TwinSample[], seconds: number): boolean {
+export function isHiddenAt(run: RunPoint[], seconds: number): boolean {
   const i = Math.min(Math.max(Math.floor(seconds), 0), run.length - 1);
   return run[i].gap === true;
 }
 
 /** First second of the stretch shown at `seconds`, or -1 while the avatar is hidden in a gap. */
 export function frameStretch(
-  run: TwinSample[],
+  run: RunPoint[],
   sections: RunSections,
   seconds: number,
 ): number {

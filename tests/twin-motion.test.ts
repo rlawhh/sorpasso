@@ -6,8 +6,8 @@ import {
   positionAt,
   runSections,
   speedAt,
-  type TwinSample,
 } from '../src/twin/twinLayer';
+import type { RunPoint } from '../src/types';
 
 const results: string[] = [];
 let failed = 0;
@@ -34,11 +34,11 @@ function test(name: string, run: () => void): void {
 }
 
 /** A made-up second of a run at 0,0; only the flags matter here. */
-function second(extra: Partial<TwinSample> = {}): TwinSample {
-  return { lng: 0, lat: 0, speed: 3, ...extra };
+function second(extra: Partial<RunPoint> = {}): RunPoint {
+  return { lng: 0, lat: 0, speed: 3, distance: 0, elevation: null, ...extra };
 }
-const GAP: Partial<TwinSample> = { gap: true, speed: 0 };
-const BREAK: Partial<TwinSample> = { breakBefore: true };
+const GAP: Partial<RunPoint> = { gap: true, speed: 0 };
+const BREAK: Partial<RunPoint> = { breakBefore: true };
 
 /** Scene points along x (east), one per second. */
 const along = (...xs: number[]): THREE.Vector3[] =>
