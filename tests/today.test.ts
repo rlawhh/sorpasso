@@ -138,6 +138,44 @@ await test('moving the slider moves the run', () =>
     equal(text(element.querySelector('.td-time')), '1:00 / 2:00', 'time');
   }));
 
+function near(actual: number, expected: number, what: string): void {
+  assert(
+    Math.abs(actual - expected) < 1e-7,
+    `${what}: expected ${expected}, got ${actual}`,
+  );
+}
+/** Longitude of the made-up run at `second`. */
+const lngAt = (second: number) => 126.92 + second * 0.00003;
+
+await test('follow keeps the map centred on the avatar; dragging the map stops it', () =>
+  withScreen(({ element, map, clock }) => {
+    const camera = element.querySelector<HTMLButtonElement>('.td-camera')!;
+    const following = () => camera.getAttribute('aria-pressed');
+    equal(following(), 'false', 'following at start');
+    clock.seek(60);
+    camera.click();
+    equal(following(), 'true', 'following after click');
+    near(map.getCenter().lng, lngAt(60), 'centre when turned on');
+    clock.seek(90);
+    near(map.getCenter().lng, lngAt(90), 'centre after moving the slider');
+    map.fire('dragstart');
+    equal(following(), 'false', 'following after dragging the map');
+    clock.seek(30);
+    near(map.getCenter().lng, lngAt(90), 'centre once no longer following');
+  }));
+
+await test('whole view goes back to the route as framed at the start', () =>
+  withScreen(({ element, map, clock }) => {
+    const start = map.getCenter();
+    const camera = element.querySelector<HTMLButtonElement>('.td-camera')!;
+    clock.seek(100);
+    camera.click();
+    camera.click();
+    equal(camera.getAttribute('aria-pressed'), 'false', 'following');
+    near(map.getCenter().lng, start.lng, 'centre lng');
+    near(map.getCenter().lat, start.lat, 'centre lat');
+  }));
+
 await test('back closes the screen and its map', async () => {
   const root = document.createElement('div');
   document.body.append(root);

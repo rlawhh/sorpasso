@@ -3,7 +3,7 @@ import { normalizeGpx } from '../../align/normalizeGpx';
 import { createRouteMap, type LngLat } from '../../map/routeMap';
 import { dressKenney, kenneyCharacterUrl } from '../../outfit/kenneyOutfit';
 import { PlayClock } from '../../twin/playClock';
-import { addTwinLayer } from '../../twin/twinLayer';
+import { addTwinLayer, lngLatAt, runSections } from '../../twin/twinLayer';
 import {
   formatClock,
   formatDay,
@@ -22,6 +22,8 @@ const START_RATE = 10;
 const TWIN_LAYER_ID = 'today-twin';
 /** ponytail: one fixed outfit until the customize screen (on hold) lets the runner pick. */
 const OUTFIT = { top: '#ff5a36', bottom: '#23262c', shoes: '#f4f4f4' };
+/** How close the camera comes while following the avatar. */
+const FOLLOW_ZOOM = 17;
 /** Time and buttons refresh this often; the avatar itself moves every frame. */
 const REFRESH_MS = 250;
 
@@ -60,6 +62,7 @@ export function openTodayScreen(
           <b>Sorpasso</b>
           <span>${formatDay(record.startMs)} ${formatClock(record.startMs)}</span>
         </div>
+        <button type="button" class="td-btn td-camera" aria-pressed="false">카메라: 따라가기</button>
         <button type="button" class="td-btn td-back">기록 고르기</button>
       </header>
       <section class="td-card td-summary">
@@ -103,6 +106,43 @@ export function openTodayScreen(
     }),
   );
 
+  // Following: the camera stays on the avatar. Off: back to the whole route as createRouteMap framed it.
+  const sections = runSections(samples);
+  const wholeView = {
+    center: map.getCenter(),
+    zoom: map.getZoom(),
+    pitch: map.getPitch(),
+    bearing: map.getBearing(),
+  };
+  const cameraButton = element.querySelector<HTMLButtonElement>('.td-camera')!;
+  let following = false;
+  function followAvatar(): void {
+    if (!following) return;
+    const [lng, lat] = lngLatAt(samples, sections, clock.now());
+    const center = map.getCenter();
+    // Moving the camera draws a frame, which calls this again: stop once it is there.
+    if (center.lng === lng && center.lat === lat) return;
+    map.jumpTo({ center: [lng, lat] });
+  }
+  function setFollowing(on: boolean): void {
+    following = on;
+    cameraButton.setAttribute('aria-pressed', String(on));
+  }
+  cameraButton.addEventListener('click', () => {
+    setFollowing(!following);
+    if (following) {
+      map.jumpTo({ zoom: FOLLOW_ZOOM });
+      followAvatar();
+    } else {
+      map.jumpTo(wholeView);
+    }
+  });
+  // While playing, the avatar layer draws every frame; following each frame keeps the camera on it.
+  map.on('render', followAvatar);
+  const stopFollowingClock = clock.onChange(followAvatar);
+  // Dragging the map means the runner wants to look around: let go, without flying back.
+  map.on('dragstart', () => setFollowing(false));
+
   const playButton = element.querySelector<HTMLButtonElement>('.td-play')!;
   const rateButtons = [
     ...element.querySelectorAll<HTMLButtonElement>('[data-rate]'),
@@ -144,6 +184,7 @@ export function openTodayScreen(
     if (closed) return;
     closed = true;
     clearInterval(timer);
+    stopFollowingClock();
     clock.pause();
     // Removing the layer first lets it free its renderer and models (see twinLayer onRemove).
     if (map.getLayer(TWIN_LAYER_ID)) map.removeLayer(TWIN_LAYER_ID);

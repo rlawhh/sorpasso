@@ -399,6 +399,25 @@ export function positionAt(
   return out.lerpVectors(points[i], points[i + 1], t - i);
 }
 
+/** Where the avatar stands at `seconds` as [lng, lat], by the same rule as positionAt; for a camera to follow it. */
+export function lngLatAt(
+  run: RunPoint[],
+  sections: RunSections,
+  seconds: number,
+): [number, number] {
+  const last = run.length - 1;
+  const t = Math.min(Math.max(seconds, 0), last);
+  const i = Math.floor(t);
+  const here = run[i];
+  if (i >= last || sections.end[i] === i) return [here.lng, here.lat];
+  const next = run[i + 1];
+  const f = t - i;
+  return [
+    here.lng + (next.lng - here.lng) * f,
+    here.lat + (next.lat - here.lat) * f,
+  ];
+}
+
 /**
  * Body rotation (Three.js Y angle) for the running direction around `seconds`.
  * The model faces +Z; in the scene +X is east and +Z is south, so the angle is atan2(east, south).

@@ -3,6 +3,7 @@ import {
   frameStretch,
   headingAt,
   isHiddenAt,
+  lngLatAt,
   positionAt,
   runSections,
   speedAt,
@@ -173,6 +174,21 @@ test('the stretch drawn this frame is -1 while hidden, so coming back always cou
   equal(frameStretch(run, sections, 1.5), 0, 'first stretch');
   equal(frameStretch(run, sections, 2.5), -1, 'hidden in the gap');
   equal(frameStretch(run, sections, 3), 3, 'back after the gap');
+});
+
+test('the spot the camera follows slides inside a stretch and holds at its end, like the avatar', () => {
+  const run = [
+    second({ lng: 0 }),
+    second({ lng: 2 }),
+    second({ lng: 10, ...BREAK }),
+    second({ lng: 12 }),
+  ];
+  const sections = runSections(run);
+  const lngAt = (seconds: number) => lngLatAt(run, sections, seconds)[0];
+  equal(lngAt(0.5), 1, 'inside a stretch');
+  equal(lngAt(1.5), 2, 'last second of a stretch');
+  equal(lngAt(2.5), 11, 'next stretch');
+  equal(lngAt(99), 12, 'after the end');
 });
 
 const output = document.querySelector<HTMLPreElement>('#results');
