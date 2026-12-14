@@ -87,6 +87,16 @@ export function openTodayScreen(
       </footer>
     </div>
   `;
+  // Like a dialog: what is behind can't be reached by keyboard while the screen is open,
+  // and focus goes back to where it was (the "기록 보기" button) when it closes.
+  const opener =
+    document.activeElement instanceof HTMLElement
+      ? document.activeElement
+      : null;
+  const behind = [...root.children].filter(
+    (child): child is HTMLElement => child instanceof HTMLElement,
+  );
+  for (const child of behind) child.inert = true;
   // The map frames the route from its box size, so the box must be on the page first.
   root.append(element);
 
@@ -178,6 +188,7 @@ export function openTodayScreen(
   }
   refresh();
   const timer = setInterval(refresh, REFRESH_MS);
+  playButton.focus();
 
   let closed = false;
   function close(): void {
@@ -190,6 +201,8 @@ export function openTodayScreen(
     if (map.getLayer(TWIN_LAYER_ID)) map.removeLayer(TWIN_LAYER_ID);
     map.remove();
     element.remove();
+    for (const child of behind) child.inert = false;
+    opener?.focus();
     onClose?.();
   }
   element

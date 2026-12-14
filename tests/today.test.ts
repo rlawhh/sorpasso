@@ -197,6 +197,29 @@ await test('back closes the screen and its map', async () => {
   }
 });
 
+await test('keyboard focus moves into the screen and comes back when it closes', () => {
+  const root = document.createElement('div');
+  const opener = document.createElement('button');
+  root.append(opener);
+  document.body.append(root);
+  opener.focus();
+  const screen = openTodayScreen(root, madeUpRecord());
+  try {
+    equal(
+      document.activeElement,
+      screen.element.querySelector('.td-play'),
+      'focus after opening',
+    );
+    equal(opener.inert, true, 'what is behind the screen is inert');
+    screen.element.querySelector<HTMLButtonElement>('.td-back')!.click();
+    equal(document.activeElement, opener, 'focus after closing');
+    equal(opener.inert, false, 'inert after closing');
+  } finally {
+    screen.close();
+    root.remove();
+  }
+});
+
 document.getElementById('results')!.textContent = [
   ...results,
   `TOTAL ${results.length}; FAILED ${failed}`,
