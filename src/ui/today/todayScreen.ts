@@ -7,17 +7,16 @@ import { addTwinLayer, lngLatAt, runSections } from '../../twin/twinLayer';
 import {
   formatClock,
   formatDay,
-  formatDuration,
   splitAtGaps,
   type UploadedRecord,
 } from '../upload/records';
+import { createPlayBar } from './playBar';
 import './today.css';
 
 /** Shown until the summary calculation (김재환, #21) is connected. */
 const NOT_YET = '—';
 const NOT_YET_TITLE = '요약 계산 준비 중';
 const SUMMARY_LABELS = ['거리', '총 시간', '평균 페이스', '고도'];
-const RATES = [1, 10, 30, 90];
 const START_RATE = 10;
 const TWIN_LAYER_ID = 'today-twin';
 /** ponytail: one fixed outfit until the customize screen (on hold) lets the runner pick. */
@@ -49,7 +48,6 @@ export function openTodayScreen(
     name: null,
     segments: record.segments,
   });
-  const total = formatDuration(durationSeconds * 1000);
 
   const element = document.createElement('section');
   element.className = 'today-screen';
@@ -74,17 +72,6 @@ export function openTodayScreen(
           ).join('')}
         </dl>
       </section>
-      <footer class="td-card td-bar">
-        <button type="button" class="td-btn td-play">재생</button>
-        <div class="td-rates" role="group" aria-label="배속">
-          ${RATES.map(
-            (rate) =>
-              `<button type="button" class="td-btn" data-rate="${rate}" aria-pressed="false">×${rate}</button>`,
-          ).join('')}
-        </div>
-        <input type="range" class="td-seek" min="0" max="${durationSeconds}" step="any" value="0" aria-label="재생 위치" />
-        <span class="td-time"></span>
-      </footer>
     </div>
   `;
   // Like a dialog: what is behind can't be reached by keyboard while the screen is open,
@@ -102,6 +89,8 @@ export function openTodayScreen(
 
   const clock = new PlayClock(durationSeconds);
   clock.setRate(START_RATE);
+  const bar = createPlayBar(clock, durationSeconds);
+  element.querySelector('.td-ui')!.append(bar.element);
   const route = splitAtGaps(record.segments).map((part) =>
     part.map((point): LngLat => [point.lng, point.lat]),
   );
@@ -153,42 +142,8 @@ export function openTodayScreen(
   // Dragging the map means the runner wants to look around: let go, without flying back.
   map.on('dragstart', () => setFollowing(false));
 
-  const playButton = element.querySelector<HTMLButtonElement>('.td-play')!;
-  const rateButtons = [
-    ...element.querySelectorAll<HTMLButtonElement>('[data-rate]'),
-  ];
-  const seek = element.querySelector<HTMLInputElement>('.td-seek')!;
-  const timeLabel = element.querySelector<HTMLElement>('.td-time')!;
-
-  playButton.addEventListener('click', () =>
-    clock.playing ? clock.pause() : clock.play(),
-  );
-  for (const button of rateButtons) {
-    button.addEventListener('click', () =>
-      clock.setRate(Number(button.dataset.rate)),
-    );
-  }
-  // While the thumb is held, leave it where the finger is instead of pulling it back to the clock.
-  let dragging = false;
-  seek.addEventListener('pointerdown', () => (dragging = true));
-  seek.addEventListener('pointerup', () => (dragging = false));
-  seek.addEventListener('change', () => (dragging = false));
-  seek.addEventListener('input', () => clock.seek(Number(seek.value)));
-
-  // The clock pauses itself at the end without telling anyone, so poll instead of listening.
-  function refresh(): void {
-    const now = clock.now();
-    playButton.textContent = clock.playing ? '일시정지' : '재생';
-    timeLabel.textContent = `${formatDuration(now * 1000)} / ${total}`;
-    if (!dragging) seek.value = String(now);
-    for (const button of rateButtons) {
-      const on = Number(button.dataset.rate) === clock.rate;
-      button.setAttribute('aria-pressed', String(on));
-    }
-  }
-  refresh();
-  const timer = setInterval(refresh, REFRESH_MS);
-  playButton.focus();
+  const timer = setInterval(bar.refresh, REFRESH_MS);
+  bar.playButton.focus();
 
   let closed = false;
   function close(): void {
