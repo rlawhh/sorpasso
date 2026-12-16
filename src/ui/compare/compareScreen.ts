@@ -283,8 +283,8 @@ function addAvatar(pane: Pane, gltf: GLTF): void {
   const height =
     new THREE.Box3().setFromObject(avatar).getSize(new THREE.Vector3()).y || 1;
   avatar.scale.setScalar(AVATAR_HEIGHT / height);
-  // Kenney characters face -z (away from the camera); turn them to run toward the right.
-  avatar.rotation.y = -Math.PI / 2;
+  // Kenney characters face +z (toward the camera, as twinLayer's headingAt assumes); turn them to run toward the right.
+  avatar.rotation.y = Math.PI / 2;
   avatar.traverse((node) => {
     // Skinned meshes move away from their bind-pose bounds, so culling would wrongly hide them.
     node.frustumCulled = false;
