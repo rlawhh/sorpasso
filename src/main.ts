@@ -1,4 +1,7 @@
+import type { Map as MapLibreMap } from 'maplibre-gl';
 import './style.css';
+import { createRouteMap, type LngLat } from './map/routeMap';
+import { splitAtGaps, type UploadedRecord } from './ui/upload/records';
 import { createUploadPanel } from './ui/upload/uploadPanel';
 
 const app = document.querySelector<HTMLDivElement>('#app');
@@ -26,13 +29,41 @@ function showUploadScreen(root: HTMLElement): void {
   // A file dropped beside the panel would make the browser open it and lose the uploaded records.
   screen.addEventListener('dragover', (event) => event.preventDefault());
   screen.addEventListener('drop', (event) => event.preventDefault());
+  const mapBox = document.createElement('div');
+  mapBox.className = 'upload-map';
+  const showBaseRoute = baseRouteMap(mapBox);
   const panel = createUploadPanel({
+    onPickChange: showBaseRoute,
     // ponytail: placeholder until the split-screen comparison exists; then hand the picked records to it.
     onStart: () => {
       panel.querySelector('.up-note')!.textContent =
         '비교 화면은 다음 작업에서 연결해요.';
     },
   });
-  screen.append(panel);
+  screen.append(mapBox, panel);
   root.replaceChildren(screen);
+}
+
+/** Draws the base record's route on the map behind the panel; a plain dark background when there is none. */
+function baseRouteMap(
+  container: HTMLElement,
+): (base: UploadedRecord | null) => void {
+  let map: MapLibreMap | null = null;
+  let shownId: string | null = null;
+  return (base) => {
+    const id = base?.id ?? null;
+    if (id === shownId) return;
+    shownId = id;
+    // ponytail: a new map per base change; keep one map and swap the route source if the reload flickers.
+    map?.remove();
+    map = null;
+    if (!base) return;
+    const route = splitAtGaps(base.segments).map((part) =>
+      part.map((point): LngLat => [point.lng, point.lat]),
+    );
+    // A record of single points has no line to draw (createRouteMap would throw): keep the plain background.
+    if (route.some((part) => part.length >= 2)) {
+      map = createRouteMap(container, route);
+    }
+  };
 }

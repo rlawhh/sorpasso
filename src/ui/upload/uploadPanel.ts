@@ -18,6 +18,8 @@ const MIN_START = 2;
 export interface UploadPanelOptions {
   /** "비교하기" was pressed. Gets the picked records, newest first. */
   onStart?: (records: UploadedRecord[]) => void;
+  /** The picks changed. Gets the base record (newest picked), or null when nothing is picked. */
+  onPickChange?: (base: UploadedRecord | null) => void;
 }
 
 interface RecordRow {
@@ -119,6 +121,7 @@ export function createUploadPanel(
     count.innerHTML = `<b>${picked.length}</b> / ${MAX_PICK}`;
     startButton.disabled = picked.length < MIN_START;
     startHint.hidden = picked.length >= MIN_START;
+    options.onPickChange?.(base);
   }
 
   // Uploads run one after another: a second pick while the first is still reading must see its records,
