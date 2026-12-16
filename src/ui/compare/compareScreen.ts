@@ -9,6 +9,7 @@ import {
   createMotion,
   frameStretch,
   isHiddenAt,
+  legSeconds,
   runSections,
   speedAt,
   STAND_MAX_SPEED,
@@ -53,6 +54,8 @@ interface Pane {
   scene: THREE.Scene;
   camera: THREE.PerspectiveCamera;
   stripes: THREE.Object3D;
+  /** Metres the floor has slid, at leg speed (see drawPane). */
+  slid: number;
   /** Set once the model has loaded. */
   avatar?: THREE.Object3D;
   motion?: Motion;
@@ -265,6 +268,7 @@ function createPane(
     scene,
     camera,
     stripes,
+    slid: 0,
     stretch: -1,
   };
 }
@@ -307,17 +311,14 @@ function drawPane(
   const stretch = frameStretch(pane.run, pane.sections, seconds);
   const jumped = stretch !== pane.stretch;
   pane.stretch = stretch;
-  const moved = distanceAt(pane.run, pane.sections, seconds);
-  pane.stripes.position.x = -(moved % STRIPE_M);
+  const speed = speedAt(pane.run, pane.sections, seconds);
+  // The floor slides at the speed the legs move, not the playback speed: stripes 1 m apart that jump
+  // half a metre or more a frame (x10 and up) look still or backwards.
+  pane.slid = (pane.slid + speed * legSeconds(frameSeconds, clock)) % STRIPE_M;
+  pane.stripes.position.x = -pane.slid;
   if (pane.avatar && pane.motion) {
     pane.avatar.visible = stretch >= 0;
-    animateMotion(
-      pane.motion,
-      speedAt(pane.run, pane.sections, seconds),
-      frameSeconds,
-      clock,
-      jumped,
-    );
+    animateMotion(pane.motion, speed, frameSeconds, clock, jumped);
   }
   pane.renderer.render(pane.scene, pane.camera);
 }

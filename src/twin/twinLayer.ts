@@ -338,10 +338,18 @@ export function animateMotion(
     speed,
     snap ? 1 : 1 - Math.exp(-BLEND_RATE_PER_S * frameSeconds),
   );
-  // Legs never move faster than real time: at x10 playback the avatar glides, it doesn't sprint frantically.
-  motion.mixer.update(
-    clock.playing ? frameSeconds * Math.min(clock.rate, 1) : 0,
-  );
+  motion.mixer.update(legSeconds(frameSeconds, clock));
+}
+
+/**
+ * How far the body's own motion moves on in a frame: real time while playing, never faster.
+ * At x10 playback the avatar glides instead of sprinting frantically (and a treadmill floor doesn't strobe).
+ */
+export function legSeconds(
+  frameSeconds: number,
+  clock: Pick<PlayClock, 'playing' | 'rate'>,
+): number {
+  return clock.playing ? frameSeconds * Math.min(clock.rate, 1) : 0;
 }
 
 /** Blends toward standing, walking or running for this speed, and matches leg speed to it. */

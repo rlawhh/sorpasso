@@ -5,6 +5,7 @@ import {
   createMotion,
   frameStretch,
   headingAt,
+  legSeconds,
   isHiddenAt,
   lngLatAt,
   positionAt,
@@ -220,6 +221,15 @@ test('an avatar off the map stands, walks or runs by speed like on the map, legs
   clock.setRate(10);
   animateMotion(motion, 3, 0.05, clock);
   equal(motion.mixer.time, 0.05, 'legs at x10');
+});
+
+test('body time never runs faster than real time, so legs and a treadmill floor stay readable at x10', () => {
+  const clock = new PlayClock(60);
+  equal(legSeconds(0.05, clock), 0, 'paused');
+  clock.play();
+  equal(legSeconds(0.05, clock), 0.05, 'x1');
+  clock.setRate(10);
+  equal(legSeconds(0.05, clock), 0.05, 'x10');
 });
 
 const output = document.querySelector<HTMLPreElement>('#results');
