@@ -26,6 +26,13 @@ function showUploadScreen(root: HTMLElement): void {
   // A file dropped beside the panel would make the browser open it and lose the uploaded records.
   screen.addEventListener('dragover', (event) => event.preventDefault());
   screen.addEventListener('drop', (event) => event.preventDefault());
-  screen.append(createUploadPanel());
+  const panel = createUploadPanel({
+    // ponytail: placeholder until the split-screen comparison exists; then hand the picked records to it.
+    onStart: () => {
+      panel.querySelector('.up-note')!.textContent =
+        '비교 화면은 다음 작업에서 연결해요.';
+    },
+  });
+  screen.append(panel);
   root.replaceChildren(screen);
 }
