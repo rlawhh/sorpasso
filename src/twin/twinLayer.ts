@@ -485,23 +485,36 @@ export function headingAt(
   return Math.atan2(dx, dz);
 }
 
-/** Direction of the first real move, so an avatar standing at the start already faces the way it will run. */
-function firstHeading(points: THREE.Vector3[], sections: RunSections): number {
-  for (let second = 0; second < points.length; second++) {
+/**
+ * Direction of the first real move in the stretch that begins at `start`, so an avatar standing there
+ * already faces the way it will run. A stretch with no move gets 0, the same for every run.
+ */
+function firstHeading(
+  points: THREE.Vector3[],
+  sections: RunSections,
+  start: number,
+): number {
+  for (let second = start; second <= sections.end[start]; second++) {
     const heading = headingAt(points, sections, second, Number.NaN);
     if (!Number.isNaN(heading)) return heading;
   }
   return 0;
 }
 
-/** Direction for every second; while standing, the direction carries over from the last move in the data. */
-function headingPerSecond(
+/**
+ * Direction for every second; while standing, the direction carries over from the last move in the
+ * same stretch. A new stretch starts from its own first move, never from the direction before a break.
+ */
+export function headingPerSecond(
   points: THREE.Vector3[],
   sections: RunSections,
 ): number[] {
   const headings: number[] = [];
-  let previous = firstHeading(points, sections);
+  let previous = 0;
   for (let second = 0; second < points.length; second++) {
+    if (sections.start[second] === second) {
+      previous = firstHeading(points, sections, second);
+    }
     previous = headingAt(points, sections, second, previous);
     headings.push(previous);
   }
