@@ -1,7 +1,10 @@
 import * as THREE from 'three';
+import { normalizeGpx } from '../src/align/normalizeGpx';
+import type { GpxPoint } from '../src/parse/gpx';
 import {
   frameStretch,
   headingAt,
+  headingPerSecond,
   isHiddenAt,
   positionAt,
   runSections,
@@ -173,6 +176,40 @@ test('the stretch drawn this frame is -1 while hidden, so coming back always cou
   equal(frameStretch(run, sections, 1.5), 0, 'first stretch');
   equal(frameStretch(run, sections, 2.5), -1, 'hidden in the gap');
   equal(frameStretch(run, sections, 3), 3, 'back after the gap');
+});
+
+test('after a GPS gap, the avatar faces the way the new stretch goes, whatever it did before', () => {
+  // Two made-up runs that differ only before the gap: one runs east, the other west (0-2 s).
+  // Both come back at the same spot at 5 s, stand until 9 s, then run north (10-11 s).
+  const startMs = Date.UTC(2026, 0, 1);
+  const at = (s: number, lng: number, lat: number): GpxPoint => ({
+    lng,
+    lat,
+    timestampMs: startMs + s * 1000,
+    elevationMeters: null,
+  });
+  // Rough metres are enough here: only the direction matters.
+  const toPoint = (sample: RunPoint) =>
+    new THREE.Vector3(sample.lng * 1e5, 0, -sample.lat * 1e5);
+  const headingAtFive = (step: number, after: GpxPoint[]) => {
+    const before = [0, 1, 2].map((s) => at(s, 126.92 + step * s, 37.52));
+    const { samples } = normalizeGpx({ name: null, segments: [before, after] });
+    return degrees(
+      headingPerSecond(samples.map(toPoint), runSections(samples))[5],
+    );
+  };
+  const standThenNorth = [
+    ...[5, 6, 7, 8, 9].map((s) => at(s, 126.93, 37.53)),
+    at(10, 126.93, 37.53002),
+    at(11, 126.93, 37.53004),
+  ];
+  equal(headingAtFive(0.00003, standThenNorth), 180, 'was running east');
+  equal(headingAtFive(-0.00003, standThenNorth), 180, 'was running west');
+
+  // A stretch with no move at all gets the same default direction for both runs.
+  const standOnly = [5, 6, 7, 8, 9].map((s) => at(s, 126.93, 37.53));
+  equal(headingAtFive(0.00003, standOnly), 0, 'standing only, was east');
+  equal(headingAtFive(-0.00003, standOnly), 0, 'standing only, was west');
 });
 
 const output = document.querySelector<HTMLPreElement>('#results');
