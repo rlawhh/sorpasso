@@ -74,12 +74,16 @@ const CLIP_NAMES: Record<Gait, string[]> = {
   run: ['run', 'sprint'],
 };
 
-interface Twin {
-  root: THREE.Object3D;
+/** One avatar copy's standing, walking and running clips, all playing at once and mixed by weight. */
+export interface Motion {
   mixer: THREE.AnimationMixer;
   /** Missing when the model has no clip of that name. */
   actions: Record<Gait, THREE.AnimationAction | undefined>;
   weights: Record<Gait, number>;
+}
+
+interface Twin extends Motion {
+  root: THREE.Object3D;
   run: RunPoint[];
   /** Scene position of each second of the run. */
   points: THREE.Vector3[];
@@ -170,25 +174,12 @@ export function createTwinLayer(
         node.frustumCulled = false;
       });
       scene.add(root);
-      const mixer = new THREE.AnimationMixer(root);
-      const actions = {} as Twin['actions'];
-      for (const gait of GAITS) {
-        const clip = CLIP_NAMES[gait]
-          .map((name) => findClip(gltf.animations, name))
-          .find((found) => found !== undefined);
-        // All three play at once; their weights decide what is visible.
-        actions[gait] = clip ? mixer.clipAction(clip).play() : undefined;
-        actions[gait]?.setEffectiveWeight(gait === 'idle' ? 1 : 0);
-      }
       const points = run.map(toScene);
       const sections = runSections(run);
       const headings = headingPerSecond(points, sections);
-      const weights = { idle: 1, walk: 0, run: 0 };
       return {
         root,
-        mixer,
-        actions,
-        weights,
+        ...createMotion(root, gltf.animations),
         run,
         points,
         sections,
@@ -271,11 +262,6 @@ export function createTwinLayer(
       const seconds = options.clock.now();
       const scale = avatarScale();
       const turn = 1 - Math.exp(-TURN_RATE_PER_S * frameSeconds);
-      const blend = 1 - Math.exp(-BLEND_RATE_PER_S * frameSeconds);
-      // Legs never move faster than real time: at x10 playback the avatar glides, it doesn't sprint frantically.
-      const legSeconds = options.clock.playing
-        ? frameSeconds * Math.min(options.clock.rate, 1)
-        : 0;
       for (const twin of twins) {
         // After a gap or a break the avatar is somewhere new: face the new way and take the new pace at once.
         const stretch = frameStretch(twin.run, twin.sections, seconds);
@@ -295,12 +281,13 @@ export function createTwinLayer(
         );
         twin.root.rotation.y = twin.heading;
         twin.root.scale.setScalar(scale);
-        setGait(
+        animateMotion(
           twin,
           speedAt(twin.run, twin.sections, seconds),
-          jumped ? 1 : blend,
+          frameSeconds,
+          options.clock,
+          jumped,
         );
-        twin.mixer.update(legSeconds);
       }
 
       camera.projectionMatrix = new THREE.Matrix4()
@@ -317,19 +304,61 @@ export function createTwinLayer(
   };
 }
 
+/** Starts the model's idle, walk and run clips on `root` (a copy of the model), showing it standing. */
+export function createMotion(
+  root: THREE.Object3D,
+  clips: THREE.AnimationClip[],
+): Motion {
+  const mixer = new THREE.AnimationMixer(root);
+  const actions = {} as Motion['actions'];
+  for (const gait of GAITS) {
+    const clip = CLIP_NAMES[gait]
+      .map((name) => findClip(clips, name))
+      .find((found) => found !== undefined);
+    // All three play at once; their weights decide what is visible.
+    actions[gait] = clip ? mixer.clipAction(clip).play() : undefined;
+    actions[gait]?.setEffectiveWeight(gait === 'idle' ? 1 : 0);
+  }
+  return { mixer, actions, weights: { idle: 1, walk: 0, run: 0 } };
+}
+
+/**
+ * Moves the avatar's body on by one frame of `frameSeconds`: blends toward the gait for `speed`
+ * (at once when `snap`, e.g. after a jump) and moves the legs.
+ */
+export function animateMotion(
+  motion: Motion,
+  speed: number,
+  frameSeconds: number,
+  clock: Pick<PlayClock, 'playing' | 'rate'>,
+  snap = false,
+): void {
+  setGait(
+    motion,
+    speed,
+    snap ? 1 : 1 - Math.exp(-BLEND_RATE_PER_S * frameSeconds),
+  );
+  // Legs never move faster than real time: at x10 playback the avatar glides, it doesn't sprint frantically.
+  motion.mixer.update(
+    clock.playing ? frameSeconds * Math.min(clock.rate, 1) : 0,
+  );
+}
+
 /** Blends toward standing, walking or running for this speed, and matches leg speed to it. */
-function setGait(twin: Twin, speed: number, blend: number): void {
+function setGait(motion: Motion, speed: number, blend: number): void {
   const target: Gait =
     speed < STAND_MAX_SPEED ? 'idle' : speed < WALK_MAX_SPEED ? 'walk' : 'run';
   for (const gait of GAITS) {
-    twin.weights[gait] +=
-      ((gait === target ? 1 : 0) - twin.weights[gait]) * blend;
-    twin.actions[gait]?.setEffectiveWeight(twin.weights[gait]);
+    motion.weights[gait] +=
+      ((gait === target ? 1 : 0) - motion.weights[gait]) * blend;
+    motion.actions[gait]?.setEffectiveWeight(motion.weights[gait]);
   }
-  twin.actions.walk?.setEffectiveTimeScale(
+  motion.actions.walk?.setEffectiveTimeScale(
     legTimeScale(speed / WALK_CLIP_SPEED),
   );
-  twin.actions.run?.setEffectiveTimeScale(legTimeScale(speed / RUN_CLIP_SPEED));
+  motion.actions.run?.setEffectiveTimeScale(
+    legTimeScale(speed / RUN_CLIP_SPEED),
+  );
 }
 
 function legTimeScale(ratio: number): number {

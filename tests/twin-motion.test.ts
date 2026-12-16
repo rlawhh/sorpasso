@@ -1,5 +1,8 @@
 import * as THREE from 'three';
+import { PlayClock } from '../src/twin/playClock';
 import {
+  animateMotion,
+  createMotion,
   frameStretch,
   headingAt,
   isHiddenAt,
@@ -189,6 +192,34 @@ test('the spot the camera follows slides inside a stretch and holds at its end, 
   equal(lngAt(1.5), 2, 'last second of a stretch');
   equal(lngAt(2.5), 11, 'next stretch');
   equal(lngAt(99), 12, 'after the end');
+});
+
+test('an avatar off the map stands, walks or runs by speed like on the map, legs never faster than real time', () => {
+  const clip = (name: string) => new THREE.AnimationClip(name, 1, []);
+  const motion = createMotion(new THREE.Object3D(), [
+    clip('CharacterArmature|Idle'),
+    clip('Walk'),
+    clip('sprint'),
+  ]);
+  assert(
+    motion.actions.run !== undefined,
+    'Kenney "sprint" is used for running',
+  );
+  const clock = new PlayClock(60);
+  animateMotion(motion, 3, 0.05, clock, true);
+  equal(motion.weights.run, 1, 'run weight at 3 m/s');
+  animateMotion(motion, 0, 0.05, clock, true);
+  equal(motion.weights.idle, 1, 'idle weight at 0 m/s');
+  animateMotion(motion, 1.4, 0.05, clock);
+  assert(
+    motion.weights.walk > 0 && motion.weights.walk < 1,
+    `walk weight blends in, got ${motion.weights.walk}`,
+  );
+  equal(motion.mixer.time, 0, 'legs while paused');
+  clock.play();
+  clock.setRate(10);
+  animateMotion(motion, 3, 0.05, clock);
+  equal(motion.mixer.time, 0.05, 'legs at x10');
 });
 
 const output = document.querySelector<HTMLPreElement>('#results');
