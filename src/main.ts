@@ -2,6 +2,7 @@ import type { Map as MapLibreMap } from 'maplibre-gl';
 import './style.css';
 import { createRouteMap, type LngLat } from './map/routeMap';
 import { splitAtGaps, type UploadedRecord } from './ui/upload/records';
+import { openCompareScreen } from './ui/compare/compareScreen';
 import { openTodayScreen } from './ui/today/todayScreen';
 import { createUploadPanel } from './ui/upload/uploadPanel';
 
@@ -37,9 +38,8 @@ function showUploadScreen(root: HTMLElement): void {
     onPickChange: showBaseRoute,
     onStart: (records) => {
       const note = panel.querySelector('.up-note')!;
-      // ponytail: placeholder until the split-screen comparison exists; then hand the picked records to it.
       if (records.length > 1) {
-        note.textContent = '비교 화면은 다음 작업에서 연결해요.';
+        openCompareScreen(root, records);
       } else if (!hasLine(records[0])) {
         note.textContent = '점이 하나뿐인 기록은 지도에서 다시 달릴 수 없어요.';
       } else {
