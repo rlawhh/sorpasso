@@ -219,8 +219,8 @@ function createPane(
   scene.add(sun);
   // Side view: the runner faces right (+x) and the camera looks from the front of the "treadmill".
   const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 100);
-  camera.position.set(0, 1.3, 7);
-  camera.lookAt(0, 1.1, 0);
+  camera.position.set(0, 1.3, 8.5);
+  camera.lookAt(0, 1.2, 0);
 
   const floor = new THREE.Mesh(
     new THREE.PlaneGeometry(40, 4),
@@ -279,8 +279,8 @@ function addAvatar(pane: Pane, gltf: GLTF): void {
   const height =
     new THREE.Box3().setFromObject(avatar).getSize(new THREE.Vector3()).y || 1;
   avatar.scale.setScalar(AVATAR_HEIGHT / height);
-  // Kenney characters face +z (the camera); turn them to run toward the right.
-  avatar.rotation.y = Math.PI / 2;
+  // Kenney characters face -z (away from the camera); turn them to run toward the right.
+  avatar.rotation.y = -Math.PI / 2;
   avatar.traverse((node) => {
     // Skinned meshes move away from their bind-pose bounds, so culling would wrongly hide them.
     node.frustumCulled = false;

@@ -20,17 +20,6 @@
   gap: 8px;
 }
 
-/* Phones: two panes a row (2×2 for four). */
-@media (max-width: 700px) {
-  .compare-screen {
-    padding: 12px;
-  }
-
-  .cp-panes {
-    grid-template-columns: repeat(2, 1fr);
-  }
-}
-
 .cp-pane {
   position: relative;
   min-width: 0;
@@ -64,6 +53,7 @@
 
 .cp-base {
   margin-left: 6px;
+  white-space: nowrap;
   padding: 1px 6px;
   border: 1px solid var(--c);
   border-radius: 6px;
@@ -132,4 +122,30 @@
   height: 100%;
   border-radius: 2px;
   background: var(--c);
+}
+
+/* Phones: two panes a row (2×2 for four). */
+@media (max-width: 700px) {
+  .compare-screen {
+    padding: 12px;
+  }
+
+  .cp-panes {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .cp-card {
+    margin: 6px;
+    padding: 6px 8px;
+  }
+
+  .cp-card h3,
+  .cp-card dl {
+    font-size: 12px;
+  }
+
+  /* Small panes keep only the two numbers that move, so the card doesn't cover the avatar. */
+  .cp-card dl > div:nth-child(n + 3) {
+    display: none;
+  }
 }
