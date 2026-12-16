@@ -45,7 +45,7 @@ const MIN_HEADING_MOVE_M = 0.5;
 const TURN_RATE_PER_S = 8;
 
 /** Speeds (m/s) where the avatar switches from standing to walking, and from walking to running (8:20/km). */
-const STAND_MAX_SPEED = 0.5;
+export const STAND_MAX_SPEED = 0.5;
 const WALK_MAX_SPEED = 2.0;
 /**
  * Leg speed: a clip plays at time scale (speed / clip speed), kept between the limits below. Tune per model.
