@@ -329,7 +329,11 @@ function refreshCard(pane: Pane, seconds: number): void {
       ? 'done'
       : 'run';
   pane.element.dataset.state = state;
-  const moved = distanceAt(pane.run, pane.sections, seconds);
+  // The last sample sits at durationSeconds, which can fall inside a second: once ended, show the whole run.
+  const moved =
+    state === 'done'
+      ? pane.totalMetres
+      : distanceAt(pane.run, pane.sections, seconds);
   const speed = speedAt(pane.run, pane.sections, seconds);
   const element = pane.element;
   element.querySelector('.cp-now')!.textContent = `${km(moved)} km`;
@@ -341,7 +345,8 @@ function refreshCard(pane: Pane, seconds: number): void {
   tag.textContent =
     state === 'gap' ? 'GPS 끊김' : state === 'done' ? '기록 끝' : '';
   tag.hidden = tag.textContent === '';
-  const share = pane.totalMetres > 0 ? moved / pane.totalMetres : 0;
+  const share =
+    state === 'done' ? 1 : pane.totalMetres > 0 ? moved / pane.totalMetres : 0;
   element.querySelector('.cp-progress-text')!.textContent =
     `${km(moved)} / ${km(pane.totalMetres)} km`;
   element.querySelector('.cp-pct')!.textContent = `${Math.round(share * 100)}%`;

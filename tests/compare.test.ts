@@ -191,6 +191,45 @@ await test('a record that ended waits at its end while longer ones go on', () =>
     equal(panesOf(element)[0].dataset.state, 'run', 'longest still runs');
   }));
 
+await test('at its end a record shows its whole distance and 100%, even ending part-way through a second or never moving', () => {
+  // Ends at 9.5 s; and one that stands on one spot for 20 s.
+  const partSecond = madeUpRecord(
+    'part-second',
+    NEWEST_MS - DAY_MS,
+    9,
+    0.00003,
+  );
+  const last = partSecond.segments[0][9];
+  partSecond.segments[0].push({
+    ...last,
+    lng: last.lng + 0.000015,
+    timestampMs: last.timestampMs + 500,
+  });
+  const standing = madeUpRecord('standing', NEWEST_MS - 2 * DAY_MS, 20, 0);
+  return withScreen([newest, partSecond, standing], ({ element, clock }) => {
+    const [, partPane, standingPane] = panesOf(element);
+    clock.seek(9.75);
+    equal(partPane.dataset.state, 'done', 'part-second state');
+    const { samples } = normalizeGpx({
+      name: null,
+      segments: partSecond.segments,
+    });
+    const total = (samples[samples.length - 1].distance / 1000).toFixed(2);
+    equal(value(partPane, '지금 거리'), `${total} km`, 'part-second now');
+    equal(
+      text(partPane.querySelector('.cp-pct')),
+      '100%',
+      'part-second percent',
+    );
+    clock.seek(30);
+    equal(
+      text(standingPane.querySelector('.cp-pct')),
+      '100%',
+      'standing percent',
+    );
+  });
+});
+
 await test('each pane draws its avatar on a canvas of its own', () =>
   withScreen([newest, older, oldest], ({ element }) => {
     for (const pane of panesOf(element)) {
