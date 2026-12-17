@@ -198,14 +198,16 @@ export interface Split {
   rise: number | null;
 }
 
-/** One entry per kilometre, then what is left over. */
+/** One entry per kilometre (or per `every` kilometres), then what is left over. */
 export function kmSplits(
   points: readonly CoursePoint[],
   heights: readonly number[] | null,
+  every = 1,
 ): Split[] {
   const splits: Split[] = [];
-  for (let from = 0; from < points.length - 1; from += KM_POINTS) {
-    const to = Math.min(from + KM_POINTS, points.length - 1);
+  const step = KM_POINTS * every;
+  for (let from = 0; from < points.length - 1; from += step) {
+    const to = Math.min(from + step, points.length - 1);
     const metres = points[to].distance - points[from].distance;
     if (metres < SHORTEST_SPLIT_M) break;
     splits.push({

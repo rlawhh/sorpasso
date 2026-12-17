@@ -13,6 +13,8 @@ import {
 /** One record with everything the course and comparison screens read from it. */
 export interface Run extends RunTotals {
   record: UploadedRecord;
+  /** One sample per second, as 김재환's comparison functions take it. */
+  track: ReturnType<typeof normalizeGpx>;
   points: CoursePoint[];
   /** Seconds per km at every point. */
   paces: number[];
@@ -20,11 +22,12 @@ export interface Run extends RunTotals {
 }
 
 export function readRun(record: UploadedRecord): Run {
-  const { samples } = normalizeGpx({ name: null, segments: record.segments });
-  const points = coursePoints(samples);
+  const track = normalizeGpx({ name: null, segments: record.segments });
+  const points = coursePoints(track.samples);
   return {
     ...runTotals(record),
     record,
+    track,
     points,
     paces: paceAlong(points),
     splits: kmSplits(points, null),
