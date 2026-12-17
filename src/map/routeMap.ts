@@ -2,6 +2,7 @@ import {
   LngLatBounds,
   Map,
   setWorkerUrl,
+  type MapOptions,
   type StyleSpecification,
 } from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
@@ -34,6 +35,23 @@ const ROUTE_LAYER_ID = 'route-line';
 const TILT_DEGREES = 60;
 const EDGE_PADDING_PX = 40;
 
+/** Creates a map on the OpenFreeMap style that stays usable when that style can't be fetched. */
+export function createMap(options: Omit<MapOptions, 'style'>): Map {
+  const map = new Map({ ...options, style: MAP_STYLE_URL });
+  // If the style can't be fetched (OpenFreeMap down, offline, wifi blocking it), 'load' never fires and the
+  // screen stays empty. Errors before 'style.load' can only come from that fetch, so switch to the plain style.
+  // An 'error' listener stops MapLibre's own logging, so log every error here.
+  let styleSettled = false;
+  map.once('style.load', () => (styleSettled = true));
+  map.on('error', (event) => {
+    console.error(event.error);
+    if (styleSettled) return;
+    styleSettled = true;
+    map.setStyle(PLAIN_STYLE, { diff: false });
+  });
+  return map;
+}
+
 /**
  * Creates a tilted map that frames the whole route and draws it as lines.
  * The route comes in parts split where GPS was lost, so no straight line is drawn across a gap.
@@ -51,9 +69,8 @@ export function createRouteMap(container: HTMLElement, route: LngLat[][]): Map {
     new LngLatBounds(points[0], points[0]),
   );
 
-  const map = new Map({
+  const map = createMap({
     container,
-    style: MAP_STYLE_URL,
     bounds,
     fitBoundsOptions: { padding: EDGE_PADDING_PX, pitch: TILT_DEGREES },
   });
@@ -62,18 +79,6 @@ export function createRouteMap(container: HTMLElement, route: LngLat[][]): Map {
   for (let step = 0; step < 40 && !cornersOnScreen(map, bounds); step++) {
     map.setZoom(map.getZoom() - 0.25);
   }
-
-  // If the style can't be fetched (OpenFreeMap down, offline, wifi blocking it), 'load' never fires and the
-  // screen stays empty. Errors before 'style.load' can only come from that fetch, so switch to the plain style.
-  // An 'error' listener stops MapLibre's own logging, so log every error here.
-  let styleSettled = false;
-  map.once('style.load', () => (styleSettled = true));
-  map.on('error', (event) => {
-    console.error(event.error);
-    if (styleSettled) return;
-    styleSettled = true;
-    map.setStyle(PLAIN_STYLE, { diff: false });
-  });
 
   map.on('load', () => {
     map.addSource(ROUTE_SOURCE_ID, {
