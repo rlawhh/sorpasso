@@ -1,7 +1,8 @@
 import { createRouteMap, type LngLat } from '../src/map/routeMap';
 import { dressKenney, kenneyCharacterUrl } from '../src/outfit/kenneyOutfit';
 import { PlayClock } from '../src/twin/playClock';
-import { addTwinLayer, type TwinSample } from '../src/twin/twinLayer';
+import { addTwinLayer } from '../src/twin/twinLayer';
+import type { RunPoint } from '../src/types';
 
 /** A made-up oval in Yeouido Park, Seoul. Not anyone's real run. */
 function fakeLoop(): LngLat[] {
@@ -17,10 +18,11 @@ function fakeLoop(): LngLat[] {
 }
 
 /**
- * A made-up 1-second run along the route, until the common-format converter (#12) is ready:
+ * A made-up 1-second run along the route, in the common RunPoint format:
  * stand 3 s, run, walk a stretch from 40 %, stop 6 s, run faster to the end, then stand.
+ * Also a made-up GPS gap at 1:00 (8 s unseen while still running) and a break at 2:30 (the data jumps 30 m on).
  */
-function fakeRun(route: LngLat[]): TwinSample[] {
+function fakeRun(route: LngLat[]): RunPoint[] {
   const metresPerDegLat = 111_320;
   const metresPerDegLng =
     metresPerDegLat * Math.cos((route[0][1] * Math.PI) / 180);
@@ -42,7 +44,11 @@ function fakeRun(route: LngLat[]): TwinSample[] {
     ];
   };
 
-  const samples: TwinSample[] = [];
+  const GAP_FROM_S = 60;
+  const GAP_SECONDS = 8;
+  const BREAK_AT_S = 150;
+  const BREAK_JUMP_M = 30;
+  const samples: RunPoint[] = [];
   let distance = 0;
   let walkStart = -1;
   for (let second = 0; distance < total; second++) {
@@ -52,12 +58,23 @@ function fakeRun(route: LngLat[]): TwinSample[] {
       const sinceWalk = second - walkStart;
       speed = sinceWalk < 20 ? 1.3 : sinceWalk < 26 ? 0 : 3.6;
     }
+    if (second >= GAP_FROM_S && second < GAP_FROM_S + GAP_SECONDS) {
+      // Like the converter: hold the last seen spot with speed 0, while the runner moves on unseen.
+      samples.push({ ...samples[GAP_FROM_S - 1], speed: 0, gap: true });
+      distance += speed;
+      continue;
+    }
+    if (second === BREAK_AT_S) distance += BREAK_JUMP_M;
     const [lng, lat] = pointAt(distance);
-    samples.push({ lng, lat, speed });
+    samples.push(
+      second === BREAK_AT_S
+        ? { lng, lat, speed, distance, elevation: null, breakBefore: true }
+        : { lng, lat, speed, distance, elevation: null },
+    );
     distance += speed;
   }
   const [lng, lat] = route[route.length - 1];
-  samples.push({ lng, lat, speed: 0 });
+  samples.push({ lng, lat, speed: 0, distance: total, elevation: null });
   return samples;
 }
 
