@@ -2,6 +2,7 @@ import './theme.css';
 import './style.css';
 import { openCourseScreen } from './ui/course/courseScreen';
 import { createUploadPanel } from './ui/upload/uploadPanel';
+import { openPairScreen } from './ui/versus/pairScreen';
 
 const app = document.querySelector<HTMLDivElement>('#app');
 
@@ -29,13 +30,20 @@ function showUploadScreen(root: HTMLElement): void {
   screen.addEventListener('drop', (event) => event.preventDefault());
   const panel = createUploadPanel({
     onStart: (picked, all) => {
-      // ponytail: comparing several comes with the next screen; until then the panel says so.
-      if (picked.length > 1) {
+      if (picked.length > 2) {
+        // ponytail: three and four come with the next screen; until then the panel says so.
         panel.querySelector('.up-note')!.textContent =
-          '비교 화면은 다음 작업에서 연결해요.';
-        return;
+          '세 개부터는 다음 작업에서 연결해요. 지금은 두 개까지 비교할 수 있어요.';
+      } else if (picked.length === 2) {
+        openPairScreen(root, [picked[0], picked[1]]);
+      } else {
+        const course = openCourseScreen(root, picked[0], {
+          records: all,
+          // On top of the course, so going back from the comparison leads there.
+          onCompare: ([one, other]) =>
+            openPairScreen(course.element, [one, other], { backTo: '코스' }),
+        });
       }
-      openCourseScreen(root, picked[0], { records: all });
     },
   });
   screen.append(panel);
