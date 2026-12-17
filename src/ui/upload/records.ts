@@ -119,10 +119,15 @@ const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
 
 const twoDigits = (value: number): string => String(value).padStart(2, '0');
 
-/** "12/06 (토)" in the browser's local time. */
+/** "12월 6일" in the browser's local time. */
 export function formatDay(ms: number): string {
   const date = new Date(ms);
-  return `${twoDigits(date.getMonth() + 1)}/${twoDigits(date.getDate())} (${WEEKDAYS[date.getDay()]})`;
+  return `${date.getMonth() + 1}월 ${date.getDate()}일`;
+}
+
+/** "12월 6일 일요일" in the browser's local time. */
+export function formatLongDay(ms: number): string {
+  return `${formatDay(ms)} ${WEEKDAYS[new Date(ms).getDay()]}요일`;
 }
 
 /** "오전 7:12", "오후 12:05" in the browser's local time. */
