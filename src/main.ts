@@ -1,5 +1,6 @@
 import './theme.css';
 import './style.css';
+import { openCourseScreen } from './ui/course/courseScreen';
 import { createUploadPanel } from './ui/upload/uploadPanel';
 
 const app = document.querySelector<HTMLDivElement>('#app');
@@ -27,10 +28,14 @@ function showUploadScreen(root: HTMLElement): void {
   screen.addEventListener('dragover', (event) => event.preventDefault());
   screen.addEventListener('drop', (event) => event.preventDefault());
   const panel = createUploadPanel({
-    // ponytail: placeholder until the course and comparison screens land; then hand the picked records to them.
-    onStart: () => {
-      panel.querySelector('.up-note')!.textContent =
-        '코스와 비교 화면은 다음 작업에서 연결해요.';
+    onStart: (picked, all) => {
+      // ponytail: comparing several comes with the next screen; until then the panel says so.
+      if (picked.length > 1) {
+        panel.querySelector('.up-note')!.textContent =
+          '비교 화면은 다음 작업에서 연결해요.';
+        return;
+      }
+      openCourseScreen(root, picked[0], { records: all });
     },
   });
   screen.append(panel);
