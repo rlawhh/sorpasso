@@ -229,6 +229,19 @@ await test('closing gives the panel and its focus back', () => {
   root.remove();
 });
 
+await test('buildings that arrive after the screen was closed cause no error', async () => {
+  const errors: string[] = [];
+  const listen = (event: PromiseRejectionEvent) =>
+    errors.push(String(event.reason));
+  window.addEventListener('unhandledrejection', listen);
+  await withScreen(madeUpRecord(hill), async ({ course }) => {
+    if (!course.map.loaded()) await course.map.once('load');
+  });
+  await new Promise((done) => setTimeout(done, 3000));
+  window.removeEventListener('unhandledrejection', listen);
+  equal(errors, [], 'errors');
+});
+
 await test('colours: the ends of the scale, flat in the middle, no numbers outside it', () => {
   const tint = slopeTint([-1, 0, 1]);
   equal(tint.range, [-3, 3], 'a flat course keeps a calm scale');

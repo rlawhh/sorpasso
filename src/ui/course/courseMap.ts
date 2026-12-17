@@ -306,6 +306,8 @@ export function createCourseMap(
     return best;
   }
 
+  // The buildings may still be on their way when the map is closed.
+  map.once('remove', () => (loaded = false));
   map.on('load', () => {
     calmStyle(map);
     addPhoto();
