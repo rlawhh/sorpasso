@@ -1,3 +1,4 @@
+import { openGroupScreen, spreadOut } from '../src/ui/versus/groupScreen';
 import { openPairScreen, lastPassing } from '../src/ui/versus/pairScreen';
 import {
   clockAt,
@@ -202,6 +203,52 @@ await test('the runners come, play and stop, and closing gives the focus back', 
       'focus',
     );
   }));
+
+await test('names at the ends of the lines never touch', () => {
+  equal(spreadOut([50, 10, 52], 19, 104), [50, 10, 69], 'pushed down');
+  equal(spreadOut([100, 98, 103], 19, 104), [85, 66, 104], 'kept inside');
+});
+
+await test('three runs: a lane each, set against the newest', async () => {
+  const root = document.createElement('div');
+  document.body.append(root);
+  const older = madeUp(NOON - 14 * DAY, [320, 320]);
+  const { element, ready, close } = openGroupScreen(root, [
+    older,
+    today,
+    lastWeek,
+  ]);
+  try {
+    await ready;
+    const title = () => text(element.querySelector('.vs-title'));
+    const lanes = () => [...element.querySelectorAll('.vs-lane')].map(text);
+    equal(title(), '1월 6일이 제일 빨랐어요', 'result');
+    equal(
+      text(element.querySelector('.vs-sub')).endsWith('1월 20일은 20초 뒤예요'),
+      true,
+      'how far behind',
+    );
+    equal(
+      [lanes()[0], lanes()[2]],
+      ['1월 20일기준', '1월 6일20초 먼저 도착'],
+      'lanes at the finish',
+    );
+    const plot = element.querySelector('.plot')!;
+    press(plot, 'Home');
+    equal(title(), '다 같이 출발해요', 'start');
+    for (let i = 0; i < 50; i++) press(plot, 'ArrowRight');
+    equal(title(), '1월 6일이 제일 앞서요', 'half way');
+    equal(
+      lanes().slice(1),
+      ['1월 13일83 m 앞', '1월 6일125 m 앞'],
+      'lanes half way',
+    );
+    equal(element.querySelectorAll('.plot-line').length, 3, 'lines');
+  } finally {
+    close();
+    root.remove();
+  }
+});
 
 document.querySelector('#results')!.textContent =
   `${failed ? 'FAIL' : 'PASS'}\n${results.join('\n')}`;
