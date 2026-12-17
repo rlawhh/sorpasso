@@ -1,6 +1,10 @@
 import * as THREE from 'three';
 import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
+import {
+  compareArrivalTime,
+  compareDistanceAtTime,
+} from '../../align/compareRuns';
 import { normalizeGpx } from '../../align/normalizeGpx';
 import { dressKenney, kenneyCharacterUrl } from '../../outfit/kenneyOutfit';
 import { PlayClock } from '../../twin/playClock';
@@ -11,6 +15,7 @@ import {
   isHiddenAt,
   legSeconds,
   runSections,
+  sampleSeconds,
   speedAt,
   STAND_MAX_SPEED,
   type Motion,
@@ -28,9 +33,9 @@ import './compare.css';
 
 /** Pane colours in order: the base (newest) record first. Same order as the Figma P2 mock-ups. */
 const COLOURS = ['#ff7a45', '#4a9cf0', '#b07cf0', '#f2c14a'];
-/** Shown until the matching calculation (김재환) gives "12초 빠름 · 40m 앞". */
-const NOT_YET = '—';
-const NOT_YET_TITLE = '기록 맞추기 계산 준비 중';
+/** Shown where there is no value: no pace while standing, no difference across a GPS gap or after an end. */
+const NO_VALUE = '—';
+const SAME = '같음';
 const START_RATE = 10;
 /** Card numbers refresh this often while playing; avatars move every frame. */
 const REFRESH_MS = 250;
@@ -144,7 +149,7 @@ export function openCompareScreen(
   function refresh(): void {
     bar.refresh();
     const seconds = clock.now();
-    for (const pane of panes) refreshCard(pane, seconds);
+    for (const pane of panes) refreshCard(pane, panes[0], seconds);
   }
   refresh();
   const timer = setInterval(refresh, REFRESH_MS);
@@ -199,7 +204,7 @@ function createPane(
       <dl>
         <div><dt>지금 거리</dt><dd class="cp-now"></dd></div>
         <div><dt>지금 페이스</dt><dd class="cp-pace"></dd></div>
-        <div><dt>기준과 차이</dt><dd${base ? '>기준' : ` title="${NOT_YET_TITLE}">${NOT_YET}`}</dd></div>
+        <div><dt>기준과 차이</dt><dd class="cp-diff">${base ? '기준' : NO_VALUE}</dd></div>
         <div><dt>그날 전체</dt><dd>${km(totalMetres)} km · ${formatDuration(durationSeconds * 1000)}</dd></div>
       </dl>
     </div>
@@ -308,10 +313,11 @@ function drawPane(
   frameSeconds: number,
   clock: PlayClock,
 ): void {
-  const stretch = frameStretch(pane.run, pane.sections, seconds);
+  const slot = sampleSeconds(seconds, pane.durationSeconds);
+  const stretch = frameStretch(pane.run, pane.sections, slot);
   const jumped = stretch !== pane.stretch;
   pane.stretch = stretch;
-  const speed = speedAt(pane.run, pane.sections, seconds);
+  const speed = speedAt(pane.run, pane.sections, slot);
   // The floor slides at the speed the legs move, not the playback speed: stripes 1 m apart that jump
   // half a metre or more a frame (x10 and up) look still or backwards.
   pane.slid = (pane.slid + speed * legSeconds(frameSeconds, clock)) % STRIPE_M;
@@ -323,25 +329,30 @@ function drawPane(
   pane.renderer.render(pane.scene, pane.camera);
 }
 
-function refreshCard(pane: Pane, seconds: number): void {
-  const state: PaneState = isHiddenAt(pane.run, seconds)
+function refreshCard(pane: Pane, base: Pane, seconds: number): void {
+  const slot = sampleSeconds(seconds, pane.durationSeconds);
+  const state: PaneState = isHiddenAt(pane.run, slot)
     ? 'gap'
     : seconds >= pane.durationSeconds
       ? 'done'
       : 'run';
   pane.element.dataset.state = state;
   // The last sample sits at durationSeconds, which can fall inside a second: once ended, show the whole run.
-  const moved =
-    state === 'done'
-      ? pane.totalMetres
-      : distanceAt(pane.run, pane.sections, seconds);
-  const speed = speedAt(pane.run, pane.sections, seconds);
+  const moved = state === 'done' ? pane.totalMetres : movedAt(pane, seconds);
+  const speed = speedAt(pane.run, pane.sections, slot);
   const element = pane.element;
+  if (pane !== base) {
+    element.querySelector('.cp-diff')!.textContent = difference(
+      base,
+      pane,
+      seconds,
+    );
+  }
   element.querySelector('.cp-now')!.textContent = `${km(moved)} km`;
   element.querySelector('.cp-pace')!.textContent =
     state === 'run' && speed >= STAND_MAX_SPEED
       ? `${formatDuration((1000 / speed) * 1000)} /km`
-      : NOT_YET;
+      : NO_VALUE;
   const tag = element.querySelector<HTMLElement>('.cp-tag')!;
   tag.textContent =
     state === 'gap' ? 'GPS 끊김' : state === 'done' ? '기록 끝' : '';
@@ -368,6 +379,51 @@ function disposePane(pane: Pane): void {
   pane.renderer.dispose();
   // Browsers keep only about 16 WebGL contexts; give these back now instead of waiting for garbage collection.
   pane.renderer.forceContextLoss();
+}
+
+/**
+ * "40m 앞 · 8초 빠름" against the base, from 김재환's comparison functions (#25): metres at the same playback
+ * time, and seconds to reach the distance both have run so far. — once either record has ended.
+ */
+function difference(base: Pane, pane: Pane, seconds: number): string {
+  if (seconds >= Math.min(base.durationSeconds, pane.durationSeconds))
+    return NO_VALUE;
+  const baseRun = { durationSeconds: base.durationSeconds, samples: base.run };
+  const run = { durationSeconds: pane.durationSeconds, samples: pane.run };
+  const shared = Math.min(movedAt(base, seconds), movedAt(pane, seconds));
+  const metres = signed(
+    compareDistanceAtTime(baseRun, run, seconds),
+    'm 앞',
+    'm 뒤',
+  );
+  const time = signed(
+    compareArrivalTime(baseRun, run, shared),
+    '초 느림',
+    '초 빠름',
+  );
+  // Only — and 같음 can match; say them once.
+  return metres === time ? metres : `${metres} · ${time}`;
+}
+
+/** A whole number with the word for its sign; 0 is 같음 and null (not comparable) is —. */
+function signed(
+  value: number | null,
+  positive: string,
+  negative: string,
+): string {
+  if (value === null) return NO_VALUE;
+  const whole = Math.round(value);
+  if (whole === 0) return SAME;
+  return whole > 0 ? `${whole}${positive}` : `${-whole}${negative}`;
+}
+
+/** Metres a pane's run has covered at playback time `seconds`, the way its avatar moves. */
+function movedAt(pane: Pane, seconds: number): number {
+  return distanceAt(
+    pane.run,
+    pane.sections,
+    sampleSeconds(seconds, pane.durationSeconds),
+  );
 }
 
 /** Metres covered at `seconds`, sliding between samples inside a stretch and holding at its end, like the avatar. */

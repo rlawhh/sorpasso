@@ -1,3 +1,7 @@
+import {
+  compareArrivalTime,
+  compareDistanceAtTime,
+} from '../src/align/compareRuns';
 import { normalizeGpx } from '../src/align/normalizeGpx';
 import { runSections, speedAt } from '../src/twin/twinLayer';
 import { openCompareScreen } from '../src/ui/compare/compareScreen';
@@ -120,8 +124,8 @@ await test('one pane per record, newest first as the base, whatever the order gi
       );
     }
     equal(value(panes[0], '기준과 차이'), '기준', 'base difference');
-    equal(value(panes[1], '기준과 차이'), '—', 'other difference');
-    equal(value(panes[2], '기준과 차이'), '—', 'other difference');
+    equal(value(panes[1], '기준과 차이'), '같음', 'other difference at 0:00');
+    equal(value(panes[2], '기준과 차이'), '같음', 'other difference at 0:00');
   }));
 
 await test('the clock runs to the end of the longest record', () =>
@@ -168,6 +172,59 @@ await test('cards show where each run is at the playback second', () =>
       'percent',
     );
   }));
+
+const runOf = (record: UploadedRecord) =>
+  normalizeGpx({ name: null, segments: record.segments });
+
+await test('기준과 차이 shows metres ahead or behind and seconds faster or slower than the base', () => {
+  const slower = madeUpRecord('slower', NEWEST_MS - 21 * DAY_MS, 120, 0.00002);
+  return withScreen([newest, older, slower], ({ element, clock }) => {
+    clock.seek(60);
+    const base = runOf(newest);
+    const panes = panesOf(element);
+    // Time difference is taken at the distance both have already run.
+    const shared = (run: ReturnType<typeof runOf>) =>
+      Math.min(base.samples[60].distance, run.samples[60].distance);
+
+    const faster = runOf(older);
+    const ahead = compareDistanceAtTime(base, faster, 60)!;
+    const quicker = compareArrivalTime(base, faster, shared(faster))!;
+    assert(ahead > 0 && quicker < 0, `older runs faster: ${ahead}, ${quicker}`);
+    equal(
+      value(panes[1], '기준과 차이'),
+      `${Math.round(ahead)}m 앞 · ${Math.round(-quicker)}초 빠름`,
+      'faster record',
+    );
+
+    const slow = runOf(slower);
+    const behind = compareDistanceAtTime(base, slow, 60)!;
+    const later = compareArrivalTime(base, slow, shared(slow))!;
+    assert(behind < 0 && later > 0, `slower runs slower: ${behind}, ${later}`);
+    equal(
+      value(panes[2], '기준과 차이'),
+      `${Math.round(-behind)}m 뒤 · ${Math.round(later)}초 느림`,
+      'slower record',
+    );
+  });
+});
+
+await test('기준과 차이 says 같음 for the same pace, and — once either record has ended', async () => {
+  await withScreen([newest, oldest], ({ element, clock }) => {
+    clock.seek(30);
+    equal(value(panesOf(element)[1], '기준과 차이'), '같음', 'same pace');
+  });
+  await withScreen([newest, older], ({ element, clock }) => {
+    clock.seek(100);
+    equal(value(panesOf(element)[1], '기준과 차이'), '—', 'this record ended');
+  });
+  const shortBase = madeUpRecord('short', NEWEST_MS + DAY_MS, 60, 0.00003);
+  await withScreen([shortBase, newest], ({ element, clock }) => {
+    clock.seek(75);
+    const pane = panesOf(element)[1];
+    equal(pane.dataset.state, 'run', 'still running');
+    equal(value(pane, '기준과 차이'), '—', 'the base ended');
+  });
+});
 
 await test('during a GPS gap the pane says so and shows no pace', () =>
   withScreen([newest, oldest], ({ element, clock }) => {
