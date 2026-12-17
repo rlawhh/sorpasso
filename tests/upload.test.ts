@@ -3,11 +3,12 @@ import {
   formatClock,
   formatDay,
   formatDuration,
+  formatLongDay,
   readRecordFiles,
   splitAtGaps,
-  type UploadedRecord,
 } from '../src/ui/upload/records';
-import { baseRecord, togglePick } from '../src/ui/upload/pick';
+import { togglePick } from '../src/ui/upload/pick';
+import { formatPace, runTotals } from '../src/ui/upload/totals';
 
 const results: string[] = [];
 let failed = 0;
@@ -211,7 +212,7 @@ await test('overlapping uploads do not add a record twice', async () => {
   choose(panel, [gpxFile('a.gpx', RUN)]);
   choose(panel, [gpxFile('a again.gpx', RUN)]); // picked while the first is still being read
   await whenRead(panel);
-  equal(panel.querySelectorAll('.up-row:not(.up-th)').length, 1, 'rows');
+  equal(panel.querySelectorAll('.up-row').length, 1, 'rows');
   equal(
     panel.querySelector('.up-problems')?.textContent,
     'a again.gpx: 이미 올린 기록이에요.',
@@ -230,7 +231,8 @@ await test('problems are announced to screen readers', () => {
 
 await test('formats', () => {
   const morning = new Date(2026, 11, 6, 7, 12).getTime();
-  equal(formatDay(morning), '12/06 (일)', 'day');
+  equal(formatDay(morning), '12월 6일', 'day');
+  equal(formatLongDay(morning), '12월 6일 일요일', 'long day');
   equal(formatClock(morning), '오전 7:12', 'morning');
   equal(
     formatClock(new Date(2026, 11, 6, 12, 5).getTime()),
@@ -257,25 +259,6 @@ await test('fifth pick is refused', () => {
   assert(after !== full, 'returns a copy');
 });
 
-const record = (startMs: number): UploadedRecord => ({
-  id: String(startMs),
-  fileName: `${startMs}.gpx`,
-  startMs,
-  endMs: startMs,
-  segments: [],
-});
-const RECORDS = [record(1), record(3), record(2)];
-
-await test('base is newest picked', () => {
-  equal(baseRecord(RECORDS, ['1', '2'])?.startMs, 2, 'base');
-  equal(baseRecord(RECORDS, []), null, 'nothing picked');
-});
-
-await test('unpicking base moves base', () => {
-  const picked = togglePick(['3', '2'], '3');
-  equal(baseRecord(RECORDS, picked)?.startMs, 2, 'base');
-});
-
 await test('checkbox is named by its whole row', async () => {
   const panel = createUploadPanel();
   choose(panel, [gpxFile('a.gpx', RUN)]);
@@ -286,6 +269,71 @@ await test('checkbox is named by its whole row', async () => {
     box.closest('label')?.textContent?.includes('a.gpx') ?? false,
     'row text names the checkbox',
   );
+});
+
+/** A made-up run north over the sea, one point a second at 1 km per 6 minutes. `lost` drops those seconds. */
+function seaRun(name: string, seconds: number, day: number, lost = [0, 0]) {
+  const points = Array.from({ length: seconds + 1 }, (_, second) => second)
+    .filter((second) => second <= lost[0] || second >= lost[1])
+    .map((second) => {
+      const lat = 33 + ((second / 360) * 1000) / (6_371_000 * (Math.PI / 180));
+      const time = new Date(Date.UTC(2026, 0, day, 0, 0, second)).toISOString();
+      return `<trkpt lat="${lat}" lon="125.5"><time>${time}</time></trkpt>`;
+    });
+  return gpxFile(name, `<trk><trkseg>${points.join('')}</trkseg></trk>`);
+}
+
+await test('totals follow #21: a GPS gap counts in the time, not in the pace', async () => {
+  const { added } = await readRecordFiles(
+    [seaRun('whole.gpx', 720, 2), seaRun('gap.gpx', 720, 1, [300, 420])],
+    NONE,
+  );
+  const [whole, gap] = added.map(runTotals);
+  equal(Math.round(whole.metres), 2000, 'distance');
+  equal(formatPace(whole.pace), `6'00"`, 'pace');
+  equal(gap.seconds, 720, 'time with a gap');
+  equal(formatPace(gap.pace), `6'00"`, 'pace with a gap');
+  equal(formatPace(null), '–', 'no pace');
+});
+
+await test('a row shows the day, distance, pace and time', async () => {
+  const panel = createUploadPanel();
+  choose(panel, [seaRun('a.gpx', 720, 2)]);
+  await whenRead(panel);
+  const cell = (name: string) => panel.querySelector(name)?.textContent;
+  equal(cell('.up-main b'), '1월 2일 금요일', 'day');
+  equal(cell('.up-distance'), '2.00 km', 'distance');
+  equal(cell('.up-pace'), `6'00"`, 'pace');
+  equal(cell('.up-time'), '12:00', 'time');
+});
+
+await test('the button says what the picks will do, and a fifth pick is off', async () => {
+  let started: string[] = [];
+  const panel = createUploadPanel({
+    onStart: (records) =>
+      (started = records.map((record) => formatDay(record.startMs))),
+  });
+  document.body.append(panel); // a checkbox off the page gives no change event
+  choose(
+    panel,
+    [1, 2, 3, 4, 5].map((day) => seaRun(`${day}.gpx`, 60, day)),
+  );
+  await whenRead(panel);
+  const button = panel.querySelector<HTMLButtonElement>('.up-start')!;
+  const boxes = [...panel.querySelectorAll<HTMLInputElement>('.up-box')];
+  equal(button.disabled, true, 'nothing picked');
+  boxes[1].click();
+  equal(button.textContent, '코스 보기', 'one');
+  equal(button.disabled, false, 'one is enough');
+  boxes[0].click();
+  equal(button.textContent, '2개 비교하기', 'two');
+  button.click();
+  equal(started.join(), '1월 5일,1월 4일', 'picked, newest first');
+  boxes[2].click();
+  boxes[3].click();
+  equal(button.textContent, '4개 비교하기', 'four');
+  equal(boxes[4].disabled, true, 'fifth');
+  panel.remove();
 });
 
 await test('date and file name stay readable on a 320 px phone', async () => {
