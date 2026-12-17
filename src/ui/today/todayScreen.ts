@@ -3,7 +3,12 @@ import { normalizeGpx } from '../../align/normalizeGpx';
 import { createRouteMap, type LngLat } from '../../map/routeMap';
 import { dressKenney, kenneyCharacterUrl } from '../../outfit/kenneyOutfit';
 import { PlayClock } from '../../twin/playClock';
-import { addTwinLayer, lngLatAt, runSections } from '../../twin/twinLayer';
+import {
+  addTwinLayer,
+  lngLatAt,
+  runSections,
+  sampleSeconds,
+} from '../../twin/twinLayer';
 import {
   formatClock,
   formatDay,
@@ -110,7 +115,7 @@ export function openTodayScreen(
     addTwinLayer(map, {
       id: TWIN_LAYER_ID,
       modelUrl: kenneyCharacterUrl('male-f'),
-      runs: [samples],
+      runs: [{ durationSeconds, samples }],
       clock,
       dress: (avatar) => dressKenney(avatar, OUTFIT),
     }),
@@ -128,7 +133,11 @@ export function openTodayScreen(
   let following = false;
   function followAvatar(): void {
     if (!following) return;
-    const [lng, lat] = lngLatAt(samples, sections, clock.now());
+    const [lng, lat] = lngLatAt(
+      samples,
+      sections,
+      sampleSeconds(clock.now(), durationSeconds),
+    );
     const center = map.getCenter();
     // Moving the camera draws a frame, which calls this again: stop once it is there.
     if (center.lng === lng && center.lat === lat) return;

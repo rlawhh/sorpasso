@@ -24,8 +24,8 @@ export interface TwinLayerOptions {
   id: string;
   /** glTF/GLB character with idle, walk and run animations. */
   modelUrl: string;
-  /** One run per avatar, all driven by the same clock. */
-  runs: RunPoint[][];
+  /** One run per avatar (as normalizeGpx returns it), all driven by the same clock. */
+  runs: { durationSeconds: number; samples: RunPoint[] }[];
   clock: PlayClock;
   /** Called once per avatar copy before it is shown, e.g. to paint its clothes. */
   dress?: (avatar: THREE.Object3D, index: number) => void;
@@ -81,6 +81,8 @@ interface Twin {
   actions: Record<Gait, THREE.AnimationAction | undefined>;
   weights: Record<Gait, number>;
   run: RunPoint[];
+  /** Exact length of the run; its last slot holds the point recorded at this time (see sampleSeconds). */
+  durationSeconds: number;
   /** Scene position of each second of the run. */
   points: THREE.Vector3[];
   sections: RunSections;
@@ -113,13 +115,13 @@ export function createTwinLayer(
 ): CustomLayerInterface {
   if (
     options.runs.length === 0 ||
-    options.runs.some((run) => run.length === 0)
+    options.runs.some((run) => run.samples.length === 0)
   ) {
     throw new Error(
       '분신을 띄우려면 비어 있지 않은 기록이 하나 이상 필요해요.',
     );
   }
-  const firstPoint = options.runs[0][0];
+  const firstPoint = options.runs[0].samples[0];
 
   const origin = MercatorCoordinate.fromLngLat([
     firstPoint.lng,
@@ -162,7 +164,7 @@ export function createTwinLayer(
     modelHeight =
       new THREE.Box3().setFromObject(gltf.scene).getSize(new THREE.Vector3())
         .y || 1;
-    twins = options.runs.map((run, index) => {
+    twins = options.runs.map(({ durationSeconds, samples: run }, index) => {
       const root = SkeletonUtils.clone(gltf.scene);
       options.dress?.(root, index);
       root.traverse((node) => {
@@ -190,6 +192,7 @@ export function createTwinLayer(
         actions,
         weights,
         run,
+        durationSeconds,
         points,
         sections,
         stretch: -1,
@@ -268,7 +271,7 @@ export function createTwinLayer(
       lastFrameMs = nowMs;
       if (twins.length === 0) return;
 
-      const seconds = options.clock.now();
+      const playSeconds = options.clock.now();
       const scale = avatarScale();
       const turn = 1 - Math.exp(-TURN_RATE_PER_S * frameSeconds);
       const blend = 1 - Math.exp(-BLEND_RATE_PER_S * frameSeconds);
@@ -277,6 +280,7 @@ export function createTwinLayer(
         ? frameSeconds * Math.min(options.clock.rate, 1)
         : 0;
       for (const twin of twins) {
+        const seconds = sampleSeconds(playSeconds, twin.durationSeconds);
         // After a gap or a break the avatar is somewhere new: face the new way and take the new pace at once.
         const stretch = frameStretch(twin.run, twin.sections, seconds);
         const jumped = stretch !== twin.stretch;
@@ -397,6 +401,20 @@ export function positionAt(
   const i = Math.floor(t);
   if (i >= last || sections.end[i] === i) return out.copy(points[i]);
   return out.lerpVectors(points[i], points[i + 1], t - i);
+}
+
+/**
+ * Slot time (index into the run) for a playback time. normalizeGpx keeps the last point, recorded at
+ * `durationSeconds`, in slot ceil(durationSeconds); the last part-second is stretched to reach that slot,
+ * so the end of playback lands on the last point. Runs that end on a whole second are unchanged.
+ */
+export function sampleSeconds(
+  seconds: number,
+  durationSeconds: number,
+): number {
+  const lastWhole = Math.ceil(durationSeconds) - 1;
+  if (seconds <= lastWhole) return seconds;
+  return lastWhole + (seconds - lastWhole) / (durationSeconds - lastWhole);
 }
 
 /** Where the avatar stands at `seconds` as [lng, lat], by the same rule as positionAt; for a camera to follow it. */

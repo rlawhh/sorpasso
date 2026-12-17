@@ -60,10 +60,11 @@ async function withScreen(
     screen: ReturnType<typeof openTodayScreen>,
     root: HTMLElement,
   ) => void | Promise<void>,
+  record: UploadedRecord = madeUpRecord(),
 ): Promise<void> {
   const root = document.createElement('div');
   document.body.append(root);
-  const screen = openTodayScreen(root, madeUpRecord());
+  const screen = openTodayScreen(root, record);
   try {
     await check(screen, root);
   } finally {
@@ -163,6 +164,38 @@ await test('follow keeps the map centred on the avatar; dragging the map stops i
     clock.seek(30);
     near(map.getCenter().lng, lngAt(90), 'centre once no longer following');
   }));
+
+/** Made-up run from the #22 review: ends at 20.25 s with its last point alone in a second trkseg. */
+function partSecondRecord(): UploadedRecord {
+  const at = (second: number, lng: number) => ({
+    lat: 1,
+    lng,
+    timestampMs: START_MS + second * 1000,
+    elevationMeters: null,
+  });
+  const first = [0, 2, 4, 15, 17, 19, 20].map((second) =>
+    at(second, 1 + second * 0.00003),
+  );
+  return {
+    id: 'part-second',
+    fileName: 'part-second.gpx',
+    startMs: START_MS,
+    endMs: START_MS + 20_250,
+    segments: [first, [at(20.25, 1.002)]],
+  };
+}
+
+await test('at the end of a run that ends at 20.25 s, the camera reaches the last point', () =>
+  withScreen(({ element, map, clock }) => {
+    equal(
+      element.querySelector<HTMLInputElement>('.td-seek')?.max,
+      '20.25',
+      'seek max is the real run time',
+    );
+    element.querySelector<HTMLButtonElement>('.td-camera')!.click();
+    clock.seek(20.25);
+    near(map.getCenter().lng, 1.002, 'centre at the end');
+  }, partSecondRecord()));
 
 await test('whole view goes back to the route as framed at the start', () =>
   withScreen(({ element, map, clock }) => {
