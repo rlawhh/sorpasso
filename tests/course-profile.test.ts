@@ -3,6 +3,7 @@ import type { RunPoint } from '../src/types';
 import {
   climbed,
   coursePoints,
+  isWholeKm,
   kmSplits,
   paceAlong,
   recordedHeights,
@@ -133,11 +134,38 @@ test('heights that are missing or all the same are not used', () => {
 });
 
 test('a run of one spot, and one shorter than 10 m, still work', () => {
-  for (const run of [made(5, () => 0), made(3, (second) => second * 2)]) {
-    const points = coursePoints(run);
-    equal(points.length, 1, 'points');
-    equal(kmSplits(points, null), [], 'splits');
-    equal(paceAlong(points), [0], 'pace');
+  const spot = coursePoints(made(5, () => 0));
+  equal(
+    [spot.length, kmSplits(spot, null), paceAlong(spot)],
+    [1, [], [0]],
+    'spot',
+  );
+  const short = coursePoints(made(3, (second) => second * 2));
+  equal(
+    short.map(({ distance }) => distance),
+    [0, 6],
+    'short',
+  );
+});
+
+test('the last metres count, and the splits add up to the whole run', () => {
+  const points = coursePoints(
+    made(900, steady).map((p) => ({ ...p, distance: p.distance * 0.9999 })),
+  );
+  const splits = kmSplits(points, null);
+  near(
+    splits.reduce((sum, { metres }) => sum + metres, 0),
+    2499.75,
+    0.01,
+    'sum',
+  );
+  equal(splits.length, 3, 'splits');
+});
+
+test('a hair under or over a km is one whole km', () => {
+  for (const factor of [0.99997, 1.00003]) {
+    const points = coursePoints(made(360, (second) => steady(second) * factor));
+    equal(kmSplits(points, null).map(isWholeKm), [true], String(factor));
   }
 });
 
@@ -177,7 +205,7 @@ test('works on what the playback converter really returns', () => {
   const { samples } = normalizeGpx({ name: null, segments: [points] });
   const course = coursePoints(samples);
   const total = samples[samples.length - 1].distance;
-  equal(course.length, Math.floor(total / 10) + 1, 'points');
+  equal(course.length, Math.ceil(total / 10) + 1, 'points');
   equal(course[course.length - 1].part, 1, 'two parts');
   for (const pace of paceAlong(course)) near(pace, 378, 6, 'pace');
 });

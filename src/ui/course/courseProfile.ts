@@ -11,7 +11,10 @@ const PACE_SMOOTH = 6;
 const HEIGHT_SMOOTH = 8;
 const KM_POINTS = 1000 / STEP_M;
 
-/** One spot on the course, every STEP_M metres of GPS distance. */
+/** A rest shorter than this (metres) would show as 0.00 km. */
+const SHORTEST_SPLIT_M = 5;
+
+/** One spot on the course, every STEP_M metres of GPS distance, and the finish. */
 export interface CoursePoint {
   at: LngLat;
   /** Metres from the start. */
@@ -27,8 +30,8 @@ export interface CoursePoint {
 }
 
 /**
- * Cuts a played-back run into evenly spaced points. A run shorter than STEP_M gives a single point.
- * The last few metres (less than STEP_M) belong to no point; the run's totals come from the samples instead.
+ * Cuts a played-back run into evenly spaced points. Only the last one, the finish, can be closer than STEP_M.
+ * A run that stays on one spot gives a single point.
  */
 export function coursePoints(samples: readonly RunPoint[]): CoursePoint[] {
   const points: CoursePoint[] = [];
@@ -45,8 +48,12 @@ export function coursePoints(samples: readonly RunPoint[]): CoursePoint[] {
     const previous = samples[second - 1];
     if (broken && second > 0) part++;
     if (!broken) covered++;
-    while (points.length * STEP_M <= sample.distance) {
-      const distance = points.length * STEP_M;
+    const finish = second === samples.length - 1;
+    while (
+      points.length * STEP_M <= sample.distance ||
+      (finish && points[points.length - 1].distance < sample.distance)
+    ) {
+      const distance = Math.min(points.length * STEP_M, sample.distance);
       // How far between the two seconds this spot is. Right after a gap there is nothing to come from.
       const run = broken ? 0 : sample.distance - previous.distance;
       const f = run > 0 ? (distance - previous.distance) / run : 1;
@@ -180,6 +187,7 @@ export function kmSplits(
   for (let from = 0; from < points.length - 1; from += KM_POINTS) {
     const to = Math.min(from + KM_POINTS, points.length - 1);
     const metres = points[to].distance - points[from].distance;
+    if (metres < SHORTEST_SPLIT_M) break;
     splits.push({
       from,
       to,
@@ -191,12 +199,15 @@ export function kmSplits(
   return splits;
 }
 
+/** GPS distances rarely end on a round number: 999.97 m is a whole kilometre too. */
+export const isWholeKm = ({ metres }: Split): boolean => metres > 995;
+
 /** A climb this big (metres in one km) is named as the likely reason for a slow kilometre. */
 const CLEAR_CLIMB_M = 10;
 
 /** One sentence about the slowest full kilometre; '' when there are fewer than two to choose from. */
 export function slowestKm(splits: readonly Split[]): string {
-  const full = splits.filter(({ metres }) => metres === 1000);
+  const full = splits.filter(isWholeKm);
   if (full.length < 2) return '';
   const slowest = full.reduce((a, b) => (b.pace > a.pace ? b : a));
   const km = `${full.indexOf(slowest) + 1} km가 제일 느렸`;
