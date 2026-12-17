@@ -13,6 +13,7 @@ import {
   lngLatAt,
   positionAt,
   runSections,
+  sampleSeconds,
   speedAt,
 } from '../src/twin/twinLayer';
 import type { RunPoint } from '../src/types';
@@ -267,6 +268,52 @@ test('after a GPS gap, the avatar faces the way the new stretch goes, whatever i
   const standOnly = [5, 6, 7, 8, 9].map((s) => at(s, 126.93, 37.53));
   equal(headingAtFive(0.00003, standOnly), 0, 'standing only, was east');
   equal(headingAtFive(-0.00003, standOnly), 0, 'standing only, was west');
+});
+
+test('the last part-second of a run is stretched so the end of playback lands on the last slot', () => {
+  // normalizeGpx keeps a point recorded at 20.25 s in slot 21.
+  equal(sampleSeconds(20.25, 20.25), 21, 'end of playback');
+  equal(
+    sampleSeconds(20.125, 20.25),
+    20.5,
+    'halfway through the last part-second',
+  );
+  equal(sampleSeconds(20, 20.25), 20, 'last whole second');
+  equal(sampleSeconds(7.5, 20.25), 7.5, 'earlier seconds stay as they are');
+  equal(
+    sampleSeconds(6.5, 7),
+    6.5,
+    'a run ending on a whole second is unchanged',
+  );
+});
+
+test('at the end of a run that ends at 20.25 s in a part of its own, the avatar stands on the last point', () => {
+  // Made-up run from the #22 review: the last point (20.25 s) is alone in a second trkseg.
+  const startMs = Date.UTC(2026, 0, 1);
+  const at = (s: number, lng: number): GpxPoint => ({
+    lng,
+    lat: 1,
+    timestampMs: startMs + s * 1000,
+    elevationMeters: null,
+  });
+  const first = [0, 2, 4, 15, 17, 19, 20].map((s) => at(s, 1 + s * 0.00003));
+  const { durationSeconds, samples } = normalizeGpx({
+    name: null,
+    segments: [first, [at(20.25, 1.002)]],
+  });
+  const points = samples.map(
+    (sample) => new THREE.Vector3(sample.lng * 1e5, 0, -sample.lat * 1e5),
+  );
+  const x = positionAt(
+    points,
+    runSections(samples),
+    sampleSeconds(durationSeconds, durationSeconds),
+    new THREE.Vector3(),
+  ).x;
+  assert(
+    Math.abs(x - 1.002 * 1e5) < 1e-6,
+    `x at the end: expected ${1.002 * 1e5}, got ${x}`,
+  );
 });
 
 const output = document.querySelector<HTMLPreElement>('#results');

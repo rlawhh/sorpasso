@@ -87,7 +87,7 @@ map.on('load', () =>
   addTwinLayer(map, {
     id: 'twins',
     modelUrl: kenneyCharacterUrl('male-f'),
-    runs: [run],
+    runs: [{ durationSeconds: run.length - 1, samples: run }],
     clock,
     dress: (avatar) =>
       dressKenney(avatar, {

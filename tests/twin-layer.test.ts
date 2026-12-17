@@ -73,10 +73,13 @@ const options = () => ({
   id: 'twins',
   modelUrl: kenneyCharacterUrl('male-a'),
   runs: [
-    [
-      { lng: 0, lat: 0, speed: 0, distance: 0, elevation: null },
-      { lng: 0, lat: 0, speed: 0, distance: 0, elevation: null },
-    ],
+    {
+      durationSeconds: 1,
+      samples: [
+        { lng: 0, lat: 0, speed: 0, distance: 0, elevation: null },
+        { lng: 0, lat: 0, speed: 0, distance: 0, elevation: null },
+      ],
+    },
   ],
   clock: new PlayClock(1),
 });
