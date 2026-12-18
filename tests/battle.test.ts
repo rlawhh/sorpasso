@@ -3,6 +3,8 @@ import {
   openBattleScreen,
   ranks,
 } from '../src/ui/battle/battleScreen';
+import { createLineupPanel } from '../src/ui/battle/lineupPanel';
+import type { Entrant } from '../src/ui/battle/battleScreen';
 import type { UploadedRecord } from '../src/ui/upload/records';
 
 const results: string[] = [];
@@ -146,6 +148,91 @@ await test('level runners share the first place', () =>
       'title',
     );
   }));
+
+/** A made-up GPX file: a few points along a line, starting at `hour` o'clock. Not anyone's real run. */
+function gpxFile(name: string, hour: number): File {
+  const points = [0, 1, 2, 3]
+    .map(
+      (i) =>
+        `<trkpt lat="${33 + i * 0.001}" lon="125.5"><time>2026-01-0${hour}T00:0${i}:00Z</time></trkpt>`,
+    )
+    .join('');
+  return new File(
+    [
+      `<gpx version="1.1" xmlns="http://www.topografix.com/GPX/1/1"><trk><trkseg>${points}</trkseg></trk></gpx>`,
+    ],
+    name,
+  );
+}
+
+/** Hands files to the panel the way the file picker does, and waits until they are read. */
+async function choose(panel: HTMLElement, files: File[]): Promise<void> {
+  const input = panel.querySelector<HTMLInputElement>('input[type="file"]')!;
+  const transfer = new DataTransfer();
+  files.forEach((file) => transfer.items.add(file));
+  input.files = transfer.files;
+  input.dispatchEvent(new Event('change'));
+  const list = panel.querySelector('.up-list')!;
+  while (list.getAttribute('aria-busy') === 'true') {
+    await new Promise((done) => setTimeout(done, 10));
+  }
+}
+
+await test('the line-up: two people are needed, names can be typed, and one can leave', async () => {
+  let started: Entrant[] = [];
+  const panel = createLineupPanel({
+    onStart: (entrants) => (started = entrants),
+  });
+  document.body.append(panel);
+  try {
+    const start = panel.querySelector<HTMLButtonElement>('.up-start')!;
+    const names = () => [
+      ...panel.querySelectorAll<HTMLInputElement>('.lu-name'),
+    ];
+    await choose(panel, [gpxFile('mine.gpx', 1)]);
+    equal([names().length, start.disabled], [1, true], 'alone');
+    equal(names()[0].placeholder, '나', 'the first is me');
+    await choose(panel, [gpxFile('friend.gpx', 2)]);
+    equal([names().length, start.disabled], [2, false], 'two');
+    equal(names()[1].placeholder, '친구 1', 'then a friend');
+    names()[1].value = '민수';
+    names()[1].dispatchEvent(new Event('input'));
+    start.click();
+    equal(
+      started.map(({ name, record }) => [name, record.fileName]),
+      [
+        ['', 'mine.gpx'],
+        ['민수', 'friend.gpx'],
+      ],
+      'who starts',
+    );
+    panel.querySelector<HTMLButtonElement>('.lu-row .lu-leave')!.click();
+    equal([names().length, start.disabled], [1, true], 'one left');
+    equal([names()[0].value, names()[0].placeholder], ['민수', '나'], 'kept');
+  } finally {
+    panel.remove();
+  }
+});
+
+await test('the line-up takes four people and says so for a fifth', async () => {
+  const panel = createLineupPanel();
+  await choose(
+    panel,
+    [1, 2, 3, 4, 5].map((hour) => gpxFile(`run-${hour}.gpx`, hour)),
+  );
+  equal(panel.querySelectorAll('.lu-row').length, 4, 'rows');
+  equal(
+    text(panel.querySelector('.up-problems')).includes('네 명까지'),
+    true,
+    'why the fifth is missing',
+  );
+  await choose(panel, [gpxFile('run-1 again.gpx', 1)]);
+  equal(
+    text(panel.querySelector('.up-problems')).includes('이미 올린'),
+    true,
+    'the same run twice',
+  );
+});
 
 document.querySelector('#results')!.textContent =
   `${failed ? 'FAIL' : 'PASS'}\n${results.join('\n')}`;

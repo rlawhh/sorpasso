@@ -1,0 +1,87 @@
+/* Who runs in a battle. The same list as "my records", with a name to type in every row. */
+.lu-back {
+  margin-bottom: 8px;
+}
+
+.lu-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lu-row {
+  display: grid;
+  grid-template-columns: 12px minmax(0, 1fr) 100px 80px 110px auto;
+  align-items: center;
+  gap: 24px;
+  min-height: 92px;
+  border-bottom: 1px solid var(--line);
+}
+
+.lu-row > i {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+}
+
+.lu-name {
+  display: block;
+  width: min(100%, 12em);
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  border-bottom: 1.5px solid var(--line);
+  border-radius: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  transition: border-color 0.15s;
+}
+
+.lu-name::placeholder {
+  color: var(--ink);
+  opacity: 1;
+}
+
+.lu-name:focus {
+  border-color: var(--ink);
+  outline: none;
+}
+
+.lu-name:focus::placeholder {
+  color: var(--sub);
+}
+
+@container (max-width: 620px) {
+  .lu-row {
+    grid-template-columns: 12px auto 1fr auto;
+    gap: 2px 14px;
+    padding: 14px 0;
+  }
+
+  .lu-row > i {
+    grid-row: 1 / 3;
+    align-self: start;
+    margin-top: 16px;
+  }
+
+  .lu-row .up-main {
+    grid-column: 2 / 4;
+  }
+
+  .lu-leave {
+    grid-column: 4;
+    grid-row: 1;
+  }
+
+  .lu-row .up-distance {
+    grid-column: 2;
+  }
+
+  .lu-row .up-time {
+    grid-column: 4;
+  }
+}
