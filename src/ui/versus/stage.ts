@@ -203,22 +203,22 @@ const LANE_M = 1.36;
 /**
  * Three or four runners, one lane each like a track seen from the stand, so nobody hides another. The newest run
  * is nearest. `widest` is the biggest distance there will be between the first and the last of them;
- * `namePx` is kept free on the left for the names.
+ * `namePx` is kept free on the left for the names. `cast` says who stands in each lane.
  */
 export async function createTrack(
   canvas: HTMLCanvasElement,
   count: number,
   widest: number,
   namePx: () => number,
+  cast: (lane: number) => Promise<Runner> = (lane) =>
+    loadRunner({ shirt: SHIRTS[lane], past: lane > 0 }),
 ): Promise<Track> {
   const tall = 2.2 + count * 0.36;
   const studio = createStudio(canvas, { fov: 10, tall, eye: 0.72, down: 19 });
   let runners: Runner[];
   try {
     runners = await Promise.all(
-      SHIRTS.slice(0, count).map((shirt, i) =>
-        loadRunner({ shirt, past: i > 0 }),
-      ),
+      Array.from({ length: count }, (_, lane) => cast(lane)),
     );
   } catch (error) {
     studio.close();
