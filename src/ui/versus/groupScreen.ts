@@ -25,6 +25,8 @@ const STEPS = 360;
 const LEAST_REACH_S = 6;
 /** Must match the phone layout in versus.css. */
 const PHONE_PX = 820;
+/** A side of the graph is named only when somebody is this many seconds into it: with nobody there the first runner's line lies at that edge, under the words. */
+const SIDE_S = 1;
 const GREY_LINE = '#a9b0b2';
 /** Before this many metres nobody leads yet. */
 const START_M = 20;
@@ -146,8 +148,8 @@ export function openRace(
       <div class="plot" tabindex="0" role="slider" aria-label="달린 거리"
         aria-valuemin="0" aria-valuemax="${Math.round(total)}">
         <svg viewBox="0 0 ${PLOT_WIDTH} ${PLOT_HEIGHT}" preserveAspectRatio="none" aria-hidden="true"></svg>
-        <span class="vs-ahead">${names[0]}보다 앞</span>
-        <span class="vs-ahead vs-below">${names[0]}보다 뒤</span>
+        <span class="vs-ahead" ${Math.max(...all) < SIDE_S ? 'hidden' : ''}>${names[0]}보다 앞</span>
+        <span class="vs-ahead vs-below" ${Math.min(...all) > -SIDE_S ? 'hidden' : ''}>${names[0]}보다 뒤</span>
         <i class="plot-cut"></i>
       </div>
       <ol class="vs-ends" aria-hidden="true"></ol>

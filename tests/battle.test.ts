@@ -149,6 +149,17 @@ await test('level runners share the first place', () =>
     );
   }));
 
+await test('the graph only names a side somebody is on', () =>
+  withBattle(
+    [ME, { name: '느림보', record: madeUp(NOON - DAY, [400, 400]) }],
+    ({ element }) => {
+      const [ahead, behind] = [
+        ...element.querySelectorAll<HTMLElement>('.vs-ahead'),
+      ];
+      equal([ahead.hidden, behind.hidden], [true, false], 'nobody is ahead');
+    },
+  ));
+
 /** A made-up GPX file: a few points along a line, starting at `hour` o'clock. Not anyone's real run. */
 function gpxFile(name: string, hour: number): File {
   const points = [0, 1, 2, 3]
