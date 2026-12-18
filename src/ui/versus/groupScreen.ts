@@ -7,6 +7,7 @@ import { createMiniMap } from './miniMap';
 import type { VersusOptions, VersusScreen } from './pairScreen';
 import { createPlayback } from './playback';
 import { DIFFERENT_COURSE, splitTable, tableColumns } from './splitTable';
+import type { Runner } from '../../twin/runner';
 import { createTrack, SHIRTS } from './stage';
 import {
   clockAt,
@@ -14,6 +15,7 @@ import {
   leadCurve,
   metresAhead,
   readVersus,
+  type Versus,
 } from './versusData';
 import './versus.css';
 
@@ -30,6 +32,62 @@ const START_M = 20;
 const GRAPH_PX = 104;
 const NAME_PX = 19;
 
+/** What a race shows at one spot of the course. Everyone is set against the first runner. */
+export interface RaceMoment {
+  names: string[];
+  /** So early that nobody leads yet. */
+  starting: boolean;
+  atEnd: boolean;
+  /** At the end of a course everyone ran: the finishing times count. */
+  finished: boolean;
+  /** Whole metres each one is ahead of the first runner. */
+  metres: number[];
+  /** Whole seconds each one is ahead of the first runner. */
+  seconds: number[];
+}
+
+/** The words of a race screen, and who runs on it. */
+export interface RaceVoice {
+  label: string;
+  title(moment: RaceMoment, distance: string): string;
+  /** Goes after the distance and the clock under the title. */
+  aside(moment: RaceMoment): string;
+  /** Under a runner's name. */
+  lane(i: number, moment: RaceMoment): string;
+  cast?: (lane: number) => Promise<Runner>;
+}
+
+/** By seconds once the finishing times count, by metres before. */
+export const raceScore = ({ finished, seconds, metres }: RaceMoment) =>
+  finished ? seconds : metres;
+
+/** My own runs: the newest is the one the others are measured by, and nobody gets a place. */
+const OWN_RUNS: RaceVoice = {
+  label: '기록 비교',
+  title(moment) {
+    const { names, starting, finished } = moment;
+    if (starting) return '다 같이 출발해요';
+    const score = raceScore(moment);
+    const best = Math.max(...score);
+    const leaders = names.filter((_, i) => score[i] === best);
+    return leaders.length > 1
+      ? `${leaders.join(', ')}이 ${finished ? '같이 제일 빨랐어요' : '나란히 앞서요'}`
+      : `${leaders[0]}이 제일 ${finished ? '빨랐어요' : '앞서요'}`;
+  },
+  aside(moment) {
+    const lead = moment.seconds[topOf(raceScore(moment))];
+    return lead > 0 ? `. ${moment.names[0]}은 ${lead}초 뒤예요` : '';
+  },
+  lane(i, { finished, metres, seconds }) {
+    if (i === 0) return '기준';
+    if (finished && seconds[i] > 0) return `${seconds[i]}초 먼저 도착`;
+    if (metres[i] === 0) return '나란히';
+    return `${Math.abs(metres[i])} m ${metres[i] > 0 ? '앞' : '뒤'}`;
+  },
+};
+
+const topOf = (score: readonly number[]) => score.indexOf(Math.max(...score));
+
 /**
  * Three or four records: one lane each, and a graph in which the newest run is the straight line and the others
  * go above it where they were ahead.
@@ -37,9 +95,18 @@ const NAME_PX = 19;
 export function openGroupScreen(
   root: HTMLElement,
   records: readonly UploadedRecord[],
+  options: VersusOptions = {},
+): VersusScreen {
+  return openRace(root, readVersus(records, tableColumns()), OWN_RUNS, options);
+}
+
+/** Two to four runners, one lane each, said in the words of `voice`. */
+export function openRace(
+  root: HTMLElement,
+  versus: Versus,
+  voice: RaceVoice,
   { backTo = '기록 고르기', onClose }: VersusOptions = {},
 ): VersusScreen {
-  const versus = readVersus(records, tableColumns());
   const { runs, names, total, same } = versus;
   const curves = runs.map((_, i) => leadCurve(versus, i, STEPS));
   const all = curves.flat();
@@ -60,7 +127,7 @@ export function openGroupScreen(
 
   const element = document.createElement('section');
   element.className = 'versus-screen vs-group';
-  element.setAttribute('aria-label', '기록 비교');
+  element.setAttribute('aria-label', voice.label);
   element.innerHTML = `
     <header class="vs-head">
       <button type="button" class="vs-back btn-plain btn-back">${backTo}</button>
@@ -127,27 +194,24 @@ export function openGroupScreen(
     const ahead = aheadAt(metres);
     const atEnd = metres >= total;
     const finished = atEnd && same;
-    // In seconds: at the end by the finishing times, as the table shows them.
-    const leads = runs.map((_, i) =>
-      finished
-        ? finishedBefore(versus, i)
-        : Math.round(curves[i][Math.round((metres / total) * STEPS)]),
-    );
-    const rounded = ahead.map(Math.round);
-    const score = finished ? leads : rounded;
-    const best = Math.max(...score);
-    const leaders = names.filter((_, i) => score[i] === best);
-    const top = score.indexOf(best);
-    const text =
-      metres < START_M
-        ? '다 같이 출발해요'
-        : leaders.length > 1
-          ? `${leaders.join(', ')}이 ${finished ? '같이 제일 빨랐어요' : '나란히 앞서요'}`
-          : `${names[top]}이 제일 ${finished ? '빨랐어요' : '앞서요'}`;
+    const moment: RaceMoment = {
+      names,
+      starting: metres < START_M,
+      atEnd,
+      finished,
+      metres: ahead.map(Math.round),
+      // At the end by the finishing times, as the table shows them.
+      seconds: runs.map((_, i) =>
+        finished
+          ? finishedBefore(versus, i)
+          : Math.round(curves[i][Math.round((metres / total) * STEPS)]),
+      ),
+    };
+    const text = voice.title(moment, formatKm(metres));
     find('.vs-title').textContent = text;
     find('.vs-sub').textContent =
       `${formatKm(metres)}, ${formatDuration(clock * 1000)}` +
-      (leads[top] > 0 ? `. ${names[0]}은 ${leads[top]}초 뒤예요` : '');
+      voice.aside(moment);
     find('.plot-cut').style.left = `${(metres / total) * 100}%`;
     find('.plot').setAttribute('aria-valuenow', String(Math.round(metres)));
     find('.plot').setAttribute(
@@ -156,22 +220,11 @@ export function openGroupScreen(
     );
     runs.forEach((run, i) => {
       map?.move(i, run, metres + ahead[i]);
-      lanes[i].lastElementChild!.textContent = laneText(
-        i,
-        rounded[i],
-        finished ? leads[i] : 0,
-      );
+      lanes[i].lastElementChild!.textContent = voice.lane(i, moment);
     });
     host.stage?.draw(ahead, playback.strides).forEach((top, i) => {
       lanes[i].style.transform = `translateY(${top}px) translateY(-50%)`;
     });
-  }
-
-  function laneText(i: number, metres: number, secondsEarly: number): string {
-    if (i === 0) return '기준';
-    if (secondsEarly > 0) return `${secondsEarly}초 먼저 도착`;
-    if (metres === 0) return '나란히';
-    return `${Math.abs(metres)} m ${metres > 0 ? '앞' : '뒤'}`;
   }
 
   /** Where the runners may begin. Only the names count: the text under them changes, and the scale must not. */
@@ -190,6 +243,7 @@ export function openGroupScreen(
       runs.length,
       widest,
       namesEnd,
+      voice.cast,
     ),
     playback,
     show,
