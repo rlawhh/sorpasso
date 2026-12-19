@@ -7,6 +7,10 @@ import {
 } from '../outfit/kenneyOutfit';
 import type { RunPoint } from '../types';
 
+// A generous limit for one playback interval, including a fractional final slot.
+// GPS can record movement between sampled seconds even when the slot is a gap.
+const MAX_DISTANCE_INCREMENT_METERS = 100;
+
 export interface TwinFile {
   version: 1;
   record: { durationSeconds: number; samples: RunPoint[] };
@@ -102,9 +106,15 @@ function readRecord(value: unknown): TwinFile['record'] {
     throw new TwinFileError('기록의 출발점 또는 도착점이 올바르지 않습니다.');
   }
   for (let i = 1; i < points.length; i++) {
-    if (points[i].distance < points[i - 1].distance) {
+    const distanceIncrease = points[i].distance - points[i - 1].distance;
+    if (distanceIncrease < 0) {
       throw new TwinFileError(
         '누적 거리가 감소하는 기록은 불러올 수 없습니다.',
+      );
+    }
+    if (distanceIncrease > MAX_DISTANCE_INCREMENT_METERS) {
+      throw new TwinFileError(
+        '1초 재생 구간의 누적 거리가 100m를 초과하여 증가한 기록은 사용할 수 없습니다.',
       );
     }
   }
