@@ -20,6 +20,7 @@ const NOTHING_TO_COMPARE = '움직인 거리가 없는 기록은 비교할 수 �
 const NOT_KEPT =
   '저장하지 못했어요. 지금은 볼 수 있지만 새로고침하면 사라져요.';
 const NOT_RESTORED = '저장해 둔 기록을 불러오지 못했어요.';
+const NOT_FORGOTTEN = '지우지 못했어요. 기록이 아직 이 브라우저에 남아 있어요.';
 
 /** Where records are kept between visits: 김재환's RunStorage in the app, a plain list in tests. */
 export interface RecordStore {
@@ -113,15 +114,20 @@ export function createUploadPanel(
     showRecords();
   }
 
-  /** Takes a record off the list and out of the store. */
+  /** Takes a record out of the store and then off the list. One that can't be deleted stays, so the list never says less than the store holds. */
   async function forget(record: UploadedRecord): Promise<void> {
     try {
       await options.storage?.deleteRun(record.id);
     } catch (error) {
       console.error(error);
+      showProblems(problemList, [
+        { fileName: record.fileName, message: NOT_FORGOTTEN },
+      ]);
+      return;
     }
     records = records.filter(({ id }) => id !== record.id);
     picked = picked.filter((id) => id !== record.id);
+    showProblems(problemList, []);
     showRecords();
   }
 

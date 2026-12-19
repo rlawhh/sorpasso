@@ -432,6 +432,40 @@ await test('a record is kept: it is there when the screen opens again, until it 
   await whenRead(again);
   equal(again.querySelectorAll('.up-row').length, 0, 'gone from the list');
   equal(storage.saved.size, 0, 'and from the store');
+  const later = createUploadPanel({ storage });
+  await whenRead(later);
+  equal(later.querySelectorAll('.up-row').length, 0, 'and it stays gone');
+});
+
+await test('a record that cannot be deleted stays on the list, and the screen says so', async () => {
+  const storage = memoryStore();
+  const first = createUploadPanel({ storage });
+  choose(first, [seaRun('a.gpx', 60, 2)]);
+  await whenRead(first);
+  const stubborn = {
+    ...storage,
+    deleteRun: () => Promise.reject(new Error('deletion denied')),
+  };
+  const panel = createUploadPanel({ storage: stubborn });
+  document.body.append(panel);
+  await whenRead(panel);
+  panel.querySelector<HTMLInputElement>('.up-box')!.click();
+  panel.querySelector<HTMLButtonElement>('.up-forget')!.click();
+  await whenRead(panel);
+  equal(panel.querySelectorAll('.up-row').length, 1, 'still listed');
+  equal(
+    panel.querySelector<HTMLInputElement>('.up-box')!.checked,
+    true,
+    'still picked',
+  );
+  assert(
+    panel
+      .querySelector('.up-problems')!
+      .textContent!.includes('지우지 못했어요'),
+    'warning',
+  );
+  equal(storage.saved.size, 1, 'and still in the store');
+  panel.remove();
 });
 
 await test('when a record cannot be kept it still shows, and the screen says so', async () => {
