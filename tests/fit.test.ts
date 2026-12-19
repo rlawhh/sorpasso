@@ -140,32 +140,54 @@ await test('Read FIT File.arrayBuffer and convert coordinates, timestamp, enhanc
   );
 });
 
-await test('Omit GPS-less leading/trailing points and split internal coverage gaps', async () => {
+await test('Omit sensor-only points without breaking short GPS intervals', async () => {
   const { tracks } = await parseFit(
     makeFit([
       { time: 0 },
       { time: 1, lat: 0, lng: 0, altitude: -10 },
       { time: 2, lat: 0, lng: 0.0001 },
       { time: 3 },
-      { time: 4, lat: 0, lng: 0.01 },
-      { time: 5, lat: 0, lng: 0.0101 },
+      { time: 4, lat: 0, lng: 0.0002 },
+      { time: 5, lat: 0, lng: 0.0003 },
       { time: 6 },
     ]),
   );
   const segments = tracks[0].segments;
   assert(
-    segments.length === 2 &&
-      segments[0].length === 2 &&
-      segments[1].length === 2,
-    'coverage segments',
+    segments.length === 1 && segments[0].length === 4,
+    'sensor-only records broke the GPS track',
   );
   assert(segments[0][0].elevationMeters === -10, 'ordinary altitude');
   const run = normalizeGpx(tracks[0]);
   assert(
-    run.durationSeconds === 4 && run.samples[2].gap === true,
-    'elapsed time/gap',
+    run.durationSeconds === 4 && run.samples.every((sample) => !sample.gap),
+    'a short interval was incorrectly marked as a gap',
   );
-  assert(run.samples[4].distance < 25, 'distance jumped across gap');
+  assert(
+    run.samples[4].distance > 30 && run.samples[4].distance < 35,
+    'measured distance changed',
+  );
+});
+
+await test('Long GPS intervals preserve a gap without adding the unseen distance', async () => {
+  const { tracks } = await parseFit(
+    makeFit([
+      { time: 0, lat: 0, lng: 0 },
+      { time: 1, lat: 0, lng: 0.0001 },
+      { time: 5 },
+      { time: 15, lat: 0, lng: 0.01 },
+      { time: 16, lat: 0, lng: 0.0101 },
+    ]),
+  );
+  const run = normalizeGpx(tracks[0]);
+  assert(
+    run.durationSeconds === 16 && run.samples[2].gap === true,
+    'long gap was lost',
+  );
+  assert(
+    run.samples[16].distance > 20 && run.samples[16].distance < 25,
+    'distance jumped across gap',
+  );
 });
 
 await test('Keep the first of consecutive duplicate timestamps', async () => {
@@ -173,6 +195,8 @@ await test('Keep the first of consecutive duplicate timestamps', async () => {
     makeFit([
       { time: 0, lat: 1, lng: 2 },
       { time: 0, lat: 3, lng: 4 },
+      { time: 0 },
+      { time: 0, lat: 5, lng: 6 },
       { time: 1, lat: 1, lng: 2.0001 },
     ]),
   );
@@ -224,18 +248,11 @@ await test('Reject invalid GPS latitude and missing GPS point time', async () =>
   await expectError(makeFit([{ lat: 1, lng: 2 }]), 'INVALID_TIME');
 });
 
-await test('Reject reversed GPS time and same time across a coverage boundary', async () => {
+await test('Reject reversed GPS time even when a sensor-only point is between them', async () => {
   await expectError(
     makeFit([
       { time: 1, lat: 0, lng: 0 },
-      { time: 0, lat: 0, lng: 0 },
-    ]),
-    'NON_INCREASING_TIME',
-  );
-  await expectError(
-    makeFit([
-      { time: 0, lat: 0, lng: 0 },
-      { time: 0 },
+      { time: 1 },
       { time: 0, lat: 0, lng: 0 },
     ]),
     'NON_INCREASING_TIME',

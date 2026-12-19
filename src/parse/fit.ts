@@ -54,19 +54,16 @@ export async function parseFit(buffer: ArrayBuffer): Promise<ParsedGpx> {
     );
   }
 
-  const segments: GpxPoint[][] = [];
-  let segment: GpxPoint[] = [];
+  const points: GpxPoint[] = [];
   let previousTimestamp: number | undefined;
 
   for (const record of activity.records ?? []) {
     // The library converts FIT semicircles to degrees and altitude to metres.
     const lat = record.position_lat;
     const lng = record.position_long;
-    if (lat === undefined || lng === undefined) {
-      if (segment.length) segments.push(segment);
-      segment = [];
-      continue;
-    }
+    // FIT can interleave sensor-only messages between GPS measurements.
+    // Their presence alone does not establish a break in location coverage.
+    if (lat === undefined || lng === undefined) continue;
     if (
       !Number.isFinite(lat) ||
       lat < -90 ||
@@ -88,14 +85,10 @@ export async function parseFit(buffer: ArrayBuffer): Promise<ParsedGpx> {
         '위치가 있는 FIT 지점에 유효한 시각이 필요합니다.',
       );
     }
-    if (
-      previousTimestamp !== undefined &&
-      (timestampMs < previousTimestamp ||
-        (timestampMs === previousTimestamp && !segment.length))
-    ) {
+    if (previousTimestamp !== undefined && timestampMs < previousTimestamp) {
       throw new FitParseError(
         'NON_INCREASING_TIME',
-        'FIT 기록의 시각이 역행하거나 GPS 구간 경계에서 중복됩니다.',
+        'FIT GPS 기록의 시각이 이전 지점보다 이릅니다.',
       );
     }
 
@@ -107,16 +100,16 @@ export async function parseFit(buffer: ArrayBuffer): Promise<ParsedGpx> {
       );
     }
     if (timestampMs === previousTimestamp) continue;
-    segment.push({ lat, lng, timestampMs, elevationMeters });
+    points.push({ lat, lng, timestampMs, elevationMeters });
     previousTimestamp = timestampMs;
   }
-  if (segment.length) segments.push(segment);
-  if (!segments.length) {
+  if (!points.length) {
     throw new FitParseError(
       'NO_GPS_POINTS',
       'FIT 파일에 GPS 위치가 포함된 기록 지점이 없습니다.',
     );
   }
 
-  return { tracks: [{ name: null, segments }] };
+  // Keep the original GPS times so the same interval-based gap rule as GPX applies downstream.
+  return { tracks: [{ name: null, segments: [points] }] };
 }
