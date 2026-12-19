@@ -12,6 +12,7 @@ import {
 } from './pairScreen';
 import { createPlayback } from './playback';
 import { DIFFERENT_COURSE, splitTable, tableColumns } from './splitTable';
+import type { Runner } from '../../twin/runner';
 import { createTrack, SHIRTS } from './stage';
 import {
   clockAt,
@@ -21,6 +22,7 @@ import {
   metresAt,
   readVersus,
   seenAt,
+  type Versus,
 } from './versusData';
 import './versus.css';
 
@@ -30,6 +32,8 @@ const STEPS = 360;
 const LEAST_REACH_S = 6;
 /** Must match the phone layout in versus.css. */
 const PHONE_PX = 820;
+/** A side of the graph is named only when somebody is this many seconds into it: with nobody there the first runner's line lies at that edge, under the words. */
+const SIDE_S = 1;
 const GREY_LINE = '#a9b0b2';
 /** Before this many metres nobody leads yet. */
 const START_M = 20;
@@ -38,6 +42,80 @@ const GRAPH_PX = 104;
 const NAME_PX = 19;
 const NO_VALUE = '—';
 
+/** What a race shows at one spot of the course. Everyone is set against the first runner. */
+export interface RaceMoment {
+  names: string[];
+  /** So early that nobody leads yet. */
+  starting: boolean;
+  atEnd: boolean;
+  /** At the end of a course everyone ran: the finishing times count. */
+  finished: boolean;
+  /** Metres each one is ahead of the first runner at this moment; null for one whose GPS is lost just then. */
+  metres: (number | null)[];
+  /** Seconds each one is ahead of the first runner: at this spot, or by the finishing times once those count. Null where it isn't known. */
+  seconds: (number | null)[];
+  /** The same in whole numbers, as they are shown; the finishing times as the table rounds them. */
+  whole: { metres: (number | null)[]; seconds: (number | null)[] };
+  /** Whose GPS is lost at this moment. */
+  lost: boolean[];
+}
+
+/** The words of a race screen, and who runs on it. */
+export interface RaceVoice {
+  label: string;
+  title(moment: RaceMoment, distance: string): string;
+  /** Goes after the distance and the clock under the title. */
+  aside(moment: RaceMoment): string;
+  /** Under a runner's name. */
+  lane(i: number, moment: RaceMoment): string;
+  cast?: (lane: number) => Promise<Runner>;
+}
+
+/** By seconds once the finishing times count, by metres before; to the fraction, so only a real tie is one. */
+export const raceScore = ({ finished, seconds, metres }: RaceMoment) =>
+  finished ? seconds : metres;
+
+/** Said under a runner there is no number for. */
+export const unknownPlace = ({ lost }: RaceMoment, i: number) =>
+  lost[i] ? 'GPS 끊김' : NO_VALUE;
+
+/** My own runs: the newest is the one the others are measured by, and nobody gets a place. */
+const OWN_RUNS: RaceVoice = {
+  label: '기록 비교',
+  title(moment) {
+    const { names, starting, finished } = moment;
+    if (starting) return '다 같이 출발해요';
+    const score = shownScore(moment);
+    const best = Math.max(...score.map((value) => value ?? -Infinity));
+    const leaders = names.filter((_, i) => score[i] === best);
+    return leaders.length > 1
+      ? `${leaders.join(', ')}이 ${finished ? '같이 제일 빨랐어요' : '나란히 앞서요'}`
+      : `${leaders[0]}이 제일 ${finished ? '빨랐어요' : '앞서요'}`;
+  },
+  aside(moment) {
+    const lead = moment.whole.seconds[topOf(shownScore(moment))];
+    return lead !== null && lead > 0
+      ? `. ${moment.names[0]}은 ${lead}초 뒤예요`
+      : '';
+  },
+  lane(i, moment) {
+    const { metres, seconds } = moment.whole;
+    if (i === 0) return '기준';
+    const early = moment.finished ? (seconds[i] ?? 0) : 0;
+    if (early > 0) return `${early}초 먼저 도착`;
+    if (metres[i] === null) return unknownPlace(moment, i);
+    if (metres[i] === 0) return '나란히';
+    return `${Math.abs(metres[i])} m ${metres[i] > 0 ? '앞' : '뒤'}`;
+  },
+};
+
+/** For my own runs the whole numbers decide, the way they are shown: two that show the same are level. */
+const shownScore = ({ finished, whole }: RaceMoment) =>
+  finished ? whole.seconds : whole.metres;
+
+const topOf = (score: readonly (number | null)[]) =>
+  score.indexOf(Math.max(...score.map((value) => value ?? -Infinity)));
+
 /**
  * Three or four records: one lane each, and a graph in which the newest run is the straight line and the others
  * go above it where they were ahead.
@@ -45,9 +123,18 @@ const NO_VALUE = '—';
 export function openGroupScreen(
   root: HTMLElement,
   records: readonly UploadedRecord[],
+  options: VersusOptions = {},
+): VersusScreen {
+  return openRace(root, readVersus(records, tableColumns()), OWN_RUNS, options);
+}
+
+/** Two to four runners, one lane each, said in the words of `voice`. */
+export function openRace(
+  root: HTMLElement,
+  versus: Versus,
+  voice: RaceVoice,
   { backTo = '기록 고르기', onClose }: VersusOptions = {},
 ): VersusScreen {
-  const versus = readVersus(records, tableColumns());
   const { runs, names, total, same } = versus;
   // Null where a run passed without GPS: nothing is drawn or said there.
   const curves = runs.map((_, i) => leadCurve(versus, i, STEPS));
@@ -70,7 +157,7 @@ export function openGroupScreen(
 
   const element = document.createElement('section');
   element.className = 'versus-screen vs-group';
-  element.setAttribute('aria-label', '기록 비교');
+  element.setAttribute('aria-label', voice.label);
   element.innerHTML = `
     <header class="vs-head">
       <button type="button" class="vs-back btn-plain btn-back">${backTo}</button>
@@ -89,8 +176,8 @@ export function openGroupScreen(
       <div class="plot" tabindex="0" role="slider" aria-label="달린 거리"
         aria-valuemin="0" aria-valuemax="${Math.round(total)}">
         <svg viewBox="0 0 ${PLOT_WIDTH} ${PLOT_HEIGHT}" preserveAspectRatio="none" aria-hidden="true"></svg>
-        <span class="vs-ahead">${names[0]}보다 앞</span>
-        <span class="vs-ahead vs-below">${names[0]}보다 뒤</span>
+        <span class="vs-ahead" ${Math.max(...all) < SIDE_S ? 'hidden' : ''}>${names[0]}보다 앞</span>
+        <span class="vs-ahead vs-below" ${Math.min(...all) > -SIDE_S ? 'hidden' : ''}>${names[0]}보다 뒤</span>
         <i class="plot-cut"></i>
       </div>
       <ol class="vs-ends" aria-hidden="true"></ol>
@@ -138,34 +225,36 @@ export function openGroupScreen(
     const ahead = aheadAt(metres);
     const atEnd = metres >= total;
     const finished = atEnd && same;
-    // What may be said: nothing for a run whose GPS is lost at that moment.
-    const measured = runs.map((_, i) => metresAhead(versus, i, clock));
-    // In seconds: at the end by the finishing times, as the table shows them.
-    const leads = runs.map((_, i) =>
-      finished
-        ? finishedBefore(versus, i)
-        : curves[i][Math.round((metres / total) * STEPS)],
-    );
     const whole = (value: number | null) =>
       value === null ? null : Math.round(value);
-    const rounded = measured.map(whole);
-    const score = (finished ? leads : rounded).map(whole);
-    const best = Math.max(...score.map((value) => value ?? -Infinity));
-    const leaders = names.filter((_, i) => score[i] === best);
-    const top = score.indexOf(best);
-    const text =
-      metres < START_M
-        ? '다 같이 출발해요'
-        : leaders.length > 1
-          ? `${leaders.join(', ')}이 ${finished ? '같이 제일 빨랐어요' : '나란히 앞서요'}`
-          : `${names[top]}이 제일 ${finished ? '빨랐어요' : '앞서요'}`;
-    const behind = whole(leads[top]);
+    // What may be said in metres: nothing for a run whose GPS is lost at that moment.
+    const measured = runs.map((_, i) => metresAhead(versus, i, clock));
+    const leads = runs.map(
+      (_, i) => curves[i][Math.round((metres / total) * STEPS)],
+    );
+    const moment: RaceMoment = {
+      names,
+      starting: metres < START_M,
+      atEnd,
+      finished,
+      metres: measured,
+      seconds: finished
+        ? runs.map(({ seconds }) => runs[0].seconds - seconds)
+        : leads,
+      whole: {
+        metres: measured.map(whole),
+        // At the end by the finishing times, as the table shows them.
+        seconds: finished
+          ? runs.map((_, i) => finishedBefore(versus, i))
+          : leads.map(whole),
+      },
+      lost: runs.map((run) => !seenAt(run, clock)),
+    };
+    const text = voice.title(moment, formatKm(metres));
     find('.vs-title').textContent = text;
     find('.vs-sub').textContent =
       `${formatKm(metres)}, ${formatDuration(clock * 1000)}` +
-      (behind !== null && behind > 0
-        ? `. ${names[0]}은 ${behind}초 뒤예요`
-        : '');
+      voice.aside(moment);
     find('.plot-cut').style.left = `${(metres / total) * 100}%`;
     find('.plot').setAttribute('aria-valuenow', String(Math.round(metres)));
     find('.plot').setAttribute(
@@ -174,29 +263,11 @@ export function openGroupScreen(
     );
     runs.forEach((run, i) => {
       map?.move(i, run, metresAt(run, clock));
-      lanes[i].lastElementChild!.textContent = laneText(
-        i,
-        rounded[i],
-        (finished && whole(leads[i])) || 0,
-        seenAt(run, clock) ? NO_VALUE : 'GPS 끊김',
-      );
+      lanes[i].lastElementChild!.textContent = voice.lane(i, moment);
     });
     host.stage?.draw(ahead, playback.strides).forEach((top, i) => {
       lanes[i].style.transform = `translateY(${top}px) translateY(-50%)`;
     });
-  }
-
-  function laneText(
-    i: number,
-    metres: number | null,
-    secondsEarly: number,
-    unknown: string,
-  ): string {
-    if (i === 0) return '기준';
-    if (secondsEarly > 0) return `${secondsEarly}초 먼저 도착`;
-    if (metres === null) return unknown;
-    if (metres === 0) return '나란히';
-    return `${Math.abs(metres)} m ${metres > 0 ? '앞' : '뒤'}`;
   }
 
   /** Where the runners may begin. Only the names count: the text under them changes, and the scale must not. */
@@ -215,6 +286,7 @@ export function openGroupScreen(
       runs.length,
       widest,
       namesEnd,
+      voice.cast,
     ),
     playback,
     show,

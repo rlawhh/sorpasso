@@ -12,10 +12,15 @@ export interface MiniLook {
   character: KenneyCharacter;
   /** Shirt colour, "#rrggbb". */
   shirt: string;
+  /** How tall it is drawn, in metres. */
+  tall?: number;
 }
 
-/** Drawn this tall (metres): the stage is laid out for people, and these characters are about 0.7 units in their files. */
-const HEIGHT_M = 1.55;
+/**
+ * How tall they are drawn unless told otherwise (metres). They are about 0.7 units in their files; at a person's
+ * height their big heads would reach into the next lane.
+ */
+export const MINI_TALL_M = 1.12;
 /** Everybody wears the same below the shirt, so the shirt alone says who is who. */
 const BOTTOM = '#3d4447';
 const SHOES = '#f1f1ee';
@@ -40,6 +45,7 @@ function loadFile(character: KenneyCharacter): Promise<GLTF> {
 export async function loadMini({
   character,
   shirt,
+  tall = MINI_TALL_M,
 }: MiniLook): Promise<Runner> {
   const { scene, animations } = await loadFile(character);
   const clip = THREE.AnimationClip.findByName(animations, 'sprint');
@@ -50,7 +56,7 @@ export async function loadMini({
   const height = new THREE.Box3()
     .setFromObject(scene)
     .getSize(new THREE.Vector3());
-  root.scale.setScalar(HEIGHT_M / (height.y || 1));
+  root.scale.setScalar(tall / (height.y || 1));
   root.traverse((node) => {
     // Skinned meshes move away from their bind-pose bounds, so culling would wrongly hide them.
     node.frustumCulled = false;
