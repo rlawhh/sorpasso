@@ -17,6 +17,12 @@
   z-index: 2;
 }
 
+.vs-after {
+  min-height: 44px;
+  margin-top: 14px;
+  padding: 0 18px;
+}
+
 .vs-title {
   margin-top: 8px;
   font-size: 36px;

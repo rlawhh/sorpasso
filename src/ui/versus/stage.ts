@@ -16,7 +16,7 @@ const DEGREES = Math.PI / 180;
 /** Must match the phone layout in versus.css. */
 const PHONE_PX = 820;
 
-interface View {
+export interface View {
   fov: number;
   /** Metres of height the picture shows. */
   tall: number;
@@ -26,7 +26,7 @@ interface View {
   down: number;
 }
 
-interface Studio {
+export interface Studio {
   scene: THREE.Scene;
   camera: THREE.PerspectiveCamera;
   readonly width: number;
@@ -39,7 +39,7 @@ interface Studio {
 }
 
 /** Soft daylight and a floor that shows nothing but shadows, so the page's own ground goes on under the runners. */
-function createStudio(
+export function createStudio(
   canvas: HTMLCanvasElement,
   { fov, tall, eye, down }: View,
 ): Studio {
