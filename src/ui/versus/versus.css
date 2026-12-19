@@ -33,14 +33,15 @@
   color: var(--sub);
 }
 
-/* The small map has no frame: it fades into the page. */
+/* The small map is a card in the corner: a light map would not fade into a dark page. */
 .vs-map {
   position: absolute;
   top: 18px;
   right: 44px;
   width: 300px;
   height: 244px;
-  mask: radial-gradient(closest-side, #000 72%, transparent);
+  border-radius: 22px;
+  overflow: hidden;
   pointer-events: none;
 }
 

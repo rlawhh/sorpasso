@@ -1,13 +1,13 @@
 /*
- * One look for every screen: black on white (white on black in a battle) and one colour. Colour is kept for what it
+ * One look for every screen, as a running app has it: white on black and one colour. Colour is kept for what it
  * means: --today is the newest run. Everything else has none.
  */
 :root {
-  --ground: #fff;
-  --ink: #08080a;
-  --sub: #6d6d75;
-  --line: #dcdce2;
-  --hover: #f1f1f4;
+  --ground: #08080a;
+  --ink: #f4f5f7;
+  --sub: #8d8d97;
+  --line: rgba(255, 255, 255, 0.14);
+  --hover: rgba(255, 255, 255, 0.08);
   --today: #ff4d2e;
   --ease: cubic-bezier(0.23, 1, 0.32, 1);
   font:
@@ -69,7 +69,8 @@ button:disabled {
 }
 
 ::selection {
-  background: #ffc7b8;
+  background: #ff4d2e;
+  color: #08080a;
 }
 
 /* The one main action of a screen. */
@@ -90,8 +91,8 @@ button:disabled {
 }
 
 .btn-main:disabled {
-  background: #d2d7d7;
-  color: #596367;
+  background: rgba(255, 255, 255, 0.14);
+  color: #8d8d97;
 }
 
 /* The second of two choices: the same size as the main one, drawn as an outline. */
