@@ -438,10 +438,9 @@ button.hm-chip {
 
 .hm-day {
   display: grid;
-  grid-template-columns: 30px minmax(150px, 280px) 1fr auto minmax(
-      120px,
-      190px
-    ) auto;
+  grid-template-columns:
+    30px minmax(150px, 280px) 1fr auto minmax(120px, 190px)
+    auto;
   align-items: center;
   gap: clamp(12px, 2vw, 24px);
   min-height: 104px;

@@ -2,7 +2,7 @@ import {
   KENNEY_CHARACTERS,
   type KenneyCharacter,
 } from '../../outfit/kenneyOutfit';
-import { serializeTwinFile } from '../../parse/twinFile';
+import { serializeTwinFile, TwinFileError } from '../../parse/twinFile';
 import { MINI_BOTTOM, MINI_SHOES } from '../../twin/miniRunner';
 import type { Run } from '../course/run';
 import { SHIRTS } from '../versus/stage';
@@ -69,12 +69,25 @@ export function openTwinExport(host: HTMLElement, run: Run, day: string): void {
   dialog.addEventListener('close', () => {
     if (dialog.returnValue === 'save') {
       const form = new FormData(dialog.querySelector('form')!);
-      const json = twinFileOf(run, {
-        character: form.get('character') as KenneyCharacter,
-        shirt: String(form.get('shirt')),
-        bottom: String(form.get('bottom')),
-        shoes: String(form.get('shoes')),
-      });
+      let json: string;
+      try {
+        json = twinFileOf(run, {
+          character: form.get('character') as KenneyCharacter,
+          shirt: String(form.get('shirt')),
+          bottom: String(form.get('bottom')),
+          shoes: String(form.get('shoes')),
+        });
+      } catch (error) {
+        // 김재환's writer refuses a run it would not read back (a GPS jump, for one) and says why.
+        console.error(error);
+        dialog.remove();
+        alert(
+          error instanceof TwinFileError
+            ? `분신 파일을 만들지 못했어요. ${error.message}`
+            : '분신 파일을 만들지 못했어요.',
+        );
+        return;
+      }
       const link = document.createElement('a');
       link.href = URL.createObjectURL(
         new Blob([json], { type: 'application/json' }),

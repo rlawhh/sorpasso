@@ -1,1 +1,10 @@
 /* The screens that take the whole page (picking records, the line-up) sit on the page's own ground. */
+
+/* The way back to the first page, above the picking panel and in line with it. */
+.home-back {
+  display: block;
+  width: min(100%, 960px);
+  margin: 40px auto -8px;
+  padding: 0 0 0 20px;
+  text-align: left;
+}

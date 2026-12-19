@@ -26,6 +26,7 @@ function showStartScreen(): void {
     onCourse: (record, records) => {
       const course = openCourseScreen(root, record, {
         records,
+        backTo: '처음으로',
         onCompare: ([one, other]) =>
           openPairScreen(course.element, [one, other], { backTo: '코스' }),
       });
@@ -85,6 +86,11 @@ function showUploadScreen(root: HTMLElement): void {
       }
     },
   });
-  screen.append(panel);
+  const back = document.createElement('button');
+  back.type = 'button';
+  back.className = 'btn-plain btn-back home-back';
+  back.textContent = '처음으로';
+  back.addEventListener('click', showStartScreen);
+  screen.append(back, panel);
   root.replaceChildren(screen);
 }
