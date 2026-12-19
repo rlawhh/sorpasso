@@ -640,9 +640,11 @@ export function createHomePage(options: HomeOptions = {}): HTMLElement {
 
       // The first screen: the runners, and one line that says what is going on right now.
       const spots = pair?.draw(gap, still ? 0.3 : made.strides);
+      // Side by side the two names would lie on each other: the second one moves up a line.
+      const close = spots ? Math.abs(spots[0].x - spots[1].x) < 96 : false;
       spots?.forEach(({ x, head }, i) => {
         tags[i].style.transform =
-          `translate(${x}px, ${head}px) translate(-50%, -160%)`;
+          `translate(${x}px, ${head}px) translate(-50%, ${close && i ? -290 : -160}%)`;
       });
       const who = (seconds: number) =>
         `${names[seconds > 0 ? 0 : 1]}이 ${formatGap(seconds)} 앞`;

@@ -702,8 +702,13 @@ button.hm-chip {
 
 /* One run: the map first, as an app's activity screen has it, with the bar that plays it. */
 .hm-mapcard {
+  /* The map stays in sight while the numbers beside it scroll. */
+  position: sticky;
+  top: 0;
+  align-self: start;
   grid-column: span 6;
-  min-height: calc(100svh - 132px);
+  height: calc(100svh - 132px);
+  min-height: 420px;
   padding: 0;
 }
 
@@ -756,7 +761,8 @@ button.hm-chip {
   position: absolute;
   left: 16px;
   right: 16px;
-  bottom: 34px;
+  /* Above the map's credits, which must stay readable. */
+  bottom: 58px;
   display: flex;
   align-items: center;
   gap: 14px;
@@ -1074,7 +1080,8 @@ path.hm-grid {
   }
 
   .hm-mapcard {
-    min-height: 62vh;
+    position: relative;
+    height: 62vh;
   }
 
   .hm-tiles {
