@@ -264,7 +264,7 @@
 
 /* Home: the latest run, with the one very large number an app puts first. */
 .hm-latest {
-  grid-column: span 7;
+  grid-column: span 5;
   min-height: 372px;
   background: radial-gradient(
     90% 120% at 85% 30%,
@@ -273,12 +273,13 @@
   );
 }
 
+/* In the lower corner, clear of the numbers. */
 svg.hm-outline {
   position: absolute;
-  right: 28px;
-  top: 28px;
-  width: min(38%, 330px);
-  height: calc(100% - 56px);
+  right: 22px;
+  bottom: 18px;
+  width: min(34%, 190px);
+  height: 52%;
   box-shadow: none;
 }
 
@@ -298,7 +299,7 @@ svg.hm-outline .hm-glow {
 
 .hm-big {
   margin-top: 26px;
-  font-size: clamp(72px, 9vw, 128px);
+  font-size: clamp(56px, 6vw, 88px);
   font-weight: 900;
   line-height: 0.9;
   letter-spacing: -0.05em;
@@ -330,8 +331,9 @@ svg.hm-outline .hm-glow {
 }
 
 /* Home: against my past self, with the two runners. */
+/* What happened is the first and largest thing on the page; the run's own numbers stand beside it. */
 .hm-versus {
-  grid-column: span 5;
+  grid-column: span 7;
   display: flex;
   flex-direction: column;
   min-height: 372px;
@@ -450,9 +452,9 @@ svg.hm-outline .hm-glow {
 
 .hm-versus h1,
 .hm-first h1 {
-  font-size: 26px;
-  font-weight: 850;
-  line-height: 1.2;
+  font-size: clamp(28px, 2.9vw, 42px);
+  font-weight: 900;
+  line-height: 1.15;
 }
 
 .hm-say {
@@ -470,7 +472,7 @@ svg.hm-outline .hm-glow {
 
 .hm-stat-diff {
   color: var(--hot);
-  font-size: 40px;
+  font-size: 56px;
   font-weight: 900;
   line-height: 1;
 }
@@ -630,6 +632,7 @@ button.hm-chip {
 .hm-forget,
 .hm-pick {
   min-height: 32px;
+  white-space: nowrap;
   color: var(--mist);
   font-size: 12.5px;
   text-decoration: underline;

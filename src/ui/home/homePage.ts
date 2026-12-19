@@ -373,6 +373,10 @@ export function createHomePage(options: HomeOptions = {}): HTMLElement {
     const fastest = versus
       ? Math.min(...versus.splits[0].map(({ pace }) => pace))
       : 1;
+    // The bars run from the slowest kilometre (short) to the fastest (full), so they can be told apart.
+    const slowestSplit = versus
+      ? Math.max(...versus.splits[0].map(({ pace }) => pace))
+      : 1;
 
     page.innerHTML = `
       ${rail(true)}
@@ -381,17 +385,6 @@ export function createHomePage(options: HomeOptions = {}): HTMLElement {
         <section class="hm-view hm-home">
           <header class="hm-head"><p class="hm-title">홈</p></header>
           <div class="hm-grid">
-            <div class="hm-card hm-latest">
-              ${outline(newest)}
-              <span class="hm-k">최근 달리기 · ${formatLongDay(newest.record.startMs)}</span>
-              <div class="hm-big">${km}<small> ${unit}</small></div>
-              <dl class="hm-row">
-                <div><dd>${formatDuration(newest.seconds * 1000)}</dd><dt>시간</dt></div>
-                <div><dd>${formatPace(newest.pace)}</dd><dt>1 km 페이스</dt></div>
-                <div><dd>${mates.length}번</dd><dt>이 길을 달린 횟수</dt></div>
-              </dl>
-              <button type="button" class="hm-pill hm-outline hm-course">코스 보기</button>
-            </div>
             <div class="hm-card hm-versus">
               <span class="hm-k">지난 나와 비교</span>
               <div class="hm-slot">${
@@ -407,6 +400,17 @@ export function createHomePage(options: HomeOptions = {}): HTMLElement {
                   ? `<div class="hm-foot"><b class="hm-stat-diff">${said.ahead > 0 ? '−' : '+'}${formatGap(said.ahead)}</b><button type="button" class="hm-pill hm-light hm-to-run hm-go">${ICON_PLAY}같이 달려 보기</button></div>`
                   : ''
               }
+            </div>
+            <div class="hm-card hm-latest">
+              ${outline(newest)}
+              <span class="hm-k">최근 달리기 · ${formatLongDay(newest.record.startMs)}</span>
+              <div class="hm-big">${km}<small> ${unit}</small></div>
+              <dl class="hm-row">
+                <div><dd>${formatDuration(newest.seconds * 1000)}</dd><dt>시간</dt></div>
+                <div><dd>${formatPace(newest.pace)}</dd><dt>1 km 페이스</dt></div>
+                <div><dd>${mates.length}번</dd><dt>이 길을 달린 횟수</dt></div>
+              </dl>
+              <button type="button" class="hm-pill hm-outline hm-course">코스 보기</button>
             </div>
             <div class="hm-card hm-month">
               <span class="hm-k">${month + 1}월</span>
@@ -482,7 +486,7 @@ export function createHomePage(options: HomeOptions = {}): HTMLElement {
                               : seconds === 0
                                 ? '같음'
                                 : `${formatGap(seconds)} ${seconds < 0 ? '빠름' : '느림'}`;
-                          return `<div class="hm-split${seconds !== null && seconds < 0 ? ' hm-fast' : ''}"><span>${splitName(split, i, versus.every, i === list.length - 1)}</span><i style="width:${((fastest / split.pace) * 100).toFixed(0)}%"></i><b>${formatPace(split.pace)}</b><em>${note}</em></div>`;
+                          return `<div class="hm-split${seconds !== null && seconds < 0 ? ' hm-fast' : ''}"><span>${splitName(split, i, versus.every, i === list.length - 1)}</span><i style="width:${(slowestSplit > fastest ? 40 + ((slowestSplit - split.pace) / (slowestSplit - fastest)) * 60 : 100).toFixed(0)}%"></i><b>${formatPace(split.pace)}</b><em>${note}</em></div>`;
                         })
                         .join('')}
                     </div>
@@ -832,7 +836,14 @@ export function createHomePage(options: HomeOptions = {}): HTMLElement {
       const sign = Math.sign(
         shape[Math.round(share * (shape.length - 1))] ?? 0,
       );
-      if (made.playing && side !== 0 && sign !== 0 && sign !== side) {
+      // Shouted only while the run is playing: standing at a spot, or being put there by hand, passes nobody.
+      if (
+        made.playing &&
+        made.playing &&
+        side !== 0 &&
+        sign !== 0 &&
+        sign !== side
+      ) {
         flash.textContent = sign > 0 ? '앞질렀어요' : '따라잡혔어요';
         flash.classList.remove('hm-go');
         void flash.offsetWidth;
