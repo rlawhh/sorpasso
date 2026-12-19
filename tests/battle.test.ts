@@ -8,7 +8,7 @@ import { normalizeGpx } from '../src/align/normalizeGpx';
 import { parseTwinFile, serializeTwinFile } from '../src/parse/twinFile';
 import { createLineupPanel } from '../src/ui/battle/lineupPanel';
 import { twinFileOf } from '../src/ui/battle/twinExport';
-import { readRun } from '../src/ui/course/run';
+import { readRun, trackRun } from '../src/ui/course/run';
 import type { Entrant } from '../src/ui/battle/battleScreen';
 import type { UploadedRecord } from '../src/ui/upload/records';
 
@@ -387,6 +387,39 @@ await test('a twin wears what its file says, anyone else the colour of their lan
     { character: 'female-a', shirt: '#7190a6' },
     'by the lane',
   );
+});
+
+await test('a twin that stood still at its finish keeps that time in its pace', () => {
+  // 100 m in 40 s, then 20 s on the spot: 60 s in all. A stop counts, so that is 10:00 per km, not 6:40.
+  const samples = Array.from({ length: 61 }, (_, second) => {
+    const distance = Math.min(second, 40) * 2.5;
+    return {
+      lat: 33 + distance / METRES_PER_DEGREE,
+      lng: 125.5,
+      speed: second > 0 && second <= 40 ? 2.5 : 0,
+      distance,
+      elevation: null,
+    };
+  });
+  const twin = parseTwinFile(
+    serializeTwinFile({
+      record: { durationSeconds: 60, samples },
+      characterId: 'male-a',
+      outfit: { top: '#111111', bottom: '#222222', shoes: '#333333' },
+    }),
+  );
+  const run = trackRun(twin.record);
+  equal(
+    [Math.round(run.metres), run.seconds, Math.round(run.pace ?? NaN)],
+    [100, 60, 600],
+    'distance, time, pace',
+  );
+  equal(
+    Math.round(run.splits[run.splits.length - 1].pace),
+    600,
+    'last stretch',
+  );
+  equal(run.points[run.points.length - 1].seconds, 60, 'the clock at the end');
 });
 
 await test('a file that is not a twin file says what is wrong', async () => {

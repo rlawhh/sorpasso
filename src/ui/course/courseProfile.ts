@@ -77,6 +77,12 @@ export function coursePoints(
             : mix(from.elevation, sample.elevation),
       });
     }
+    if (finish) {
+      // The finish is where the run ended, also when the runner stood there for a while first: a stop counts.
+      const last = points[points.length - 1];
+      last.seconds = timeOf(second);
+      last.covered = covered;
+    }
   });
   return points;
 }
