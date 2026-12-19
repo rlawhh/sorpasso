@@ -4,6 +4,7 @@ import {
   openBattleScreen,
   ranks,
 } from '../src/ui/battle/battleScreen';
+import { standings } from '../src/ui/battle/podiumScreen';
 import { normalizeGpx } from '../src/align/normalizeGpx';
 import { parseTwinFile, serializeTwinFile } from '../src/parse/twinFile';
 import { createLineupPanel } from '../src/ui/battle/lineupPanel';
@@ -603,6 +604,77 @@ await test('the twin file takes the trousers and shoes I choose too', async () =
     'the sheet is gone',
   );
 });
+
+await test('the podium order: by the finishing times, the fastest first', () => {
+  const places = standings([ME, MINSU, JIHO]);
+  equal(
+    places.map(({ name, place, seconds, behind }) => [
+      name,
+      place,
+      Math.round(seconds),
+      Math.round(behind),
+    ]),
+    [
+      ['지호', 1, 640, 0],
+      ['나', 2, 660, 20],
+      ['민수', 3, 690, 50],
+    ],
+    'who stands where',
+  );
+  equal(
+    places.map(({ lane }) => lane),
+    [2, 0, 1],
+    'each keeps the lane (and the look) they raced in',
+  );
+});
+
+await test('the podium order on different courses: by the time to the distance both ran', () => {
+  const places = standings([
+    { name: '멀리', record: madeUp(NOON - DAY, [400, 400, 400], 125.6) },
+    ME,
+  ]);
+  equal(
+    places.map(({ name, place, seconds }) => [
+      name,
+      place,
+      Math.round(seconds),
+    ]),
+    [
+      ['나', 1, 660],
+      ['멀리', 2, 800],
+    ],
+    '2 km each',
+  );
+});
+
+await test('two who finish in the same time share the top step', () => {
+  equal(
+    standings([ME, { name: '쌍둥이', record: ME.record }, MINSU]).map(
+      ({ place }) => place,
+    ),
+    [1, 1, 3],
+    'places',
+  );
+});
+
+await test("after the race the podium opens: the winner, everyone's time, and a way back", () =>
+  withBattle([ME, MINSU, JIHO], async ({ element, ready }) => {
+    await ready;
+    const open = element.querySelector<HTMLButtonElement>('.vs-after')!;
+    equal(text(open), '시상대 보기', 'the way in');
+    open.focus();
+    open.click();
+    const podium = element.querySelector<HTMLElement>('.podium-screen')!;
+    equal(text(podium.querySelector('h1')), '지호 우승', 'the winner');
+    equal(
+      [...podium.querySelectorAll('.pd-list li')].map(text),
+      ['1등 지호 10:40', '2등 나 11:00 20초 뒤', '3등 민수 11:30 50초 뒤'],
+      'everyone',
+    );
+    podium.querySelector<HTMLButtonElement>('.pd-back')!.click();
+    equal(element.querySelector('.podium-screen'), null, 'closed');
+    equal(document.activeElement === open, true, 'focus is back on the button');
+  }));
 
 document.querySelector('#results')!.textContent =
   `${failed ? 'FAIL' : 'PASS'}\n${results.join('\n')}`;

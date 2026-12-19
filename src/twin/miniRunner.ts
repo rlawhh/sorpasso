@@ -11,6 +11,9 @@ import {
 } from '../outfit/kenneyOutfit';
 import type { Runner } from './runner';
 
+/** The moves these characters bring along that the app uses. */
+export type MiniMotion = 'sprint' | 'idle' | 'jump' | 'emote-yes';
+
 export interface MiniLook {
   character: KenneyCharacter;
   /** Shirt colour, "#rrggbb". */
@@ -19,6 +22,8 @@ export interface MiniLook {
   bottom?: string;
   shoes?: string;
   accessory?: KenneyAccessory;
+  /** What it does while it is posed: it runs unless told otherwise. */
+  motion?: MiniMotion;
   /** How tall it is drawn, in metres. */
   tall?: number;
 }
@@ -70,10 +75,11 @@ export async function loadMini({
   shoes = MINI_SHOES,
   accessory,
   tall = MINI_TALL_M,
+  motion = 'sprint',
 }: MiniLook): Promise<Runner> {
   const { scene, animations } = await loadFile(character);
-  const clip = THREE.AnimationClip.findByName(animations, 'sprint');
-  if (!clip) throw new Error(`${character}: 달리는 동작이 없어요.`);
+  const clip = THREE.AnimationClip.findByName(animations, motion);
+  if (!clip) throw new Error(`${character}: ${motion} 동작이 없어요.`);
 
   const root = SkeletonUtils.clone(scene);
   dressKenney(root, { top: shirt, bottom, shoes });
