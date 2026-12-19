@@ -30,16 +30,11 @@ export function readVersus(
   now = Date.now(),
 ): Versus {
   const sorted = [...records].sort((a, b) => b.startMs - a.startMs);
-  return setAgainst(sorted, nameDays(sorted, now), columns);
+  return setAgainst(sorted.map(readRun), nameDays(sorted, now), columns);
 }
 
-/** The records in the order given, under the names given: all are compared with the first. */
-export function setAgainst(
-  records: readonly UploadedRecord[],
-  names: string[],
-  columns = 12,
-): Versus {
-  const runs = records.map(readRun);
+/** The runs in the order given, under the names given: all are compared with the first. */
+export function setAgainst(runs: Run[], names: string[], columns = 12): Versus {
   const total = Math.min(...runs.map(({ metres }) => metres));
   const every =
     ROUND_KM.find((km) => total / 1000 / km <= columns) ??

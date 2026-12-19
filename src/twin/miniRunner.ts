@@ -3,7 +3,10 @@ import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import {
   dressKenney,
+  kenneyAccessoryUrl,
   kenneyCharacterUrl,
+  wearAccessory,
+  type KenneyAccessory,
   type KenneyCharacter,
 } from '../outfit/kenneyOutfit';
 import type { Runner } from './runner';
@@ -12,6 +15,10 @@ export interface MiniLook {
   character: KenneyCharacter;
   /** Shirt colour, "#rrggbb". */
   shirt: string;
+  /** Trousers and shoes; left out, everybody wears the same below the shirt, so the shirt alone says who is who. */
+  bottom?: string;
+  shoes?: string;
+  accessory?: KenneyAccessory;
   /** How tall it is drawn, in metres. */
   tall?: number;
 }
@@ -21,9 +28,8 @@ export interface MiniLook {
  * height their big heads would reach into the next lane.
  */
 export const MINI_TALL_M = 1.12;
-/** Everybody wears the same below the shirt, so the shirt alone says who is who. */
-const BOTTOM = '#3d4447';
-const SHOES = '#f1f1ee';
+export const MINI_BOTTOM = '#3d4447';
+export const MINI_SHOES = '#f1f1ee';
 
 const files = new Map<KenneyCharacter, Promise<GLTF>>();
 /** Every copy of a character comes from one download. A failed one is forgotten, so the next try asks again. */
@@ -41,10 +47,28 @@ function loadFile(character: KenneyCharacter): Promise<GLTF> {
   return file;
 }
 
+const accessories = new Map<KenneyAccessory, Promise<GLTF>>();
+function loadAccessory(accessory: KenneyAccessory): Promise<GLTF> {
+  let file = accessories.get(accessory);
+  if (!file) {
+    file = new GLTFLoader()
+      .loadAsync(kenneyAccessoryUrl(accessory))
+      .catch((error: unknown) => {
+        accessories.delete(accessory);
+        throw error;
+      });
+    accessories.set(accessory, file);
+  }
+  return file;
+}
+
 /** A small, round character for the battle mode. It stands in for a person the same way the human runner does. */
 export async function loadMini({
   character,
   shirt,
+  bottom = MINI_BOTTOM,
+  shoes = MINI_SHOES,
+  accessory,
   tall = MINI_TALL_M,
 }: MiniLook): Promise<Runner> {
   const { scene, animations } = await loadFile(character);
@@ -52,7 +76,8 @@ export async function loadMini({
   if (!clip) throw new Error(`${character}: 달리는 동작이 없어요.`);
 
   const root = SkeletonUtils.clone(scene);
-  dressKenney(root, { top: shirt, bottom: BOTTOM, shoes: SHOES });
+  dressKenney(root, { top: shirt, bottom, shoes });
+  if (accessory) wearAccessory(root, (await loadAccessory(accessory)).scene);
   const height = new THREE.Box3()
     .setFromObject(scene)
     .getSize(new THREE.Vector3());

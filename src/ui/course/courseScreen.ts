@@ -24,7 +24,8 @@ import {
   stretches,
   type Split,
 } from './courseProfile';
-import { readRun, sameCourse, type Run } from './run';
+import { openTwinExport } from '../battle/twinExport';
+import { readRun, sameCourse, type RecordRun } from './run';
 import {
   colourOf,
   formatSlope,
@@ -62,7 +63,10 @@ const signed = (metres: number) =>
   `${metres > 0 ? '+' : metres < 0 ? '−' : ''}${Math.abs(metres)} m`;
 
 /** The newest earlier run on the same course. */
-function lastTime(run: Run, records: readonly UploadedRecord[]): Run | null {
+function lastTime(
+  run: RecordRun,
+  records: readonly UploadedRecord[],
+): RecordRun | null {
   return (
     records
       .filter(({ startMs }) => startMs < run.record.startMs)
@@ -132,11 +136,14 @@ export function openCourseScreen(
           .join('')}</tbody>
       </table>
       <p class="cs-note"><span class="cs-why"></span> <span class="cs-height-from"></span></p>
-      ${
-        before && onCompare
-          ? `<button type="button" class="cs-compare btn-main">${beforeDay}과 비교하기</button>`
-          : ''
-      }
+      <div class="cs-foot">
+        ${
+          before && onCompare
+            ? `<button type="button" class="cs-compare btn-main">${beforeDay}과 비교하기</button>`
+            : ''
+        }
+        <button type="button" class="cs-twin btn-plain">분신 파일 만들기</button>
+      </div>
     </div>
     <div class="cs-map">
       <div class="cs-map-box"></div>
@@ -317,6 +324,15 @@ export function openCourseScreen(
     onClose?.();
   }
   find('.cs-back').addEventListener('click', close);
+  find('.cs-twin').addEventListener('click', () => {
+    const day = new Date(record.startMs);
+    const two = (value: number) => String(value).padStart(2, '0');
+    openTwinExport(
+      element,
+      run,
+      `${day.getFullYear()}-${two(day.getMonth() + 1)}-${two(day.getDate())}`,
+    );
+  });
   element
     .querySelector('.cs-compare')
     ?.addEventListener('click', () => onCompare?.([record, before!.record]));
