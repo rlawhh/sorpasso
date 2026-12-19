@@ -34,6 +34,8 @@ const NOT_KEPT =
   '저장하지 못했어요. 지금은 같이 달릴 수 있지만 다음에는 다시 올려야 해요.';
 const NOT_RESTORED = '받아 둔 분신을 불러오지 못했어요.';
 const NOT_FORGOTTEN = '지우지 못했어요. 아직 이 브라우저에 남아 있어요.';
+const NOT_RENAMED =
+  '이름을 저장하지 못했어요. 이번 대결에서만 이 이름으로 달려요.';
 
 /** Where friends' twins are kept between visits: 김재환's RunStorage in the app, a plain list in tests. */
 export interface TwinStore {
@@ -155,7 +157,10 @@ export function createLineupPanel({
         joining.push(...read.added.map((record) => ({ name: '', record })));
       }
       for (const entrant of joining) {
-        if (entrants.length < MAX_ENTRANTS) entrants.push(entrant);
+        // Saving took a while: the same twin may have been put in meanwhile.
+        if ('twin' in entrant && inLineup(entrant.twin))
+          problems.push({ fileName: file.name, message: ALREADY_IN });
+        else if (entrants.length < MAX_ENTRANTS) entrants.push(entrant);
         else problems.push({ fileName: file.name, message: FULL_MESSAGE });
       }
     }
@@ -169,6 +174,7 @@ export function createLineupPanel({
     name: string | undefined,
     fileName: string,
     problems: UploadProblem[],
+    message = NOT_KEPT,
   ): Promise<ReceivedTwin | null> {
     if (!storage) return null;
     try {
@@ -177,7 +183,7 @@ export function createLineupPanel({
       return saved;
     } catch (error) {
       console.error(error);
-      problems.push({ fileName, message: NOT_KEPT });
+      problems.push({ fileName, message });
       return null;
     }
   }
@@ -213,21 +219,25 @@ export function createLineupPanel({
     line.append(
       name,
       facts,
-      button('lu-join', '넣기', () => {
-        if (entrants.length >= MAX_ENTRANTS) {
-          showProblems([
-            { fileName: name.textContent!, message: FULL_MESSAGE },
-          ]);
-          return;
-        }
-        entrants.push({
-          name: displayName ?? '',
-          twin: file,
-          fileName: '',
-          keptId: id,
-        });
-        show();
-      }),
+      button('lu-join', '넣기', () =>
+        // In turn with the uploads: one that is still saving this very twin puts it in first.
+        run(async () => {
+          if (inLineup(file)) return show();
+          if (entrants.length >= MAX_ENTRANTS) {
+            showProblems([
+              { fileName: name.textContent!, message: FULL_MESSAGE },
+            ]);
+            return;
+          }
+          entrants.push({
+            name: displayName ?? '',
+            twin: file,
+            fileName: '',
+            keptId: id,
+          });
+          show();
+        }),
+      ),
       button('lu-forget', '지우기', () =>
         run(async () => {
           try {
@@ -268,8 +278,18 @@ export function createLineupPanel({
             // A kept twin is found again by the name it was given here.
             () => {
               if ('twin' in entrant && entrant.keptId) {
-                const problems: UploadProblem[] = [];
-                void keep(entrant.twin, entrant.name, entrant.name, problems);
+                // In turn with uploads and deletions, and a name that could not be saved is said out loud.
+                run(async () => {
+                  const problems: UploadProblem[] = [];
+                  await keep(
+                    entrant.twin,
+                    entrant.name,
+                    entrant.name || '이름 없는 분신',
+                    problems,
+                    NOT_RENAMED,
+                  );
+                  if (problems.length > 0) showProblems(problems);
+                });
               }
             },
           ),

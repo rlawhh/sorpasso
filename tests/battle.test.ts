@@ -540,6 +540,63 @@ await test('a kept twin that cannot be deleted stays offered, and the line-up sa
   );
 });
 
+await test('a kept twin put in while the same file is still being saved stands there once', async () => {
+  const storage = memoryTwins();
+  await storage.saveReceivedTwin(FRIEND_TWIN, '지호');
+  let release = () => {};
+  const held = new Promise<void>((done) => (release = done));
+  const panel = createLineupPanel({
+    storage: {
+      ...storage,
+      saveReceivedTwin: async (json: string, name?: string) => {
+        await held;
+        return storage.saveReceivedTwin(json, name);
+      },
+    },
+  });
+  await choose(panel, []);
+  await settle();
+  const uploading = choose(panel, [new File([FRIEND_TWIN], 'again.json')]);
+  await settle();
+  panel.querySelector<HTMLButtonElement>('.lu-kept .lu-join')?.click();
+  release();
+  await uploading;
+  await settle();
+  equal(panel.querySelectorAll('.lu-row').length, 1, 'one row');
+  equal(storage.kept.size, 1, 'one in the store');
+});
+
+await test('a new name that cannot be saved says so, and the store keeps the old one', async () => {
+  const storage = memoryTwins();
+  await storage.saveReceivedTwin(FRIEND_TWIN, 'Before');
+  const panel = createLineupPanel({
+    storage: {
+      ...storage,
+      saveReceivedTwin: (json: string, name?: string) =>
+        name === 'After'
+          ? Promise.reject(new Error('rename denied'))
+          : storage.saveReceivedTwin(json, name),
+    },
+  });
+  await choose(panel, []);
+  await settle();
+  panel.querySelector<HTMLButtonElement>('.lu-kept .lu-join')!.click();
+  await settle();
+  const name = panel.querySelector<HTMLInputElement>('.lu-name')!;
+  name.value = 'After';
+  name.dispatchEvent(new Event('input'));
+  name.dispatchEvent(new Event('change'));
+  await settle();
+  equal(
+    text(panel.querySelector('.up-problems')).includes(
+      '이름을 저장하지 못했어요',
+    ),
+    true,
+    'says so',
+  );
+  equal([...storage.kept.values()][0].displayName, 'Before', 'old name kept');
+});
+
 await test('a file that is not a twin file says what is wrong', async () => {
   const panel = createLineupPanel();
   await choose(panel, [new File(['{"version":2}'], 'old.json')]);
