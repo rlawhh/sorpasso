@@ -42,6 +42,9 @@ export async function groundHeights(
   const worldPx = 2 ** ZOOM * TILE_PX;
   const tiles = new Map<string, Promise<Uint8ClampedArray>>();
   const heightAt = async (px: number, py: number): Promise<number> => {
+    // The map is a ring from west to east: the pixel beside 180° is the one at -180°. North and south it just ends.
+    px = ((px % worldPx) + worldPx) % worldPx;
+    py = Math.min(Math.max(py, 0), worldPx - 1);
     const x = Math.floor(px / TILE_PX);
     const y = Math.floor(py / TILE_PX);
     const id = `${x}/${y}`;
