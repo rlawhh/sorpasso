@@ -9,6 +9,7 @@ import { parseTwinFile, serializeTwinFile } from '../src/parse/twinFile';
 import { createLineupPanel } from '../src/ui/battle/lineupPanel';
 import { twinFileOf } from '../src/ui/battle/twinExport';
 import { readRun, trackRun } from '../src/ui/course/run';
+import { secondsAt } from '../src/ui/versus/versusData';
 import type { Entrant } from '../src/ui/battle/battleScreen';
 import type { UploadedRecord } from '../src/ui/upload/records';
 
@@ -419,7 +420,9 @@ await test('a twin that stood still at its finish keeps that time in its pace', 
     600,
     'last stretch',
   );
-  equal(run.points[run.points.length - 1].seconds, 60, 'the clock at the end');
+  // The stop is in the pace, not in when the runner got there: 95 m was reached after 38 s, the finish after 40 s.
+  equal(run.points[run.points.length - 1].seconds, 40, 'reached the finish');
+  equal(Math.round(secondsAt(run, 95)), 38, 'reached 95 m');
 });
 
 await test('a file that is not a twin file says what is wrong', async () => {
