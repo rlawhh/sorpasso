@@ -1,8 +1,10 @@
 import '../upload/upload.css';
 import './lineup.css';
 import {
+  formatDay,
   formatDuration,
   readRecordFiles,
+  type UploadedRecord,
   type UploadProblem,
 } from '../upload/records';
 import {
@@ -44,6 +46,8 @@ export interface TwinStore {
   listReceivedTwins(): Promise<ReceivedTwin[]>;
   saveReceivedTwin(json: string, displayName?: string): Promise<ReceivedTwin>;
   deleteReceivedTwin(id: string): Promise<unknown>;
+  /** My own records, where the store keeps them too: offered in the line-up, so no file has to be found again. */
+  listRuns?(): Promise<UploadedRecord[]>;
 }
 
 /** Two twins are the same one when everything in their files is. */
@@ -83,7 +87,11 @@ export function createLineupPanel({
     <ul class="up-problems" aria-live="polite"></ul>
     <div class="lu-stage" aria-hidden="true"><p>선수를 기다리는 중이에요</p></div>
     <ol class="up-list lu-list"></ol>
-    <section class="lu-kept" hidden>
+    <section class="lu-mine lu-shelf" hidden>
+      <h2>내 기록에서 넣기</h2>
+      <ul></ul>
+    </section>
+    <section class="lu-kept lu-shelf" hidden>
       <h2>받아 둔 분신</h2>
       <ul></ul>
     </section>
@@ -134,6 +142,10 @@ export function createLineupPanel({
   }
   /** Friends' twins in the browser's store. */
   let kept: ReceivedTwin[] = [];
+  /** My own records in the browser's store, newest first. */
+  let mine: UploadedRecord[] = [];
+  const inLineupRecord = ({ id }: UploadedRecord) =>
+    entrants.some((entrant) => 'record' in entrant && entrant.record.id === id);
   const inLineup = (twin: TwinFile) =>
     entrants.some(
       (entrant) => 'twin' in entrant && sameTwin(entrant.twin, twin),
@@ -224,11 +236,42 @@ export function createLineupPanel({
   async function restore(store: TwinStore): Promise<void> {
     try {
       kept = await store.listReceivedTwins();
+      mine = [...((await store.listRuns?.()) ?? [])].sort(
+        (a, b) => b.startMs - a.startMs,
+      );
     } catch (error) {
       console.error(error);
       showProblems([{ fileName: '저장소', message: NOT_RESTORED }]);
     }
     show();
+  }
+
+  /** One of my own records that is not in the line-up yet. */
+  function mineLine(record: UploadedRecord): HTMLElement {
+    const { metres, seconds } = runTotals(record);
+    const line = document.createElement('li');
+    const day = document.createElement('b');
+    day.textContent = formatDay(record.startMs);
+    const facts = document.createElement('span');
+    facts.textContent = `${formatKm(metres)} · ${formatDuration(seconds * 1000)}`;
+    const join = document.createElement('button');
+    join.type = 'button';
+    join.className = 'lu-join btn-plain';
+    join.textContent = '넣기';
+    join.setAttribute('aria-label', `${day.textContent} 기록 넣기`);
+    join.addEventListener('click', () =>
+      // In turn with the uploads, as the kept twins are.
+      run(async () => {
+        if (entrants.length >= MAX_ENTRANTS) {
+          showProblems([{ fileName: day.textContent!, message: FULL_MESSAGE }]);
+          return;
+        }
+        if (!inLineupRecord(record)) entrants.push({ name: '', record });
+        show();
+      }),
+    );
+    line.append(day, facts, join);
+    return line;
   }
 
   /** One kept twin that is not in the line-up: put it in, or throw it away. */
@@ -335,6 +378,9 @@ export function createLineupPanel({
     }
     fillRoom();
     const offered = kept.filter(({ file }) => !inLineup(file));
+    const own = mine.filter((record) => !inLineupRecord(record));
+    find('.lu-mine').hidden = own.length === 0;
+    find('.lu-mine ul').replaceChildren(...own.map(mineLine));
     find('.lu-kept').hidden = offered.length === 0;
     find('.lu-kept ul').replaceChildren(...offered.map(keptLine));
     // A battle goes over the distance everyone has; with someone who never moved there is none.

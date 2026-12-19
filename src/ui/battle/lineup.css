@@ -55,25 +55,25 @@
 }
 
 /* Friends' twins kept from earlier: a quieter list under the line-up. */
-.lu-kept {
+.lu-shelf {
   margin-top: 36px;
 }
 
-.lu-kept h2 {
+.lu-shelf h2 {
   margin: 0 0 4px;
   color: var(--sub);
   font-size: 14px;
   font-weight: 500;
 }
 
-.lu-kept ul {
+.lu-shelf ul {
   margin: 0;
   padding: 0;
   border-top: 1px solid var(--line);
   list-style: none;
 }
 
-.lu-kept li {
+.lu-shelf li {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto auto auto;
   align-items: center;
@@ -82,14 +82,14 @@
   border-bottom: 1px solid var(--line);
 }
 
-.lu-kept b {
+.lu-shelf b {
   overflow: hidden;
   font-weight: 600;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.lu-kept span {
+.lu-shelf span {
   color: var(--sub);
   white-space: nowrap;
 }
@@ -184,8 +184,15 @@
   content: 'GPX · FIT · 친구가 보낸 분신 파일. 끌어다 놓아도 돼요.';
 }
 
+.hm-arena .lu-mine {
+  grid-area: mine;
+}
+
 .hm-arena .lu-kept {
   grid-area: kept;
+}
+
+.hm-arena .lu-shelf {
   align-self: start;
   margin-top: 16px;
   padding: 18px 24px 8px;
@@ -193,20 +200,20 @@
   background: var(--ground);
 }
 
-.hm-arena .lu-kept h2 {
+.hm-arena .lu-shelf h2 {
   font-size: 13.5px;
   font-weight: 650;
 }
 
-.hm-arena .lu-kept ul {
+.hm-arena .lu-shelf ul {
   border-top: 0;
 }
 
-.hm-arena .lu-kept li {
+.hm-arena .lu-shelf li {
   gap: 14px;
 }
 
-.hm-arena .lu-kept li:last-child {
+.hm-arena .lu-shelf li:last-child {
   border-bottom: 0;
 }
 
@@ -223,6 +230,7 @@
     'cast cast' auto
     'list foot' auto
     'list add' auto
+    'list mine' auto
     'list kept' 1fr
     'note note' auto / minmax(0, 1fr) 360px;
 }

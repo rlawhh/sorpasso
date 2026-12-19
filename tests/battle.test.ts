@@ -926,6 +926,25 @@ await test('a record nobody dressed gets one twin, the same on its screen and in
   }
 });
 
+await test('the line-up offers the records I already have: no looking for the file again', async () => {
+  const panel = createLineupPanel({
+    storage: {
+      ...memoryTwins(),
+      listRuns: () => Promise.resolve([MINSU.record, ME.record]),
+    },
+  });
+  document.body.append(panel);
+  await settle();
+  const mine = () => [...panel.querySelectorAll('.lu-mine li')].map(text);
+  equal(mine().length, 2, 'both of my records are offered');
+  equal(mine()[0].startsWith('1월 20일'), true, 'the newest first');
+  panel.querySelector<HTMLButtonElement>('.lu-mine .lu-join')!.click();
+  await settle();
+  equal(panel.querySelectorAll('.lu-row').length, 1, 'it is in the line-up');
+  equal(mine().length, 1, 'and no longer offered');
+  panel.remove();
+});
+
 await test('the podium order: by the finishing times, the fastest first', () => {
   const places = standings([ME, MINSU, JIHO]);
   equal(
