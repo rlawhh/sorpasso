@@ -19,11 +19,13 @@ import {
 import type { ReceivedTwin } from '../../store/runStorage';
 import { trackRun } from '../course/run';
 import {
+  cleanName,
   defaultName,
   lookOf,
   MAX_ENTRANTS,
   type Entrant,
 } from './battleScreen';
+import { showCast } from './podiumStage';
 
 const HINT =
   '한 사람에 기록 파일(GPX나 FIT)이나 받은 분신 파일 하나씩, 네 명까지 올려요. 내 기록을 먼저 올려 주세요. 코스가 달라도 출발부터 같은 거리끼리 겨뤄요.';
@@ -79,6 +81,7 @@ export function createLineupPanel({
       <input type="file" multiple accept=".gpx,.fit,.zip,.json" hidden />
     </header>
     <ul class="up-problems" aria-live="polite"></ul>
+    <div class="lu-stage" aria-hidden="true"><p>선수를 기다리는 중이에요</p></div>
     <ol class="up-list lu-list"></ol>
     <section class="lu-kept" hidden>
       <h2>받아 둔 분신</h2>
@@ -100,6 +103,35 @@ export function createLineupPanel({
   const list = find('.lu-list');
 
   let entrants: Entrant[] = [];
+  // The waiting room: everyone entered stands there as they will run, under their name.
+  const room = find('.lu-stage');
+  let tags: HTMLElement[] = [];
+  const waiting = showCast(
+    room,
+    () => ({
+      looks: entrants.map((entrant, lane) => lookOf(entrant, lane)),
+      places: entrants.map(() => 0),
+      inRow: true,
+    }),
+    (spots) =>
+      spots.forEach(({ x, head }, lane) => {
+        if (tags[lane])
+          tags[lane].style.transform =
+            `translate(${x}px, ${head}px) translate(-50%, -130%)`;
+      }),
+  );
+  function fillRoom(): void {
+    for (const tag of tags) tag.remove();
+    tags = entrants.map(({ name }, lane) => {
+      const tag = document.createElement('span');
+      tag.className = lane ? 'bt-tag' : 'bt-tag bt-mine';
+      tag.textContent = cleanName(name, lane);
+      return tag;
+    });
+    room.append(...tags);
+    room.classList.toggle('lu-some', entrants.length > 0);
+    waiting.refresh();
+  }
   /** Friends' twins in the browser's store. */
   let kept: ReceivedTwin[] = [];
   const inLineup = (twin: TwinFile) =>
@@ -292,10 +324,16 @@ export function createLineupPanel({
                 });
               }
             },
+            // The name over the head follows the typing.
+            () => {
+              if (tags[lane])
+                tags[lane].textContent = cleanName(entrant.name, lane);
+            },
           ),
         ),
       );
     }
+    fillRoom();
     const offered = kept.filter(({ file }) => !inLineup(file));
     find('.lu-kept').hidden = offered.length === 0;
     find('.lu-kept ul').replaceChildren(...offered.map(keptLine));
@@ -363,6 +401,7 @@ function row(
   lane: number,
   leave: () => void,
   named: () => void,
+  renamed: () => void,
 ): HTMLElement {
   const { metres, seconds, pace } = totalsOf(entrant);
   const line = document.createElement('li');
@@ -380,7 +419,10 @@ function row(
   name.placeholder = defaultName(lane);
   name.autocomplete = 'off';
   name.setAttribute('aria-label', `${lane + 1}번 레인 이름`);
-  name.addEventListener('input', () => (entrant.name = name.value));
+  name.addEventListener('input', () => {
+    entrant.name = name.value;
+    renamed();
+  });
   name.addEventListener('change', named);
   const file = document.createElement('small');
   file.textContent =

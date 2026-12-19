@@ -6,7 +6,7 @@ import { serializeTwinFile, TwinFileError } from '../../parse/twinFile';
 import { MINI_BOTTOM, MINI_SHOES } from '../../twin/miniRunner';
 import type { Run } from '../course/run';
 import { SHIRTS } from '../versus/stage';
-import { createPodium, type PodiumStage } from './podiumStage';
+import { showCast } from './podiumStage';
 import './twinExport.css';
 
 /** What I choose for my twin: who it is and what it wears. Colours are "#rrggbb". */
@@ -142,59 +142,10 @@ export function createTwinPanel(run: Run, day: string): HTMLElement {
     save(run, day, form);
   });
 
-  // The picture is there only while the screen is looked at: a hidden one would hold a 3D picture for nothing.
-  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  let shown: { stage: PodiumStage; canvas: HTMLCanvasElement } | null = null;
-  let asked = 0;
-  let frame = 0;
-  function put(): void {
-    cancelAnimationFrame(frame);
-    shown?.stage.close();
-    shown?.canvas.remove();
-    shown = null;
-  }
-  /** Every change gets a picture of its own, swapped in when it is ready: the one before stays until then. */
-  async function dress(): Promise<void> {
-    const mine = ++asked;
-    const canvas = document.createElement('canvas');
-    canvas.setAttribute('aria-hidden', 'true');
-    box.prepend(canvas);
-    let stage: PodiumStage;
-    try {
-      const { character, shirt, bottom, shoes } = lookOfForm(form);
-      stage = await createPodium(
-        canvas,
-        [{ character, shirt, bottom, shoes }],
-        [1],
-      );
-    } catch (error) {
-      // The choices and the file do not need the picture.
-      console.error(error);
-      canvas.remove();
-      return;
-    }
-    if (mine !== asked) {
-      stage.close();
-      canvas.remove();
-      return;
-    }
-    put();
-    shown = { stage, canvas };
-    panel.classList.add('vs-ready');
-    const draw = (now: number): void => {
-      stage.draw(still ? 0.3 : now / 1000);
-      if (!still) frame = requestAnimationFrame(draw);
-    };
-    draw(performance.now());
-  }
-  form.addEventListener('change', () => void dress());
-  new IntersectionObserver(([{ isIntersecting }]) => {
-    if (isIntersecting) void dress();
-    else {
-      asked++;
-      put();
-    }
-  }).observe(box);
-  new ResizeObserver(() => shown?.stage.resize()).observe(box);
+  const { refresh } = showCast(box, () => {
+    const { character, shirt, bottom, shoes } = lookOfForm(form);
+    return { looks: [{ character, shirt, bottom, shoes }], places: [1] };
+  });
+  form.addEventListener('change', refresh);
   return panel;
 }

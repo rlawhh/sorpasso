@@ -173,21 +173,6 @@
   font-weight: 700;
 }
 
-.hm-arena .up-foot {
-  min-height: 250px;
-  background: #ff4d2e;
-}
-
-.hm-arena .up-foot::before {
-  position: absolute;
-  right: 0;
-  bottom: 78px;
-  left: 0;
-  aspect-ratio: 3750 / 780;
-  background: url('/art/minis.png') center / 118% auto no-repeat;
-  content: '';
-}
-
 .hm-arena .up-count {
   font-size: 28px;
 }
@@ -229,6 +214,81 @@
 
 .hm-arena .lu-kept li:last-child {
   border-bottom: 0;
+}
+
+/* The waiting room: everyone entered stands there as they will run. Part of the game, so it has the game's sky. */
+.lu-stage {
+  display: none;
+}
+
+.hm-arena .lu-panel {
+  grid-template:
+    'title title' auto
+    'hint hint' auto
+    'problems problems' auto
+    'cast cast' auto
+    'list foot' auto
+    'list add' auto
+    'list kept' 1fr
+    'note note' auto / minmax(0, 1fr) 360px;
+}
+
+.hm-arena .lu-stage {
+  position: relative;
+  display: block;
+  grid-area: cast;
+  height: 300px;
+  margin-bottom: 16px;
+  border-radius: 26px;
+  background: linear-gradient(
+    #2f93ff 0%,
+    #86cbff 52%,
+    #cfeaff 68%,
+    #7fcf6a 68%
+  );
+  overflow: hidden;
+}
+
+.lu-stage canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.lu-stage p {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  margin: 0;
+  color: #fff;
+  font-size: 20px;
+  font-weight: 800;
+  place-items: center;
+  text-shadow: 0 2px 0 rgba(8, 16, 44, 0.4);
+}
+
+.lu-stage.lu-some p {
+  display: none;
+}
+
+.lu-stage .bt-tag {
+  --panel: rgba(12, 26, 68, 0.72);
+  --gold: #ffd43b;
+}
+
+.hm-arena .up-list {
+  min-height: 0;
+}
+
+.hm-arena .up-empty {
+  min-height: 200px;
+}
+
+/* The card that starts the game, in the game's yellow. */
+.hm-arena .up-foot {
+  min-height: 0;
+  background: #ffd43b;
 }
 
 /* The round button in the rail adds to my own records; here files go in through the line-up's own card. */
