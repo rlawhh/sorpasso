@@ -1,7 +1,5 @@
-import type { Map as MapLibreMap } from 'maplibre-gl';
+import './theme.css';
 import './style.css';
-import { createRouteMap, type LngLat } from './map/routeMap';
-import { splitAtGaps, type UploadedRecord } from './ui/upload/records';
 import { createUploadPanel } from './ui/upload/uploadPanel';
 
 const app = document.querySelector<HTMLDivElement>('#app');
@@ -12,11 +10,10 @@ if (!app) {
 
 app.innerHTML = `
   <main class="start-screen">
-    <p class="eyebrow">Overtake My Past</p>
     <h1>Sorpasso</h1>
     <p class="description">과거의 나를 추월하다.</p>
-    <p class="intro">러닝 기록을 함께 달리는 3D 분신으로 비교합니다.</p>
-    <button type="button" class="start-button">내 기록 올리기</button>
+    <p class="intro">러닝 기록을 올리면 어디서 어떻게 달렸는지 보여 주고, 지난 나와 나란히 달리게 해요.</p>
+    <button type="button" class="start-button btn-main">내 기록 올리기</button>
   </main>
 `;
 app
@@ -24,46 +21,18 @@ app
   ?.addEventListener('click', () => showUploadScreen(app));
 
 function showUploadScreen(root: HTMLElement): void {
-  const screen = document.createElement('div');
+  const screen = document.createElement('main');
   screen.className = 'upload-screen';
-  // A file dropped beside the panel would make the browser open it and lose the uploaded records.
+  // A file dropped beside the list would make the browser open it and lose the uploaded records.
   screen.addEventListener('dragover', (event) => event.preventDefault());
   screen.addEventListener('drop', (event) => event.preventDefault());
-  const mapBox = document.createElement('div');
-  mapBox.className = 'upload-map';
-  const showBaseRoute = baseRouteMap(mapBox);
   const panel = createUploadPanel({
-    onPickChange: showBaseRoute,
-    // ponytail: placeholder until the split-screen comparison exists; then hand the picked records to it.
+    // ponytail: placeholder until the course and comparison screens land; then hand the picked records to them.
     onStart: () => {
       panel.querySelector('.up-note')!.textContent =
-        '비교 화면은 다음 작업에서 연결해요.';
+        '코스와 비교 화면은 다음 작업에서 연결해요.';
     },
   });
-  screen.append(mapBox, panel);
+  screen.append(panel);
   root.replaceChildren(screen);
-}
-
-/** Draws the base record's route on the map behind the panel; a plain dark background when there is none. */
-function baseRouteMap(
-  container: HTMLElement,
-): (base: UploadedRecord | null) => void {
-  let map: MapLibreMap | null = null;
-  let shownId: string | null = null;
-  return (base) => {
-    const id = base?.id ?? null;
-    if (id === shownId) return;
-    shownId = id;
-    // ponytail: a new map per base change; keep one map and swap the route source if the reload flickers.
-    map?.remove();
-    map = null;
-    if (!base) return;
-    const route = splitAtGaps(base.segments).map((part) =>
-      part.map((point): LngLat => [point.lng, point.lat]),
-    );
-    // A record of single points has no line to draw (createRouteMap would throw): keep the plain background.
-    if (route.some((part) => part.length >= 2)) {
-      map = createRouteMap(container, route);
-    }
-  };
 }
