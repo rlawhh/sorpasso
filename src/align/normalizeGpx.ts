@@ -1,9 +1,7 @@
 import type { GpxPoint, GpxTrack } from '../parse/gpx';
 import type { RunPoint } from '../types';
+import { distanceBetween, longitudeDelta, MAX_GPS_INTERVAL_MS } from './gps';
 
-const MAX_INTERVAL_MS = 10_000;
-const EARTH_RADIUS_METERS = 6_371_000;
-const TO_RADIANS = Math.PI / 180;
 const STOP_WINDOW_SECONDS = 4;
 const STOP_RADIUS_METERS = 3;
 const MIN_DIRECTED_MOVEMENT_METERS = 1.5;
@@ -13,24 +11,6 @@ const SPEED_WINDOW_RADIUS = 2;
 interface SampleOrigin {
   section: number;
   observed: boolean;
-}
-
-function longitudeDelta(from: number, to: number): number {
-  return ((to - from + 540) % 360) - 180;
-}
-
-function distanceBetween(
-  from: Pick<GpxPoint, 'lat' | 'lng'>,
-  to: Pick<GpxPoint, 'lat' | 'lng'>,
-): number {
-  const latitude = (to.lat - from.lat) * TO_RADIANS;
-  const longitude = longitudeDelta(from.lng, to.lng) * TO_RADIANS;
-  const h =
-    Math.sin(latitude / 2) ** 2 +
-    Math.cos(from.lat * TO_RADIANS) *
-      Math.cos(to.lat * TO_RADIANS) *
-      Math.sin(longitude / 2) ** 2;
-  return 2 * EARTH_RADIUS_METERS * Math.asin(Math.sqrt(Math.min(1, h)));
 }
 
 function freezeStops(
@@ -124,7 +104,7 @@ export function normalizeGpx(track: GpxTrack): {
     let previous: GpxPoint | undefined;
     for (const point of segment) {
       if (previous) {
-        if (point.timestampMs - previous.timestampMs <= MAX_INTERVAL_MS) {
+        if (point.timestampMs - previous.timestampMs <= MAX_GPS_INTERVAL_MS) {
           distance += distanceBetween(previous, point);
         } else {
           section++;
