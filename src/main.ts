@@ -3,6 +3,7 @@ import './style.css';
 import { openBattleScreen } from './ui/battle/battleScreen';
 import { createLineupPanel } from './ui/battle/lineupPanel';
 import { openCourseScreen } from './ui/course/courseScreen';
+import { RunStorage } from './store/runStorage';
 import { createUploadPanel } from './ui/upload/uploadPanel';
 import { openGroupScreen } from './ui/versus/groupScreen';
 import { openPairScreen } from './ui/versus/pairScreen';
@@ -61,6 +62,7 @@ function showUploadScreen(root: HTMLElement): void {
   screen.className = 'upload-screen';
   keepDropsOut(screen);
   const panel = createUploadPanel({
+    storage: new RunStorage(),
     onStart: (picked, all) => {
       if (picked.length > 2) {
         openGroupScreen(root, picked);
