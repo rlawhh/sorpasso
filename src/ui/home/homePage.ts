@@ -30,6 +30,7 @@ import {
   type Verdict,
 } from './homeData';
 import { createPlayer, type Player } from './player';
+import { askTwice } from '../twice';
 import './home.css';
 
 /** What the page needs of the browser's store of my runs. */
@@ -608,7 +609,11 @@ export function createHomePage(options: HomeOptions = {}): HTMLElement {
       '.hm-replay',
       () => base && options.onReplay?.([newest.record, base.record]),
     );
-    on('.hm-forget', (index) => void forget(mates[index].record));
+    page
+      .querySelectorAll<HTMLButtonElement>('.hm-forget')
+      .forEach((button, index) =>
+        askTwice(button, () => void forget(mates[index].record)),
+      );
     page.querySelectorAll<HTMLElement>('.hm-day').forEach((row, index) =>
       row.querySelector('.hm-with')?.addEventListener('click', () => {
         baseId = mates[index].record.id;

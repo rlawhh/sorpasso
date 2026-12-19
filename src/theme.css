@@ -237,3 +237,10 @@ button:disabled {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* A button that asks once more before it throws something away. */
+.is-asking {
+  opacity: 1 !important;
+  color: var(--today) !important;
+  font-weight: 700;
+}

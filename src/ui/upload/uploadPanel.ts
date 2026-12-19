@@ -1,4 +1,5 @@
 import './upload.css';
+import { askTwice } from '../twice';
 import { MAX_PICK, togglePick } from './pick';
 import {
   formatClock,
@@ -274,11 +275,9 @@ function recordLine(record: UploadedRecord, forget: () => void): RecordRow {
     'aria-label',
     `${formatLongDay(record.startMs)} 기록 지우기`,
   );
-  out.addEventListener('click', (event) => {
-    // The row is a label: without this the click would also tick its box.
-    event.preventDefault();
-    forget();
-  });
+  // The row is a label: without this the click would also tick its box.
+  out.addEventListener('click', (event) => event.preventDefault());
+  askTwice(out, forget);
 
   line.append(
     box,
