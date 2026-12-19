@@ -1,4 +1,5 @@
 import { normalizeGpx } from '../src/align/normalizeGpx';
+import { summarizeGpx } from '../src/align/summarizeGpx';
 import type { RunPoint } from '../src/types';
 import {
   climbed,
@@ -10,6 +11,7 @@ import {
   slopeAlong,
   slowestKm,
   smoothHeights,
+  summarySplits,
 } from '../src/ui/course/courseProfile';
 
 const results: string[] = [];
@@ -208,6 +210,57 @@ test('works on what the playback converter really returns', () => {
   equal(course.length, Math.ceil(total / 10) + 1, 'points');
   equal(course[course.length - 1].part, 1, 'two parts');
   for (const pace of paceAlong(course)) near(pace, 378, 6, 'pace');
+});
+
+/** A made-up GPX track: points north along a line, `[seconds, metres]` each. Not anyone's real run. */
+function track(...spots: [number, number][]) {
+  return {
+    name: null,
+    segments: [
+      spots.map(([seconds, metres]) => ({
+        lat: 33 + metres / 111_194.93,
+        lng: 126,
+        timestampMs: seconds * 1000,
+        elevationMeters: null,
+      })),
+    ],
+  };
+}
+
+test('a run that ends between two seconds is timed to its real end', () => {
+  // 10 m in 1.25 s is 2:05 per km. The last slot of the replay is a quarter of a second long, not a whole one.
+  const { durationSeconds, samples } = normalizeGpx(track([0, 0], [1.25, 10]));
+  const points = coursePoints(samples, durationSeconds);
+  near(points[points.length - 1].seconds, 1.25, 0.001, 'clock at the end');
+  near(kmSplits(points, null)[0].pace, 125, 0.5, 'split pace');
+});
+
+test('a run shorter than any stretch still has its one stretch', () => {
+  const { durationSeconds, samples } = normalizeGpx(track([0, 0], [2, 2]));
+  const splits = kmSplits(coursePoints(samples, durationSeconds), null);
+  equal(splits.length, 1, 'stretches');
+  near(splits[0].metres, 2, 0.05, 'metres');
+  near(splits[0].pace, 1000, 5, 'pace');
+});
+
+test('the kilometres take their pace from the summary of the raw GPS times', () => {
+  // 1 km in 300.4 s and 500 m in 200.6 s, with a point every 10 m (further apart than 10 s would be a GPS gap).
+  const spots: [number, number][] = [];
+  for (let i = 0; i <= 100; i++) spots.push([i * 3.004, i * 10]);
+  for (let i = 1; i <= 50; i++) spots.push([300.4 + i * 4.012, 1000 + i * 10]);
+  const raw = track(...spots);
+  const { durationSeconds, samples } = normalizeGpx(raw);
+  const points = coursePoints(samples, durationSeconds);
+  const splits = summarySplits(points, null, summarizeGpx(raw).splits);
+  equal(splits.length, 2, 'stretches');
+  near(splits[0].pace, 300.4, 0.001, 'first km');
+  near(splits[1].pace, 401.2, 0.001, 'the rest');
+  near(splits[1].metres, 500, 0.01, 'its length');
+  equal(
+    [splits[0].from, splits[0].to, splits[1].to],
+    [0, 100, points.length - 1],
+    'where',
+  );
 });
 
 document.querySelector('#results')!.textContent =
