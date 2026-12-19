@@ -160,5 +160,33 @@ await test('ground height agrees with a surveyed weather station', async () => {
   if (Math.abs(height - 377) > 5) throw new Error(`got ${height} m`);
 });
 
+// Needs the network. The map is a ring: east of 180° comes -180° again, and there is no tile column 4096.
+await test('at the edge of the map only tiles that exist are asked for', async () => {
+  const asked: string[] = [];
+  const real = window.fetch;
+  window.fetch = (input, init) => {
+    asked.push(String(input));
+    return real(input, init);
+  };
+  try {
+    const heights = await groundHeights([
+      [180, 0],
+      [-180, 0],
+    ]);
+    equal(heights.every(Number.isFinite), true, 'heights');
+    equal(Math.abs(heights[0] - heights[1]) < 0.001, true, 'the same place');
+  } finally {
+    window.fetch = real;
+  }
+  const columns = [
+    ...new Set(asked.map((url) => Number(url.split('/').at(-2)))),
+  ];
+  equal(
+    columns.sort((a, b) => a - b),
+    [0, 4095],
+    'tile columns',
+  );
+});
+
 document.querySelector('#results')!.textContent =
   `${failed ? 'FAIL' : 'PASS'}\n${results.join('\n')}`;
