@@ -191,8 +191,11 @@ export async function createPair(
 }
 
 export interface Track {
-  /** Draws every runner `ahead` metres before the first one (below 0: behind) and says where their lanes are (pixels from the top). */
-  draw(ahead: readonly number[], strides: number): number[];
+  /**
+   * Draws every runner `ahead` metres before the first one (below 0: behind) and says where their lanes are (pixels
+   * from the top). `at` is how far along the course the first one is, for a picture that shows the way going by.
+   */
+  draw(ahead: readonly number[], strides: number, at?: number): number[];
   resize(): void;
   close(): void;
 }

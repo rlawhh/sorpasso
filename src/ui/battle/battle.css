@@ -1,29 +1,269 @@
 /*
- * A battle, in the look of the rest of the app: dark cards, numbers in Archivo, one row a runner on the board.
- * The colours of a battle are the runners' shirts, so the leader is marked in white, not in the app's own colour.
+ * A battle is the one part of the app that is a game, and it looks like one: the track under an open sky fills the
+ * screen, and everything else is written over it (my place, the way to the finish, the standings, the shouts).
+ * The colours of a battle are the runners' shirts; the game's own are the sky, a deep blue for its panels and a
+ * yellow for what matters most.
  */
 .vs-battle {
-  --card: #15151a;
-  --hot: #ff4d2e;
+  --ground: #0c1a44;
+  --ink: #fff;
+  --sub: rgba(255, 255, 255, 0.78);
+  --line: rgba(255, 255, 255, 0.22);
+  --hover: rgba(255, 255, 255, 0.12);
+  --panel: rgba(12, 26, 68, 0.72);
+  --gold: #ffd43b;
+  --edge: 0 3px 0 rgba(8, 16, 44, 0.55);
+  color: var(--ink);
 }
 
+.versus-screen.vs-battle {
+  display: block;
+  padding: 0;
+  overflow: hidden;
+  background: linear-gradient(#2f93ff 0%, #86cbff 40%, #cfeaff 58%);
+}
+
+.vs-battle > .vs-stage {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+}
+
+.vs-battle .vs-stage canvas {
+  filter: none;
+}
+
+/* The places are on the board and over the heads; the lanes' own words stay for a screen reader. */
+.vs-battle .vs-lane,
+.vs-battle .vs-sub + .vs-sub:empty {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.vs-battle .vs-wait {
+  color: #fff;
+  font-size: 20px;
+  font-weight: 800;
+  text-shadow: var(--edge);
+}
+
+/* What is said about the race, as a commentator would: under the way to the finish. */
+.vs-battle > .vs-head {
+  position: absolute;
+  z-index: 3;
+  top: 70px;
+  right: 290px;
+  left: 290px;
+  text-align: center;
+  pointer-events: none;
+}
+
+.vs-battle .vs-head > * {
+  pointer-events: auto;
+}
+
+.vs-battle .vs-back {
+  position: fixed;
+  top: 20px;
+  left: 22px;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  margin: 0;
+  border-radius: 50%;
+  background: var(--panel);
+  color: #fff;
+  font-size: 0;
+  gap: 0;
+}
+
+.vs-battle .vs-title {
+  display: inline-block;
+  margin: 0;
+  padding: 6px 20px;
+  border-radius: 12px;
+  background: var(--panel);
+  font-size: 22px;
+  font-weight: 900;
+  letter-spacing: -0.04em;
+  transform: skewX(-6deg);
+}
+
+.vs-battle .vs-sub {
+  margin: 6px 0 0;
+  color: #0c1a44;
+  font-size: 14px;
+  font-weight: 800;
+}
+
+/* The way back into the ceremony, once the race is over. */
+.vs-battle .vs-after {
+  display: none;
+  min-height: 48px;
+  margin-top: 14px;
+  background: var(--gold);
+  box-shadow: 0 4px 0 #c79a00;
+  color: #14171f;
+  font-weight: 900;
+}
+
+.vs-battle:has(.bt-over) .vs-after {
+  display: inline-block;
+}
+
+/* The game's writing. */
+.bt-hud {
+  position: absolute;
+  z-index: 2;
+  inset: 0;
+  pointer-events: none;
+}
+
+/* My place, the largest thing on the screen after the runners. */
+.bt-me {
+  position: absolute;
+  top: 82px;
+  left: 26px;
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  text-shadow: 0 5px 0 rgba(8, 16, 44, 0.55);
+  transform: skewX(-8deg);
+}
+
+/* Before the start nobody has a place. */
+.bt-me.bt-none {
+  opacity: 0;
+}
+
+.bt-me b {
+  font-family: 'Archivo', 'Pretendard Variable', sans-serif;
+  font-size: 128px;
+  font-stretch: 112%;
+  font-weight: 900;
+  letter-spacing: -0.04em;
+  line-height: 0.9;
+}
+
+.bt-me span {
+  color: var(--gold);
+  font-size: 30px;
+  font-weight: 900;
+}
+
+/* The way from the start to the finish, with everyone on it. */
+.bt-way {
+  position: absolute;
+  top: 34px;
+  left: 50%;
+  width: min(46vw, 620px);
+  height: 12px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.55);
+  box-shadow: 0 0 0 3px var(--panel);
+  transform: translateX(-50%);
+}
+
+.bt-way::after {
+  position: absolute;
+  top: -11px;
+  right: -30px;
+  width: 22px;
+  height: 22px;
+  border: 2px solid #14171f;
+  border-radius: 4px;
+  background: repeating-conic-gradient(#14171f 0 25%, #fff 0 50%) 0 0 / 11px
+    11px;
+  content: '';
+}
+
+.bt-pin {
+  position: absolute;
+  top: 50%;
+  width: 22px;
+  height: 22px;
+  margin: -11px;
+  border: 3px solid #fff;
+  border-radius: 50%;
+  box-shadow: 0 2px 0 rgba(8, 16, 44, 0.45);
+}
+
+.bt-pin.bt-mine {
+  width: 30px;
+  height: 30px;
+  margin: -15px;
+}
+
+.bt-pin.bt-mine::after {
+  position: absolute;
+  top: -24px;
+  left: 50%;
+  color: #fff;
+  font-size: 13px;
+  font-style: normal;
+  font-weight: 900;
+  text-shadow: 0 2px 0 rgba(8, 16, 44, 0.6);
+  transform: translateX(-50%);
+  content: '나';
+}
+
+.bt-way em {
+  position: absolute;
+  top: 18px;
+  left: 0;
+  display: none;
+}
+
+/* A name over every head. */
+.bt-tag {
+  position: absolute;
+  top: 0;
+  left: 0;
+  padding: 2px 10px;
+  border-radius: 12px;
+  background: var(--panel);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 800;
+  white-space: nowrap;
+  visibility: hidden;
+}
+
+.bt-tag.bt-mine {
+  background: var(--gold);
+  color: #14171f;
+}
+
+.vs-ready .bt-tag {
+  visibility: visible;
+}
+
+/* The standings: one row a runner, and a row slides to its place when the order changes. */
 .bt-board {
-  padding: 18px 18px 10px;
-  border-radius: 26px;
-  background: var(--card);
+  position: absolute;
+  top: 20px;
+  right: 22px;
+  width: 250px;
+  padding: 12px 10px 4px;
+  border-radius: 20px;
+  background: var(--panel);
+  backdrop-filter: blur(6px);
 }
 
 .bt-board h2 {
-  margin: 0 0 12px 6px;
-  color: var(--sub);
-  font-size: 13.5px;
-  font-weight: 650;
-  letter-spacing: -0.015em;
+  margin: 0 0 8px 8px;
+  color: var(--gold);
+  font-size: 13px;
+  font-weight: 900;
+  letter-spacing: 0.02em;
 }
 
 .bt-board ol {
   position: relative;
-  height: calc(var(--n) * 76px);
+  height: calc(var(--n) * 50px);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -33,23 +273,23 @@
   position: absolute;
   inset: 0 0 auto;
   display: grid;
-  grid-template-columns: 50px 12px minmax(0, 1fr) auto;
+  grid-template-columns: 30px 10px minmax(0, 1fr) auto;
   align-items: center;
-  gap: 10px;
-  height: 68px;
-  padding: 0 18px 0 6px;
-  border-radius: 18px;
-  background: rgba(255, 255, 255, 0.06);
-  transform: translateY(calc(var(--at, 0) * 76px));
+  gap: 8px;
+  height: 44px;
+  padding: 0 12px 0 4px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.1);
+  transform: translateY(calc(var(--at, 0) * 50px));
   transition:
-    transform 0.45s var(--ease),
+    transform 0.4s var(--ease),
     background-color 0.25s,
     color 0.25s;
 }
 
 .bt-board b {
   font-family: 'Archivo', 'Pretendard Variable', sans-serif;
-  font-size: 40px;
+  font-size: 24px;
   font-stretch: 112%;
   font-weight: 900;
   line-height: 1;
@@ -57,284 +297,459 @@
 }
 
 .bt-board i {
-  width: 12px;
-  height: 12px;
+  width: 10px;
+  height: 10px;
+  border: 1.5px solid #fff;
   border-radius: 50%;
 }
 
 .bt-board span {
   overflow: hidden;
-  font-size: 17px;
-  font-weight: 700;
-  letter-spacing: -0.02em;
+  font-size: 15px;
+  font-weight: 800;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .bt-board small {
   color: var(--sub);
-  font-size: 14px;
+  font-size: 12.5px;
   font-variant-numeric: tabular-nums;
-  font-weight: 600;
+  font-weight: 700;
   white-space: nowrap;
 }
 
 .bt-board .bt-first {
-  background: #fff;
-  color: #08080a;
+  background: var(--gold);
+  color: #14171f;
 }
 
 .bt-board .bt-first small {
-  color: #55555c;
+  color: #4a3d00;
 }
 
-@media (min-width: 821px) {
-  .versus-screen.vs-battle {
-    grid-template:
-      'head head' auto
-      'stage board' minmax(330px, 1fr)
-      'race map' auto / minmax(0, 1fr) 340px;
-    gap: 16px;
-    padding: 22px 30px 26px;
+.bt-board .bt-first i {
+  border-color: #14171f;
+}
+
+/* What is shouted in the middle: the count and the finish, large; an overtaking, as a banner. */
+.bt-count,
+.bt-shout {
+  position: absolute;
+  left: 50%;
+  white-space: nowrap;
+  opacity: 0;
+}
+
+.bt-count {
+  top: 42%;
+  color: var(--gold);
+  font-family: 'Archivo', 'Pretendard Variable', sans-serif;
+  font-size: min(30vh, 240px);
+  font-stretch: 112%;
+  font-weight: 900;
+  letter-spacing: -0.04em;
+  line-height: 1;
+  -webkit-text-stroke: 6px #14171f;
+  paint-order: stroke fill;
+  text-shadow: 0 10px 0 rgba(8, 16, 44, 0.45);
+  transform: translate(-50%, -50%) skewX(-8deg);
+}
+
+.bt-shout {
+  top: 150px;
+  padding: 8px 26px;
+  border-radius: 10px;
+  background: var(--gold);
+  box-shadow: 0 5px 0 #c79a00;
+  color: #14171f;
+  font-size: 30px;
+  font-weight: 900;
+  letter-spacing: -0.04em;
+  transform: translateX(-50%) skewX(-8deg);
+}
+
+.bt-count.bt-pop {
+  animation: bt-count 0.75s var(--ease) both;
+}
+
+.bt-shout.bt-pop {
+  animation: bt-shout 1.6s var(--ease) both;
+}
+
+@keyframes bt-count {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) skewX(-8deg) scale(1.7);
   }
 
-  /* The way back as an app has it: a round button with an arrow. Its words stay for a screen reader. */
-  .vs-battle > .vs-head,
-  .vs-battle .pd-head {
-    display: grid;
-    grid-area: head;
-    grid-template-columns: auto minmax(0, 1fr) auto;
-    align-items: center;
-    column-gap: 18px;
+  22% {
+    opacity: 1;
+    transform: translate(-50%, -50%) skewX(-8deg) scale(1);
   }
 
-  .vs-battle .vs-back,
-  .vs-battle .pd-back {
-    grid-column: 1;
-    grid-row: 1 / span 3;
-    justify-content: center;
-    width: 46px;
-    height: 46px;
-    margin: 0;
-    border-radius: 50%;
-    background: var(--card);
-    color: var(--ink);
-    font-size: 0;
+  100% {
+    opacity: 1;
+    transform: translate(-50%, -50%) skewX(-8deg) scale(0.94);
+  }
+}
+
+@keyframes bt-shout {
+  0% {
+    opacity: 0;
+    transform: translateX(-50%) skewX(-8deg) scale(0.7);
   }
 
-  .vs-battle .vs-title,
-  .vs-battle .pd-head h1 {
-    grid-column: 2;
-    margin: 0;
-    font-size: 30px;
-    font-weight: 850;
-    letter-spacing: -0.045em;
+  12%,
+  78% {
+    opacity: 1;
+    transform: translateX(-50%) skewX(-8deg) scale(1);
   }
 
-  .vs-battle .vs-sub,
-  .vs-battle .pd-sub {
-    grid-column: 2;
-    margin: 2px 0 0;
-    font-variant-numeric: tabular-nums;
+  100% {
+    opacity: 0;
+    transform: translateX(-50%) skewX(-8deg) scale(0.96);
+  }
+}
+
+/* The hand on the race: stop and go on, and the whole race as a small picture to move along. */
+.vs-battle > .vs-race {
+  position: absolute;
+  z-index: 3;
+  right: 22px;
+  bottom: 20px;
+  left: 22px;
+  height: 64px;
+  padding: 0;
+}
+
+.vs-battle .vs-play {
+  top: 6px;
+  left: 0;
+  background: var(--gold);
+  box-shadow: 0 4px 0 #c79a00;
+  color: #14171f;
+}
+
+.vs-battle .vs-race .plot {
+  height: 64px;
+  margin: 0 0 0 68px;
+  border-radius: 18px;
+  background: var(--panel);
+  backdrop-filter: blur(6px);
+}
+
+.vs-battle:has(> .vs-map) .vs-race .plot {
+  margin-right: 246px;
+}
+
+.vs-battle .plot svg {
+  border-radius: 18px;
+}
+
+.vs-battle .plot-cut {
+  background: var(--gold);
+}
+
+.vs-battle .vs-ahead,
+.vs-battle .vs-ends,
+.vs-battle .vs-table {
+  display: none;
+}
+
+/* The course in the corner, as a game keeps its map. */
+.vs-battle > .vs-map {
+  top: auto;
+  right: 22px;
+  bottom: 20px;
+  z-index: 3;
+  width: 230px;
+  height: 170px;
+  border: 3px solid #fff;
+  border-radius: 20px;
+  box-shadow: 0 4px 0 rgba(8, 16, 44, 0.35);
+}
+
+/* The ceremony. */
+.vs-battle .podium-screen {
+  display: grid;
+  grid-template:
+    'head head' auto
+    'stage list' auto
+    'stage acts' auto
+    'stage .' minmax(0, 1fr) / minmax(0, 1fr) 380px;
+  gap: 14px 18px;
+  padding: 22px 26px 24px;
+  background:
+    repeating-conic-gradient(
+      from 0deg at 36% 62%,
+      rgba(255, 255, 255, 0.1) 0 7deg,
+      transparent 7deg 14deg
+    ),
+    linear-gradient(#2f6bff 0%, #55a9ff 55%, #9bd6ff 100%);
+}
+
+.vs-battle .pd-head {
+  grid-area: head;
+  text-align: center;
+}
+
+.vs-battle .pd-back {
+  position: absolute;
+  top: 20px;
+  left: 22px;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  margin: 0;
+  border-radius: 50%;
+  background: var(--panel);
+  color: #fff;
+  font-size: 0;
+  gap: 0;
+}
+
+.vs-battle .pd-head h1 {
+  margin: 0;
+  color: var(--gold);
+  font-size: clamp(44px, 6vw, 76px);
+  font-weight: 900;
+  letter-spacing: -0.05em;
+  line-height: 1.05;
+  -webkit-text-stroke: 5px #14171f;
+  paint-order: stroke fill;
+  text-shadow: 0 7px 0 rgba(8, 16, 44, 0.45);
+  transform: skewX(-6deg);
+  animation: pd-arrive 0.6s var(--ease) both;
+}
+
+@keyframes pd-arrive {
+  from {
+    opacity: 0;
+    transform: skewX(-6deg) scale(1.5);
+  }
+}
+
+.vs-battle .pd-sub {
+  margin: 4px 0 0;
+  color: #fff;
+  font-weight: 700;
+}
+
+.vs-battle .pd-stage {
+  grid-area: stage;
+  margin: 0;
+  overflow: visible;
+}
+
+.vs-battle .pd-stage canvas {
+  filter: none;
+}
+
+.vs-battle .pd-step {
+  color: #7a8696;
+}
+
+.vs-battle .pd-name {
+  padding: 2px 10px;
+  border-radius: 12px;
+  background: var(--panel);
+  font-weight: 800;
+}
+
+.vs-battle .pd-list {
+  display: grid;
+  grid-area: list;
+  align-content: start;
+  gap: 8px;
+  width: auto;
+  margin: 0;
+  padding: 14px;
+  border: 0;
+  border-radius: 22px;
+  background: var(--panel);
+  backdrop-filter: blur(6px);
+}
+
+.vs-battle .pd-list li {
+  grid-template-columns: 70px minmax(0, 1fr) auto;
+  gap: 0 12px;
+  min-height: 74px;
+  padding: 0 18px 0 6px;
+  border: 0;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.1);
+  animation: pd-row 0.5s var(--ease) both;
+}
+
+/* The last comes first, the winner last, as results are read out. */
+.vs-battle .pd-list li:nth-last-child(1) {
+  animation-delay: 0.5s;
+}
+
+.vs-battle .pd-list li:nth-last-child(2) {
+  animation-delay: 0.85s;
+}
+
+.vs-battle .pd-list li:nth-last-child(3) {
+  animation-delay: 1.2s;
+}
+
+.vs-battle .pd-list li:nth-last-child(4) {
+  animation-delay: 1.55s;
+}
+
+@keyframes pd-row {
+  from {
+    opacity: 0;
+    transform: translateX(40px);
+  }
+}
+
+.vs-battle .pd-place {
+  grid-column: 1;
+  grid-row: 1 / 3;
+  color: inherit;
+  font-family: 'Archivo', 'Pretendard Variable', sans-serif;
+  font-size: 30px;
+  font-stretch: 112%;
+  font-weight: 900;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.vs-battle .pd-list b {
+  grid-column: 2;
+  align-self: end;
+  font-size: 17px;
+  font-weight: 800;
+}
+
+.vs-battle .pd-list b i {
+  border: 1.5px solid #fff;
+}
+
+.vs-battle .pd-time {
+  grid-column: 3;
+  grid-row: 1 / 3;
+  font-family: 'Archivo', 'Pretendard Variable', sans-serif;
+  font-size: 26px;
+  font-stretch: 112%;
+  font-variant-numeric: tabular-nums;
+  font-weight: 850;
+}
+
+.vs-battle .pd-behind {
+  grid-column: 2;
+  grid-row: 2;
+  align-self: start;
+  min-height: 1.4em;
+  color: var(--sub);
+  font-size: 13.5px;
+  text-align: left;
+}
+
+.vs-battle .pd-list .pd-first {
+  min-height: 96px;
+  background: var(--gold);
+  color: #14171f;
+}
+
+.vs-battle .pd-first .pd-place,
+.vs-battle .pd-first b,
+.vs-battle .pd-first .pd-time {
+  color: inherit;
+}
+
+.vs-battle .pd-first .pd-place {
+  font-size: 40px;
+}
+
+.vs-battle .pd-first .pd-time {
+  font-size: 34px;
+}
+
+.vs-battle .pd-first b {
+  align-self: center;
+  grid-row: 1 / 3;
+  font-size: 21px;
+}
+
+.vs-battle .pd-first b i {
+  border-color: #14171f;
+}
+
+.pd-actions {
+  display: grid;
+  grid-area: acts;
+  gap: 10px;
+}
+
+.vs-battle .pd-again {
+  background: var(--gold);
+  box-shadow: 0 5px 0 #c79a00;
+  color: #14171f;
+  font-size: 18px;
+  font-weight: 900;
+}
+
+.vs-battle .pd-leave {
+  background: var(--panel);
+  box-shadow: none;
+  color: #fff;
+}
+
+@media (max-width: 900px) {
+  .bt-me b {
+    font-size: 72px;
   }
 
-  .vs-battle .vs-after {
-    grid-column: 3;
-    grid-row: 1 / span 3;
-    min-height: 46px;
-    margin: 0;
-    background: #fff;
-    box-shadow: none;
-    color: #08080a;
+  .bt-me span {
+    font-size: 20px;
   }
 
-  .vs-battle > .vs-stage {
-    grid-area: stage;
-    margin: 0;
-    border-radius: 26px;
-    background: radial-gradient(
-      120% 90% at 50% 0%,
-      #1e1e27 0%,
-      var(--card) 70%
-    );
-    overflow: hidden;
+  .bt-board {
+    top: 150px;
+    right: 12px;
+    width: 200px;
   }
 
-  .vs-battle .vs-lane {
-    left: 24px;
+  .vs-battle > .vs-head {
+    right: 16px;
+    left: 16px;
   }
 
-  /* The board says the places; here they stay for a screen reader only. */
-  .vs-battle .vs-lane span {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-  }
-
-  .vs-battle > .bt-board {
-    grid-area: board;
-  }
-
-  .vs-battle > .vs-race {
-    grid-area: race;
-    padding: 20px 24px 14px;
-    border-radius: 26px;
-    background: var(--card);
-  }
-
-  .vs-battle:not(:has(> .vs-map)) > .vs-race {
-    grid-column: 1 / -1;
-  }
-
-  .vs-battle .vs-play {
-    top: 46px;
-    left: 24px;
-    background: var(--hot);
-    color: #08080a;
-  }
-
-  .vs-battle .vs-ends {
-    top: 20px;
-    right: 24px;
-  }
-
-  .vs-battle .vs-table tbody tr > :last-child,
-  .vs-battle .vs-table .vs-win {
-    font-family: 'Archivo', 'Pretendard Variable', sans-serif;
-    font-stretch: 112%;
-  }
-
-  /* The course in a card of its own, where the fading map was. */
   .vs-battle > .vs-map {
-    position: relative;
-    top: auto;
-    right: auto;
-    grid-area: map;
-    width: auto;
-    height: auto;
-    min-height: 240px;
-    border-radius: 26px;
-    mask: none;
-    overflow: hidden;
+    display: none;
   }
 
-  /* The ceremony: the steps in one card, the result beside them with the places large. */
+  .vs-battle:has(> .vs-map) .vs-race .plot {
+    margin-right: 0;
+  }
+
   .vs-battle .podium-screen {
-    grid-template:
-      'head head' auto
-      'stage list' minmax(360px, 1fr) / minmax(0, 1fr) 400px;
-    gap: 16px;
-    padding: 22px 30px 26px;
-  }
-
-  .vs-battle .pd-head h1 {
-    font-size: 40px;
-    font-weight: 900;
+    display: block;
+    overflow: auto;
   }
 
   .vs-battle .pd-stage {
-    grid-area: stage;
-    margin: 0;
-    border-radius: 26px;
-    background: radial-gradient(
-      90% 80% at 50% 20%,
-      #26262f 0%,
-      var(--card) 72%
-    );
-  }
-
-  .vs-battle .pd-list {
-    display: grid;
-    grid-area: list;
-    align-content: start;
-    gap: 8px;
-    width: auto;
-    margin: 0;
-    padding: 18px;
-    border: 0;
-    border-radius: 26px;
-    background: var(--card);
-  }
-
-  .vs-battle .pd-list li {
-    grid-template-columns: 76px minmax(0, 1fr) auto;
-    gap: 2px 12px;
-    min-height: 92px;
-    padding: 0 20px 0 6px;
-    border: 0;
-    border-radius: 18px;
-    background: rgba(255, 255, 255, 0.06);
-  }
-
-  .vs-battle .pd-place {
-    grid-column: 1;
-    grid-row: 1 / 3;
-    color: inherit;
-    font-family: 'Archivo', 'Pretendard Variable', sans-serif;
-    font-size: 34px;
-    font-stretch: 112%;
-    font-weight: 900;
-    text-align: center;
-    white-space: nowrap;
-  }
-
-  .vs-battle .pd-list b {
-    grid-column: 2;
-    align-self: end;
-    font-size: 18px;
-    font-weight: 700;
-  }
-
-  .vs-battle .pd-time {
-    grid-column: 3;
-    grid-row: 1 / 3;
-    font-family: 'Archivo', 'Pretendard Variable', sans-serif;
-    font-size: 30px;
-    font-stretch: 112%;
-    font-variant-numeric: tabular-nums;
-    font-weight: 850;
-  }
-
-  .vs-battle .pd-behind {
-    grid-column: 2;
-    grid-row: 2;
-    align-self: start;
-    min-height: 1.4em;
-    text-align: left;
-  }
-
-  .vs-battle .pd-list .pd-first {
-    grid-template-columns: 112px minmax(0, 1fr) auto;
-    min-height: 132px;
-    background: #fff;
-    color: #08080a;
-  }
-
-  .vs-battle .pd-first .pd-place,
-  .vs-battle .pd-first b,
-  .vs-battle .pd-first .pd-time {
-    color: inherit;
-  }
-
-  .vs-battle .pd-first .pd-place {
-    font-size: 52px;
-  }
-
-  .vs-battle .pd-first .pd-time {
-    font-size: 40px;
-  }
-
-  .vs-battle .pd-first b {
-    align-self: center;
-    grid-row: 1 / 3;
-    font-size: 22px;
+    height: 320px;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .bt-board li {
     transition: none;
+  }
+
+  .bt-count.bt-pop,
+  .bt-shout.bt-pop {
+    opacity: 1;
+    animation: none;
+  }
+
+  .vs-battle .pd-head h1,
+  .vs-battle .pd-list li {
+    animation: none;
   }
 }

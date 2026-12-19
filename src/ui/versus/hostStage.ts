@@ -24,10 +24,13 @@ export function hostStage<T extends Stage>(
   coming: Promise<T>,
   playback: Playback,
   show: () => void,
+  /** Starts the first run its own way (a countdown, say): calls `go` when it is time, and returns what calls it off. */
+  launch?: (go: () => void) => () => void,
 ): StageHost<T> {
   let stage: T | null = null;
   let closed = false;
   let starting = 0;
+  let callOff: (() => void) | undefined;
   const size = new ResizeObserver(() => {
     stage?.resize();
     show();
@@ -44,6 +47,10 @@ export function hostStage<T extends Stage>(
       screen.classList.add('vs-ready');
       show();
       if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      if (launch) {
+        callOff = launch(() => playback.start());
+        return;
+      }
       starting = window.setTimeout(() => {
         // Not when the person has already taken the graph in hand.
         if (playback.atEnd) playback.start();
@@ -63,6 +70,7 @@ export function hostStage<T extends Stage>(
     close() {
       closed = true;
       clearTimeout(starting);
+      callOff?.();
       playback.stop();
       size.disconnect();
       stage?.close();

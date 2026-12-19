@@ -71,6 +71,8 @@ export function openPodium(
   root: HTMLElement,
   entrants: readonly Entrant[],
   versus: Versus = raceOf(entrants),
+  /** What can be done next, as buttons under the result: both take the ceremony away first. */
+  next: { again?: () => void; leave?: () => void } = {},
 ): PodiumScreen {
   const result = standingsOf(versus);
   const looks = result.map(({ lane }) => lookOf(entrants[lane], lane));
@@ -114,6 +116,14 @@ export function openPodium(
         </li>`,
       )
       .join('')}</ol>
+    ${
+      next.again || next.leave
+        ? `<footer class="pd-actions">
+            ${next.again ? '<button type="button" class="pd-again btn-main">다시 달리기</button>' : ''}
+            ${next.leave ? '<button type="button" class="pd-leave btn-line">참가자 바꾸기</button>' : ''}
+          </footer>`
+        : ''
+    }
   `;
   const find = <T extends HTMLElement>(selector: string) =>
     element.querySelector<T>(selector)!;
@@ -172,6 +182,14 @@ export function openPodium(
     closeOverlay();
   }
   find('.pd-back').addEventListener('click', close);
+  element.querySelector('.pd-again')?.addEventListener('click', () => {
+    close();
+    next.again?.();
+  });
+  element.querySelector('.pd-leave')?.addEventListener('click', () => {
+    close();
+    next.leave?.();
+  });
   find('.pd-back').focus({ preventScroll: true });
   return { element, ready, close };
 }

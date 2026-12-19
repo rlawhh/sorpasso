@@ -113,6 +113,7 @@ await test('three people: everyone keeps the order they came in, with a place', 
     equal(element.classList.contains('vs-ready'), true, 'characters came');
     const title = () => text(element.querySelector('.vs-title'));
     const lanes = () => [...element.querySelectorAll('.vs-lane')].map(text);
+    press(element.querySelector('.plot')!, 'End');
     equal(title(), '지호, 1등으로 들어왔어요', 'result');
     equal(
       lanes(),
@@ -137,6 +138,7 @@ await test('three people: everyone keeps the order they came in, with a place', 
 await test('the board lists everyone by place, and follows the race', () =>
   withBattle([ME, MINSU, JIHO], async ({ element, ready }) => {
     await ready;
+    press(element.querySelector('.plot')!, 'End');
     // The rows keep the order people were entered in; each says where it stands with `--at`.
     const board = () =>
       [...element.querySelectorAll<HTMLElement>('.bt-board li')]
@@ -157,6 +159,74 @@ await test('the board lists everyone by place, and follows the race', () =>
     for (let i = 0; i < 50; i++) press(plot, 'ArrowRight');
     equal(board(), ['1지호선두', '2민수30 m 뒤', '3나111 m 뒤'], 'half way');
   }));
+
+/** Long enough for a battle played at test speed (see `quick`) to do its next thing. */
+const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
+/** A battle that counts and runs fast, so a test can watch all of it. */
+const quick = { seconds: 0.3, beat: 30 };
+
+await test('a battle is a game: it opens at the start line and counts down', async () => {
+  const root = document.createElement('div');
+  document.body.append(root);
+  const screen = openBattleScreen(root, [ME, MINSU, JIHO], { beat: 5000 });
+  try {
+    await screen.ready;
+    equal(
+      text(screen.element.querySelector('.vs-title')),
+      '다 같이 출발해요',
+      'everyone stands at the start',
+    );
+    equal(text(screen.element.querySelector('.bt-count')), '3', 'the count');
+    equal(
+      text(screen.element.querySelector('.bt-me')),
+      '–등 / 3',
+      'no place yet',
+    );
+    equal(
+      screen.element.querySelectorAll('.bt-way .bt-pin').length,
+      3,
+      'everyone has a pin on the way',
+    );
+    // Taking the race in hand calls the count off.
+    press(screen.element.querySelector('.plot')!, 'End');
+    equal(text(screen.element.querySelector('.bt-count')), '', 'no count');
+    equal(text(screen.element.querySelector('.bt-me')), '2등 / 3', 'my place');
+    const pins = [
+      ...screen.element.querySelectorAll<HTMLElement>('.bt-way .bt-pin'),
+    ].map(({ style }) => parseFloat(style.left));
+    equal([pins[0], pins[2]], [100, 100], 'the fastest and I are in');
+    equal(pins[1] > 80 && pins[1] < 100, true, 'the slowest is on the way');
+  } finally {
+    screen.close();
+    root.remove();
+  }
+});
+
+await test('the race runs after the count, and at the finish the ceremony comes by itself', async () => {
+  const root = document.createElement('div');
+  document.body.append(root);
+  const screen = openBattleScreen(root, [ME, MINSU, JIHO], quick);
+  try {
+    await screen.ready;
+    equal(screen.element.querySelector('.podium-screen'), null, 'not yet');
+    await wait(900);
+    const podium = screen.element.querySelector('.podium-screen');
+    equal(podium !== null, true, 'the ceremony opened without being asked');
+    equal(text(podium!.querySelector('h1')), '지호 우승', 'the winner');
+    // Another go: the ceremony leaves, and the count starts again at the start line.
+    podium!.querySelector<HTMLButtonElement>('.pd-again')!.click();
+    equal(screen.element.querySelector('.podium-screen'), null, 'it left');
+    equal(
+      text(screen.element.querySelector('.vs-title')),
+      '다 같이 출발해요',
+      'back at the start',
+    );
+    equal(text(screen.element.querySelector('.bt-count')), '3', 'counting');
+  } finally {
+    screen.close();
+    root.remove();
+  }
+});
 
 await test('two people on different courses race over the distance both ran', () =>
   withBattle(
@@ -375,6 +445,7 @@ await test('a twin file from a friend joins the line-up and runs in the race', a
   const screen = openBattleScreen(root, [ME, started[1]]);
   try {
     await screen.ready;
+    press(screen.element.querySelector('.plot')!, 'End');
     equal(
       text(screen.element.querySelector('.vs-title')),
       '친구 1, 1등으로 들어왔어요',
@@ -855,8 +926,9 @@ await test('two who finish in the same time share the top step', () => {
 await test("after the race the podium opens: the winner, everyone's time, and a way back", () =>
   withBattle([ME, MINSU, JIHO], async ({ element, ready }) => {
     await ready;
+    press(element.querySelector('.plot')!, 'End');
     const open = element.querySelector<HTMLButtonElement>('.vs-after')!;
-    equal(text(open), '시상대 보기', 'the way in');
+    equal(text(open), '결과 보기', 'the way in');
     open.focus();
     open.click();
     const podium = element.querySelector<HTMLElement>('.podium-screen')!;
