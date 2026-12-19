@@ -1114,6 +1114,20 @@ button.hm-chip {
   color: var(--night);
 }
 
+/* The empty home: two ways in, and where a file comes from. */
+.hm-ways {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.hm-howto {
+  max-width: 34em;
+  margin: 0;
+  color: var(--mist);
+  font-size: 14px;
+}
+
 /* A narrow window: the rail goes back to where an app has it, at the bottom. */
 @media (max-width: 1000px) {
   .home {

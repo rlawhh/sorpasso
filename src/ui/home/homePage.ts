@@ -67,6 +67,8 @@ const ICON_UP =
   '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M5 20h14"/></svg>';
 const ICON_MARK =
   '<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6l6 6-6 6" stroke="currentColor" opacity=".4"/><path d="M12 6l6 6-6 6" stroke="#ff4d2e"/></svg>';
+/** Made-up runs that come with the app (public/samples). */
+const SAMPLES = ['sample-run-1.gpx', 'sample-run-2.gpx'];
 const ICON_PAUSE =
   '<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg>';
 const ICON_PLAY =
@@ -225,6 +227,31 @@ export function createHomePage(options: HomeOptions = {}): HTMLElement {
     show();
   }
 
+  /** Two made-up runs on one course, for whoever has no file at hand: read and kept like any upload. */
+  async function trySamples(): Promise<void> {
+    try {
+      const files = await Promise.all(
+        SAMPLES.map(async (name) => {
+          const answer = await fetch(
+            `${import.meta.env.BASE_URL}samples/${name}`,
+          );
+          if (!answer.ok) throw new Error(`${name}: ${answer.status}`);
+          return new File([await answer.blob()], name);
+        }),
+      );
+      await take(files);
+    } catch (error) {
+      console.error(error);
+      problems = [
+        {
+          fileName: '샘플 기록',
+          message: '불러오지 못했어요. 다시 눌러 주세요.',
+        },
+      ];
+      show();
+    }
+  }
+
   async function forget(record: UploadedRecord): Promise<void> {
     try {
       await storage?.deleteRun(record.id);
@@ -297,9 +324,13 @@ export function createHomePage(options: HomeOptions = {}): HTMLElement {
             <div class="hm-card hm-first">
               <h1>과거의 나를 추월하다</h1>
               <p class="hm-say">시계나 러닝 앱에서 내보낸 GPX·FIT 파일을 올리면, 지난 나와 나란히 달리게 해 줘요.</p>
-              <label class="hm-upload hm-pill hm-accent">${ICON_UP}첫 기록 올리기
-                <input type="file" class="hm-file" multiple accept=".gpx,.fit" />
-              </label>
+              <div class="hm-ways">
+                <label class="hm-upload hm-pill hm-accent">${ICON_UP}첫 기록 올리기
+                  <input type="file" class="hm-file" multiple accept=".gpx,.fit" />
+                </label>
+                <button type="button" class="hm-pill hm-outline hm-sample">샘플 기록으로 먼저 보기</button>
+              </div>
+              <p class="hm-howto">파일은 이렇게 받아요. 스트라바와 가민 커넥트는 웹에서 활동을 열고, 내보내기 메뉴에서 GPX를 고르면 돼요. 샘플은 지어낸 기록 두 개이고, 기록 탭에서 지울 수 있어요.</p>
             </div>
             ${battleCard()}
           </section>
@@ -594,6 +625,7 @@ export function createHomePage(options: HomeOptions = {}): HTMLElement {
       // Under the screen's own title, where one is: the title comes first on every tab.
       screen.querySelector('.twin-head')?.after(choice);
     };
+    on('.hm-sample', () => void trySamples());
     on('.hm-pick', () =>
       options.records ? go('records') : options.onPick?.(),
     );

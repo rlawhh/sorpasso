@@ -146,6 +146,24 @@ await test('with nothing uploaded the page says what it is and asks for a record
   page.remove();
 });
 
+await test('with nothing uploaded there is a way in without a file: where files come from, and two sample runs', async () => {
+  const kept = memory([]);
+  const page = createHomePage({ storage: kept });
+  document.body.append(page);
+  await settle();
+  equal(
+    text(page.querySelector('.hm-howto')).includes('스트라바'),
+    true,
+    'it says where a file comes from',
+  );
+  page.querySelector<HTMLButtonElement>('.hm-sample')!.click();
+  // The two made-up runs are fetched and read like any upload.
+  for (let k = 0; k < 60 && !page.querySelector('.hm-day'); k++) await settle();
+  equal(page.querySelectorAll('.hm-day').length, 2, 'both sample runs came');
+  equal((await kept.listRuns()).length, 2, 'and are kept like my own');
+  page.remove();
+});
+
 await test('two runs on one course: the verdict, the days, the gap and the kilometres are all on the page', async () => {
   const page = createHomePage({
     storage: memory([
