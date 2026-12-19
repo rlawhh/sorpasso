@@ -836,14 +836,7 @@ export function createHomePage(options: HomeOptions = {}): HTMLElement {
       const sign = Math.sign(
         shape[Math.round(share * (shape.length - 1))] ?? 0,
       );
-      // Shouted only while the run is playing: standing at a spot, or being put there by hand, passes nobody.
-      if (
-        made.playing &&
-        made.playing &&
-        side !== 0 &&
-        sign !== 0 &&
-        sign !== side
-      ) {
+      if (made.playing && side !== 0 && sign !== 0 && sign !== side) {
         flash.textContent = sign > 0 ? '앞질렀어요' : '따라잡혔어요';
         flash.classList.remove('hm-go');
         void flash.offsetWidth;
