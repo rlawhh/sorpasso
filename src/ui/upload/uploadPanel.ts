@@ -15,6 +15,8 @@ import { formatKm, formatPace, runTotals } from './totals';
 const HINT =
   '하나를 고르면 코스를, 두 개에서 네 개를 고르면 비교해요. GPX 파일은 여기에 끌어다 놓아도 돼요.';
 
+const NOTHING_TO_COMPARE = '움직인 거리가 없는 기록은 비교할 수 없어요.';
+
 export interface UploadPanelOptions {
   /** The main button was pressed with one to four records picked. Gets those and all records, newest first. */
   onStart?: (picked: UploadedRecord[], all: UploadedRecord[]) => void;
@@ -23,6 +25,8 @@ export interface UploadPanelOptions {
 interface RecordRow {
   line: HTMLElement;
   box: HTMLInputElement;
+  /** Did GPS see it cover any distance? */
+  moved: boolean;
 }
 
 /**
@@ -104,11 +108,14 @@ export function createUploadPanel(
       line.classList.toggle('up-picked', on);
       line.classList.toggle('up-off', full && !on);
     }
-    count.textContent = records
-      .filter((record) => picked.includes(record.id))
-      .map((record) => formatDay(record.startMs))
-      .join(', ');
-    startButton.disabled = picked.length === 0;
+    const chosen = records.filter((record) => picked.includes(record.id));
+    // Runs are compared over the distance they share; with one that never moved there is none.
+    const still =
+      chosen.length > 1 && chosen.some((record) => !rows.get(record.id)?.moved);
+    count.textContent = still
+      ? NOTHING_TO_COMPARE
+      : chosen.map((record) => formatDay(record.startMs)).join(', ');
+    startButton.disabled = picked.length === 0 || still;
     startButton.textContent =
       picked.length > 1 ? `${picked.length}개 비교하기` : '코스 보기';
   }
@@ -206,5 +213,5 @@ function recordLine(record: UploadedRecord): RecordRow {
     number('up-pace', formatPace(pace)),
     number('up-time', formatDuration(seconds * 1000)),
   );
-  return { line, box };
+  return { line, box, moved: metres > 0 };
 }
