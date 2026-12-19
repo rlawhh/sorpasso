@@ -405,7 +405,7 @@ export function createHomePage(options: HomeOptions = {}): HTMLElement {
           </div>
         </section>
         <section class="hm-view hm-run" hidden>
-          <header class="hm-head"><h2>${formatLongDay(newest.record.startMs)} 달리기</h2><button type="button" class="hm-pill hm-outline hm-twin">분신 파일 내보내기</button></header>
+          <header class="hm-head"><h2>${formatLongDay(newest.record.startMs)} 달리기</h2><button type="button" class="hm-pill hm-outline hm-twin">기록과 분신 내보내기</button></header>
           <div class="hm-grid">
             <div class="hm-card hm-mapcard">
               <div class="hm-mapbox"></div>
@@ -588,7 +588,10 @@ export function createHomePage(options: HomeOptions = {}): HTMLElement {
         });
         choice.append(button);
       }
-      shown.replaceChildren(choice, twins.get(run.record.id)!);
+      const screen = twins.get(run.record.id)!;
+      shown.replaceChildren(choice, screen);
+      // Under the screen's own title, where one is: the title comes first on every tab.
+      screen.querySelector('.twin-head')?.after(choice);
     };
     on('.hm-pick', () =>
       options.records ? go('records') : options.onPick?.(),

@@ -22,11 +22,11 @@ const root = app;
 function showStartScreen(): void {
   const home = createHomePage({
     storage: new RunStorage(),
-    onReplay: (pair) => openPairScreen(root, pair, { backTo: '처음으로' }),
+    onReplay: (pair) => openPairScreen(root, pair, { backTo: '홈' }),
     onCourse: (record, records) => {
       const course = openCourseScreen(root, record, {
         records,
-        backTo: '처음으로',
+        backTo: '홈',
         onCompare: ([one, other]) =>
           openPairScreen(course.element, [one, other], { backTo: '코스' }),
       });

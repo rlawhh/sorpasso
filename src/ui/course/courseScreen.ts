@@ -78,7 +78,7 @@ function lastTime(
   );
 }
 
-/** "3초 빨라짐" for one split against the same one last time; '' when there is none. */
+/** "3초 빠름" for one split against the same one last time; '' when there is none. */
 function change(split: Split, before: Split | undefined): string {
   if (!before) return '';
   const seconds = Math.round(
@@ -86,8 +86,8 @@ function change(split: Split, before: Split | undefined): string {
   );
   if (seconds === 0) return '같음';
   return seconds < 0
-    ? `<span class="cs-good">${-seconds}초 빨라짐</span>`
-    : `${seconds}초 느려짐`;
+    ? `<span class="cs-good">${-seconds}초 빠름</span>`
+    : `${seconds}초 느림`;
 }
 
 /**
@@ -149,11 +149,12 @@ export function openCourseScreen(
             ? `<button type="button" class="cs-compare btn-main">${beforeDay}과 비교하기</button>`
             : ''
         }
-        <button type="button" class="cs-twin btn-plain">분신 파일 만들기</button>
+        <button type="button" class="cs-twin btn-plain">기록과 분신 내보내기</button>
       </div>
     </div>
     <div class="cs-map">
       <div class="cs-map-box"></div>
+      <p class="cs-key" aria-hidden="true"><span></span><i></i><span></span></p>
       <div class="tabs" role="group" aria-label="지도 종류">
         <button type="button" data-base="plain" aria-pressed="true">지도</button>
         ${VWORLD_KEY ? '<button type="button" data-base="photo" aria-pressed="false">위성</button>' : ''}
@@ -220,6 +221,14 @@ export function openCourseScreen(
     course.setColours(
       values.map((value) => colourOf({ values, ...colours }, value)),
     );
+    // What the colours on the map mean, said beside the map: its two ends and the colours between them.
+    const key = find('.cs-key');
+    const [from, to] = key.querySelectorAll('span');
+    [from.textContent, to.textContent] = tint
+      ? ['내리막', '오르막']
+      : ['느림', '빠름'];
+    key.querySelector('i')!.style.background =
+      `linear-gradient(90deg, ${colours.colours.join(', ')})`;
     // The slope curve is the hill itself; its colour on the map says how steep.
     const curve = tint && heights ? heights : values;
     const sorted = [...curve].sort((a, b) => a - b);

@@ -28,7 +28,7 @@ import {
 import { showCast } from './podiumStage';
 
 const HINT =
-  '한 사람에 기록 파일(GPX나 FIT)이나 받은 분신 파일 하나씩, 네 명까지 올려요. 내 기록을 먼저 올려 주세요. 코스가 달라도 출발부터 같은 거리끼리 겨뤄요.';
+  '기록 파일이나 받은 분신 파일을 한 사람에 하나씩, 네 명까지 올려요. 첫 번째로 올린 기록이 나예요.';
 const FULL_MESSAGE = '네 명까지만 함께 달릴 수 있어요.';
 const NOTHING_TO_RACE = '움직인 거리가 없는 기록은 겨룰 수 없어요. 빼 주세요.';
 const ALREADY_IN = '이미 넣은 분신이에요.';
@@ -75,7 +75,7 @@ export function createLineupPanel({
   panel.innerHTML = `
     ${backTo ? `<button type="button" class="lu-back btn-plain btn-back">${backTo}</button>` : ''}
     <header class="up-head">
-      <h1>누구와 달릴까요?</h1>
+      <h1>대결</h1>
       <p class="up-hint">${HINT}</p>
       <button type="button" class="up-add btn-plain">기록 파일 올리기</button>
       <input type="file" multiple accept=".gpx,.fit,.zip,.json" hidden />
@@ -89,7 +89,7 @@ export function createLineupPanel({
     </section>
     <p class="up-note">${
       storage
-        ? '기록 파일은 이 브라우저 안에서만 읽어요. 친구에게 받은 분신은 이 브라우저에 저장해 두고, 지우기를 누르면 사라져요.'
+        ? '기록 파일은 이 브라우저 안에서만 읽어요. 친구에게 받은 분신 파일만 이 브라우저에 저장해 둬요.'
         : '기록은 이 브라우저 안에서만 읽어요. 새로고침하면 사라져요.'
     }</p>
     <footer class="up-foot">

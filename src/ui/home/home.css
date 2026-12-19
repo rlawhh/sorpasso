@@ -181,7 +181,7 @@
 
 .hm-head h2,
 .hm-title {
-  font-size: 30px;
+  font-size: 32px;
   font-weight: 850;
 }
 
@@ -229,9 +229,9 @@
   align-items: center;
   justify-content: center;
   gap: 8px;
-  height: 44px;
-  padding: 0 20px;
-  border-radius: 22px;
+  height: 48px;
+  padding: 0 22px;
+  border-radius: 24px;
   font-size: 15px;
   font-weight: 700;
   cursor: pointer;
@@ -1075,8 +1075,10 @@ button.hm-chip {
 .hm-whose {
   display: flex;
   flex-wrap: wrap;
+  /* Under the title of the twin screen, in the row that screen keeps for it. */
+  grid-area: whose;
   gap: 8px;
-  margin-bottom: 18px;
+  margin-bottom: 16px;
 }
 
 .hm-whose button {

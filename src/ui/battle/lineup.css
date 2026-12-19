@@ -48,7 +48,6 @@
 
 .lu-name:focus {
   border-color: var(--ink);
-  outline: none;
 }
 
 .lu-name:focus::placeholder {
@@ -181,11 +180,6 @@
   content: '두 명부터 겨룰 수 있어요';
 }
 
-.hm-arena .up-start:disabled {
-  background: color-mix(in srgb, var(--page) 28%, transparent);
-  color: color-mix(in srgb, var(--page) 60%, transparent);
-}
-
 .hm-arena .up-add::after {
   content: 'GPX · FIT · 친구가 보낸 분신 파일. 끌어다 놓아도 돼요.';
 }
@@ -237,7 +231,7 @@
   position: relative;
   display: block;
   grid-area: cast;
-  height: 300px;
+  height: 260px;
   margin-bottom: 16px;
   border-radius: 26px;
   background: linear-gradient(
@@ -261,11 +255,10 @@
   inset: 0;
   display: grid;
   margin: 0;
-  color: #fff;
+  color: #0c1a44;
   font-size: 20px;
   font-weight: 800;
   place-items: center;
-  text-shadow: 0 2px 0 rgba(8, 16, 44, 0.4);
 }
 
 .lu-stage.lu-some p {
@@ -295,6 +288,11 @@
 .hm-arena .up-start:not(:disabled) {
   background: #14171f;
   color: #fff;
+}
+
+.hm-arena .up-start:disabled {
+  background: rgba(20, 23, 31, 0.12);
+  color: #5a4a00;
 }
 
 /* The round button in the rail adds to my own records; here files go in through the line-up's own card. */

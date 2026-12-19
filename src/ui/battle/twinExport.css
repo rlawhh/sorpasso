@@ -54,10 +54,10 @@
 .twin-who span {
   display: grid;
   min-width: 68px;
-  height: 44px;
+  height: 40px;
   padding: 0 14px;
   border-radius: 22px;
-  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--ink) 20%, transparent);
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--ink) 45%, transparent);
   font-size: 14.5px;
   font-weight: 650;
   place-items: center;
@@ -82,7 +82,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  min-height: 60px;
+  min-height: 52px;
   border-top: 1px solid var(--line);
   font-weight: 600;
 }
@@ -132,7 +132,8 @@
   display: grid;
   grid-template:
     'head head' auto
-    'stage form' minmax(520px, calc(100svh - 262px)) / minmax(0, 1fr) 440px;
+    'whose whose' auto
+    'stage form' minmax(440px, calc(100svh - 262px)) / minmax(0, 1fr) 440px;
   gap: 0 16px;
 }
 
@@ -141,7 +142,7 @@
 }
 
 .twin-head h1 {
-  font-size: 30px;
+  font-size: 32px;
   font-weight: 850;
 }
 
@@ -178,11 +179,12 @@
   overflow-y: auto;
 }
 
+/* The one button stays in reach on a low screen, where the choices above it scroll. */
 .twin-form .btn-main {
+  position: sticky;
+  bottom: 0;
   flex: none;
   margin-top: auto;
-  background: var(--today);
-  color: var(--page);
 }
 
 @media (max-width: 1000px) {
@@ -194,11 +196,4 @@
     height: 360px;
     margin-bottom: 16px;
   }
-}
-
-.twin-note {
-  margin: 10px 0 0;
-  color: var(--sub);
-  font-size: 13px;
-  text-align: center;
 }

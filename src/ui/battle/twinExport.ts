@@ -84,15 +84,23 @@ function save(run: Run, day: string, form: HTMLFormElement): void {
   URL.revokeObjectURL(link.href);
 }
 
-/** The twin picked for this record before, or one to start from. */
-const lookFor = (id?: string): Required<TwinLook> =>
-  (id ? readLook(id) : null) ?? {
-    character:
-      KENNEY_CHARACTERS[Math.floor(Math.random() * KENNEY_CHARACTERS.length)],
+/**
+ * The twin picked for this record before, or one to start from. The one to start from follows from the record's
+ * id, so a record shows the same twin wherever it is asked about; without an id, any character.
+ */
+function lookFor(id?: string): Required<TwinLook> {
+  const kept = id ? readLook(id) : null;
+  if (kept) return kept;
+  const number = id
+    ? [...id].reduce((sum, sign) => (sum * 31 + sign.charCodeAt(0)) >>> 0, 7)
+    : Math.floor(Math.random() * KENNEY_CHARACTERS.length);
+  return {
+    character: KENNEY_CHARACTERS[number % KENNEY_CHARACTERS.length],
     shirt: SHIRTS[0],
     bottom: MINI_BOTTOM,
     shoes: MINI_SHOES,
   };
+}
 
 /**
  * Asks who my twin is and what it wears on a small sheet, then hands the file to the browser to save. `day` is
@@ -109,12 +117,12 @@ export function openTwinExport(
   dialog.className = 'twin-export';
   dialog.innerHTML = `
     <form method="dialog">
-      <h2>분신 파일 만들기</h2>
-      <p>이 기록을 친구에게 보낼 파일로 만들어요. 친구는 대결에서 이 파일을 올리면 돼요.</p>
+      <h2>기록과 분신 내보내기</h2>
+      <p>이 기록과 분신을 파일 하나로 만들어요. 친구는 대결에서 이 파일을 올리면 돼요.</p>
       ${fields(lookFor(id))}
       <div class="twin-actions">
         <button type="submit" value="cancel" class="btn-plain">취소</button>
-        <button type="submit" value="save" class="btn-main">파일 받기</button>
+        <button type="submit" value="save" class="btn-main">내보내기</button>
       </div>
     </form>
   `;
@@ -140,20 +148,22 @@ export function createTwinPanel(
   /** The record's id: given, the twin picked for it is shown, and every change is kept for it. */
   id?: string,
 ): HTMLElement {
+  const start = lookFor(id);
+  // What is shown here is what runs in a battle, also for someone who changes nothing.
+  if (id && !readLook(id)) writeLook(id, start);
   const panel = document.createElement('section');
   panel.className = 'twin-panel';
   panel.innerHTML = `
     <header class="twin-head">
       <h1>내 분신</h1>
-      <p>이 기록을 달리는 내 분신이에요. 기록마다 따로 정할 수 있고, 대결에서도 이 모습으로 달려요.</p>
+      <p>이 기록을 달리는 내 분신이에요. 기록마다 따로 정할 수 있고, 대결에서 이 모습으로 달려요. 내보내면 기록과 분신이 파일 하나에 같이 들어가요.</p>
     </header>
     <div class="twin-stage">
-      <p class="vs-wait" role="status">분신을 부르는 중이에요</p>
+      <p class="vs-wait" role="status">분신을 불러오는 중이에요</p>
     </div>
     <form class="twin-form">
-      ${fields(lookFor(id))}
-      <button type="submit" class="btn-main">기록과 분신 함께 내보내기</button>
-      <p class="twin-note">파일 하나에 이 기록과 분신이 같이 들어가요. 친구가 대결에서 이 파일을 올리면 나와 겨룰 수 있어요.</p>
+      ${fields(start)}
+      <button type="submit" class="btn-main">기록과 분신 내보내기</button>
     </form>
   `;
   const form = panel.querySelector('form')!;

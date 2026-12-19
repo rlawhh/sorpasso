@@ -12,8 +12,7 @@ import {
 import { routeGlyph } from './routeGlyph';
 import { formatKm, formatPace, runTotals } from './totals';
 
-const HINT =
-  '하나를 고르면 코스를, 두 개에서 네 개를 고르면 비교해요. GPX나 FIT 파일은 여기에 끌어다 놓아도 돼요.';
+const HINT = '하나를 고르면 코스를 보고, 둘에서 넷을 고르면 비교해요.';
 
 const NOTHING_TO_COMPARE = '움직인 거리가 없는 기록은 비교할 수 없어요.';
 
@@ -55,7 +54,7 @@ export function createUploadPanel(
   panel.className = 'up-panel';
   panel.innerHTML = `
     <header class="up-head">
-      <h1>어떤 기록을 볼까요?</h1>
+      <h1>기록</h1>
       <p class="up-hint">${HINT}</p>
       <button type="button" class="up-add btn-plain">기록 파일 올리기</button>
       <input type="file" multiple accept=".gpx,.fit,.zip" hidden />

@@ -160,7 +160,7 @@ await test('every km is set against the last time on the same course', () => {
         [...element.querySelectorAll('.cs-splits tbody td:last-child')].map(
           text,
         ),
-        ['30초 빨라짐', '36초 빨라짐', '15초 빨라짐'],
+        ['30초 빠름', '36초 빠름', '15초 빠름'],
         'changes',
       );
       element.querySelector<HTMLElement>('.cs-compare')!.click();

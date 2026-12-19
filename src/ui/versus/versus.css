@@ -7,7 +7,7 @@
   inset: 0;
   display: grid;
   grid-template: auto minmax(260px, 1fr) auto / minmax(0, 1fr);
-  padding: 26px 60px 34px;
+  padding: 26px 40px 34px;
   overflow: auto;
   background: var(--ground);
 }
@@ -25,7 +25,7 @@
 
 .vs-title {
   margin-top: 8px;
-  font-size: 36px;
+  font-size: 32px;
 }
 
 .vs-sub {
@@ -36,8 +36,8 @@
 /* The small map is a card in the corner: a light map would not fade into a dark page. */
 .vs-map {
   position: absolute;
-  top: 18px;
-  right: 44px;
+  top: 26px;
+  right: 40px;
   width: 300px;
   height: 244px;
   border-radius: 22px;
@@ -62,7 +62,7 @@
   position: relative;
   z-index: 1; /* a name may reach over the edge of the small map */
   min-height: 0;
-  margin: 0 -60px;
+  margin: 0 -40px;
 }
 
 .vs-stage canvas {
@@ -333,7 +333,7 @@
 .vs-lane {
   position: absolute;
   top: 0;
-  left: 60px;
+  left: 40px;
   line-height: 1.3;
   visibility: hidden;
   white-space: nowrap;
@@ -356,7 +356,7 @@
 
 /* Three or four runs: more rows, so everything else is a little smaller. */
 .vs-group .vs-map {
-  top: 6px;
+  top: 26px;
   width: 236px;
   height: 176px;
 }
@@ -537,4 +537,11 @@
   .vs-group .vs-table tbody tr > :last-child {
     font-size: 15.5px;
   }
+}
+
+/* Numbers are set in the same face on every screen. */
+.vs-table tbody td,
+.vs-gap span {
+  font-family: 'Archivo', 'Pretendard Variable', sans-serif;
+  font-stretch: 112%;
 }
