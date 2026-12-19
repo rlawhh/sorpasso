@@ -326,6 +326,29 @@ await test('a row shows the day, distance, pace and time', async () => {
   equal(cell('.up-time'), '12:00', 'time');
 });
 
+await test('a record that never moved cannot be compared, and the screen says why', async () => {
+  const panel = createUploadPanel();
+  document.body.append(panel);
+  choose(panel, [
+    seaRun('run.gpx', 60, 2),
+    gpxFile('spot.gpx', track('2026-01-01T00:00:00Z')),
+  ]);
+  await whenRead(panel);
+  const button = panel.querySelector<HTMLButtonElement>('.up-start')!;
+  const [run, spot] = panel.querySelectorAll<HTMLInputElement>('.up-box');
+  run.click();
+  spot.click();
+  equal(button.disabled, true, 'nothing to compare over 0 m');
+  equal(
+    panel.querySelector('.up-count')!.textContent,
+    '움직인 거리가 없는 기록은 비교할 수 없어요.',
+    'why',
+  );
+  spot.click();
+  equal(button.disabled, false, 'the run alone is fine');
+  panel.remove();
+});
+
 await test('the button says what the picks will do, and a fifth pick is off', async () => {
   let started: string[] = [];
   const panel = createUploadPanel({
