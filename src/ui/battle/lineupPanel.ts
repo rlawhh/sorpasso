@@ -12,6 +12,7 @@ import { defaultName, MAX_ENTRANTS, type Entrant } from './battleScreen';
 const HINT =
   '한 사람에 GPX 파일 하나씩, 네 명까지 올려요. 내 기록을 먼저 올려 주세요. 코스가 달라도 출발부터 같은 거리끼리 겨뤄요.';
 const FULL_MESSAGE = '네 명까지만 함께 달릴 수 있어요.';
+const NOTHING_TO_RACE = '움직인 거리가 없는 기록은 겨룰 수 없어요. 빼 주세요.';
 
 export interface LineupPanelOptions {
   /** The main button was pressed with two to four people entered. The names are as typed: empty where none was. */
@@ -96,10 +97,15 @@ export function createLineupPanel({
         ),
       );
     }
-    find('.up-count').textContent = entrants.length
-      ? `${entrants.length}명`
-      : '';
-    find<HTMLButtonElement>('.up-start').disabled = entrants.length < 2;
+    // A battle goes over the distance everyone has; with someone who never moved there is none.
+    const still = entrants.some(({ record }) => runTotals(record).metres <= 0);
+    find('.up-count').textContent = still
+      ? NOTHING_TO_RACE
+      : entrants.length
+        ? `${entrants.length}명`
+        : '';
+    find<HTMLButtonElement>('.up-start').disabled =
+      entrants.length < 2 || still;
   }
 
   // Uploads run one after another: a second pick while the first is still reading must see its records.

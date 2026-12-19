@@ -204,12 +204,12 @@ await test('the graph only names a side somebody is on', () =>
     },
   ));
 
-/** A made-up GPX file: a few points along a line, starting at `hour` o'clock. Not anyone's real run. */
+/** A made-up GPX file: a point every 5 seconds along a line, on day `hour` of January. Not anyone's real run. */
 function gpxFile(name: string, hour: number): File {
   const points = [0, 1, 2, 3]
     .map(
       (i) =>
-        `<trkpt lat="${33 + i * 0.001}" lon="125.5"><time>2026-01-0${hour}T00:0${i}:00Z</time></trkpt>`,
+        `<trkpt lat="${33 + i * 0.0001}" lon="125.5"><time>2026-01-0${hour}T00:00:${String(i * 5).padStart(2, '0')}Z</time></trkpt>`,
     )
     .join('');
   return new File(
@@ -267,6 +267,27 @@ await test('the line-up: two people are needed, names can be typed, and one can 
   } finally {
     panel.remove();
   }
+});
+
+await test('someone whose record never moved cannot start, and the line-up says why', async () => {
+  const panel = createLineupPanel();
+  const spot = new File(
+    [
+      '<gpx version="1.1" xmlns="http://www.topografix.com/GPX/1/1"><trk><trkseg><trkpt lat="33" lon="125.5"><time>2026-01-09T00:00:00Z</time></trkpt></trkseg></trk></gpx>',
+    ],
+    'spot.gpx',
+  );
+  await choose(panel, [gpxFile('mine.gpx', 1), spot]);
+  const start = panel.querySelector<HTMLButtonElement>('.up-start')!;
+  equal(start.disabled, true, 'two people, one of them 0 m');
+  equal(
+    text(panel.querySelector('.up-count')),
+    '움직인 거리가 없는 기록은 겨룰 수 없어요. 빼 주세요.',
+    'why',
+  );
+  panel.querySelectorAll<HTMLButtonElement>('.lu-leave')[1].click();
+  await choose(panel, [gpxFile('friend.gpx', 2)]);
+  equal(start.disabled, false, 'two who ran');
 });
 
 await test('the line-up takes four people and says so for a fifth', async () => {
