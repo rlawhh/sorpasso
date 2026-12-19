@@ -8,22 +8,27 @@ import type { Run } from '../course/run';
 import { SHIRTS } from '../versus/stage';
 import './twinExport.css';
 
-/** What I choose for my twin: who it is and the colour of its shirt. */
+/** What I choose for my twin: who it is and what it wears. Colours are "#rrggbb". */
 export interface TwinLook {
   character: KenneyCharacter;
-  /** "#rrggbb" */
   shirt: string;
+  /** Left out, the trousers and shoes everybody wears. */
+  bottom?: string;
+  shoes?: string;
 }
 
 /**
  * My run as the twin file a friend can load: the run second by second, the character and its clothes. No name, no
  * file name and no date go in; the places the run went through do.
  */
-export function twinFileOf(run: Run, { character, shirt }: TwinLook): string {
+export function twinFileOf(
+  run: Run,
+  { character, shirt, bottom = MINI_BOTTOM, shoes = MINI_SHOES }: TwinLook,
+): string {
   return serializeTwinFile({
     record: run.track,
     characterId: character,
-    outfit: { top: shirt, bottom: MINI_BOTTOM, shoes: MINI_SHOES },
+    outfit: { top: shirt, bottom, shoes },
   });
 }
 
@@ -52,6 +57,8 @@ export function openTwinExport(host: HTMLElement, run: Run, day: string): void {
         ).join('')}</select>
       </label>
       <label>셔츠 색 <input type="color" name="shirt" value="${SHIRTS[0]}" /></label>
+      <label>바지 색 <input type="color" name="bottom" value="${MINI_BOTTOM}" /></label>
+      <label>신발 색 <input type="color" name="shoes" value="${MINI_SHOES}" /></label>
       <p class="twin-warning">파일에는 달린 길의 위치가 그대로 들어가요. 집 앞에서 출발했다면 받는 사람이 그곳을 알 수 있어요. 이름과 날짜는 들어가지 않아요.</p>
       <div class="twin-actions">
         <button type="submit" value="cancel" class="btn-plain">취소</button>
@@ -65,6 +72,8 @@ export function openTwinExport(host: HTMLElement, run: Run, day: string): void {
       const json = twinFileOf(run, {
         character: form.get('character') as KenneyCharacter,
         shirt: String(form.get('shirt')),
+        bottom: String(form.get('bottom')),
+        shoes: String(form.get('shoes')),
       });
       const link = document.createElement('a');
       link.href = URL.createObjectURL(
