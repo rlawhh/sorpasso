@@ -1,14 +1,14 @@
 /*
- * One look for every screen. The ground is the colour of the map's own ground, so a map sits in the page without a frame.
- * Colour is kept for what it means: --today is the newest run. Everything else stays grey.
+ * One look for every screen: black on white (white on black in a battle) and one colour. Colour is kept for what it
+ * means: --today is the newest run. Everything else has none.
  */
 :root {
-  --ground: #eceeed;
-  --ink: #1f2426;
-  --sub: #596367;
-  --line: #d2d7d7;
-  --hover: #e3e6e5;
-  --today: #a4513f;
+  --ground: #fff;
+  --ink: #08080a;
+  --sub: #6d6d75;
+  --line: #dcdce2;
+  --hover: #f1f1f4;
+  --today: #ff4d2e;
   --ease: cubic-bezier(0.23, 1, 0.32, 1);
   font:
     400 16px/1.5 'Pretendard Variable',
@@ -44,7 +44,7 @@ body {
 h1 {
   margin: 0;
   font-size: 32px;
-  font-weight: 600;
+  font-weight: 850;
   letter-spacing: -0.03em;
   line-height: 1.25;
 }
@@ -69,17 +69,17 @@ button:disabled {
 }
 
 ::selection {
-  background: #d9c3bd;
+  background: #ffc7b8;
 }
 
 /* The one main action of a screen. */
 .btn-main {
   min-height: 52px;
   padding: 0 26px;
-  border-radius: 6px;
+  border-radius: 28px;
   background: var(--ink);
-  color: #fff;
-  font-weight: 500;
+  color: var(--ground);
+  font-weight: 700;
   transition:
     transform 0.16s var(--ease),
     background-color 0.15s;
@@ -98,9 +98,9 @@ button:disabled {
 .btn-line {
   min-height: 52px;
   padding: 0 26px;
-  border-radius: 6px;
+  border-radius: 28px;
   box-shadow: inset 0 0 0 1.5px var(--ink);
-  font-weight: 500;
+  font-weight: 700;
   transition:
     transform 0.16s var(--ease),
     background-color 0.15s;
@@ -203,7 +203,7 @@ button:disabled {
 
 @media (hover: hover) {
   .btn-main:not(:disabled):hover {
-    background: #363d40;
+    opacity: 0.86;
   }
 
   .btn-line:hover {
@@ -226,4 +226,15 @@ button:disabled {
   * {
     transition-duration: 0.01ms !important;
   }
+}
+
+/* A battle is a game: its screens (the race and the podium on top of it) are dark. */
+.vs-battle {
+  --ground: #0b0b0e;
+  --ink: #f4f5f7;
+  --sub: #9b9ba3;
+  --line: rgba(255, 255, 255, 0.18);
+  --hover: rgba(255, 255, 255, 0.08);
+  background: var(--ground);
+  color: var(--ink);
 }

@@ -16,7 +16,7 @@ import { metresBetween } from './run';
 /** 지도: the quiet flat map. 위성: satellite pictures from above. 입체: tilted, with hills and buildings. */
 export type Base = 'plain' | 'photo' | 'solid';
 
-const INK = '#1f2426';
+const INK = '#08080a';
 /** Start and finish closer than this (metres) share one label. */
 const LOOP_M = 40;
 /** Longer courses than this (km) get a dot every 5 km: more would cover the line. */

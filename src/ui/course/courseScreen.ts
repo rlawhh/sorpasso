@@ -43,6 +43,8 @@ const CURVE_BOTTOM = 92;
 const CURVE_TALL = 78;
 
 export interface CourseScreenOptions {
+  /** Text of the back button: where it leads. */
+  backTo?: string;
   /** Every record there is, to compare with the last time on the same course. */
   records?: readonly UploadedRecord[];
   /** Shows the button that compares with that last time. */
@@ -95,7 +97,12 @@ function change(split: Split, before: Split | undefined): string {
 export function openCourseScreen(
   root: HTMLElement,
   record: UploadedRecord,
-  { records = [], onCompare, onClose }: CourseScreenOptions = {},
+  {
+    records = [],
+    backTo = '기록 고르기',
+    onCompare,
+    onClose,
+  }: CourseScreenOptions = {},
 ): CourseScreen {
   const run = readRun(record);
   const { points, metres, paces, splits } = run;
@@ -110,7 +117,7 @@ export function openCourseScreen(
   element.setAttribute('aria-label', '코스 기록');
   element.innerHTML = `
     <div class="cs-side">
-      <button type="button" class="cs-back btn-plain btn-back">기록 고르기</button>
+      <button type="button" class="cs-back btn-plain btn-back">${backTo}</button>
       <h1>${formatLongDay(record.startMs)}</h1>
       <p class="cs-sub">${formatClock(record.startMs)}에 출발했어요</p>
       <dl class="cs-facts">

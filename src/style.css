@@ -1,42 +1,10 @@
-/* The start screen. */
-.start-screen {
-  display: flex;
-  min-height: 100svh;
-  flex-direction: column;
-  justify-content: center;
-  align-items: flex-start;
-  width: min(100%, 1040px);
-  margin: 0 auto;
-  padding: 48px 40px;
-}
+/* The screens that take the whole page (picking records, the line-up) sit on the page's own ground. */
 
-.start-screen h1 {
-  font-size: clamp(56px, 11vw, 112px);
-  letter-spacing: -0.055em;
-  line-height: 1;
-}
-
-.start-screen .description {
-  margin: 20px 0 0;
-  font-size: 24px;
-  font-weight: 500;
-  letter-spacing: -0.025em;
-}
-
-.start-screen .intro {
-  max-width: 34rem;
-  margin: 8px 0 36px;
-  color: var(--sub);
-}
-
-.start-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
-}
-
-@media (max-width: 820px) {
-  .start-screen {
-    padding: 32px 20px;
-  }
+/* The way back to the first page, above the picking panel and in line with it. */
+.home-back {
+  display: block;
+  width: min(100%, 960px);
+  margin: 40px auto -8px;
+  padding: 0 0 0 20px;
+  text-align: left;
 }

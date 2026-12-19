@@ -1,0 +1,211 @@
+import { createHomePage } from '../src/ui/home/homePage';
+import { matesOf, verdictOf } from '../src/ui/home/homeData';
+import { readRun } from '../src/ui/course/run';
+import { setAgainst } from '../src/ui/versus/versusData';
+import type { UploadedRecord } from '../src/ui/upload/records';
+
+const results: string[] = [];
+let failed = 0;
+
+function equal(actual: unknown, expected: unknown, what: string): void {
+  const [a, b] = [JSON.stringify(actual), JSON.stringify(expected)];
+  if (a !== b) throw new Error(`${what}: expected ${b}, got ${a}`);
+}
+
+async function test(
+  name: string,
+  run: () => void | Promise<void>,
+): Promise<void> {
+  try {
+    await run();
+    results.push(`PASS ${name}`);
+  } catch (error) {
+    failed++;
+    results.push(`FAIL ${name}: ${String(error)}`);
+  }
+}
+
+const METRES_PER_DEGREE = 6_371_000 * (Math.PI / 180);
+const NOON = new Date(2026, 11, 13, 12).getTime();
+const DAY = 86_400_000;
+
+/** A made-up run north over the sea. `paces` are seconds per km, one for every km. Not anyone's real run. */
+function madeUp(startMs: number, paces: number[], lng = 125.5): UploadedRecord {
+  const points = [];
+  let metres = 0;
+  const ends = paces.map((_, i) =>
+    paces.slice(0, i + 1).reduce((a, b) => a + b, 0),
+  );
+  for (let second = 0; second <= ends[ends.length - 1]; second++) {
+    points.push({
+      lat: 33 + metres / METRES_PER_DEGREE,
+      lng,
+      timestampMs: startMs + second * 1000,
+      elevationMeters: null,
+    });
+    const km = ends.findIndex((end) => second < end);
+    metres += 1000 / paces[Math.max(km, 0)];
+  }
+  return {
+    id: `made-up-${startMs}-${lng}`,
+    fileName: 'made-up.gpx',
+    startMs,
+    endMs: points[points.length - 1].timestampMs,
+    segments: [points],
+  };
+}
+const text = (element: Element | null) =>
+  (element?.textContent ?? '(none)').replace(/\s+/g, ' ').trim();
+const against = (newest: UploadedRecord, before: UploadedRecord) =>
+  verdictOf(setAgainst([readRun(newest), readRun(before)], ['a', 'b']), [
+    '12월 13일',
+    '12월 6일',
+  ]);
+/** A stand-in for the browser's store of my runs. */
+const memory = (records: UploadedRecord[]) => ({
+  listRuns: () => Promise.resolve(records),
+  saveRun: (record: UploadedRecord) =>
+    Promise.resolve(void records.push(record)),
+  deleteRun: (id: string) =>
+    Promise.resolve(
+      void records.splice(
+        0,
+        records.length,
+        ...records.filter((r) => r.id !== id),
+      ),
+    ),
+});
+const settle = () => new Promise((done) => setTimeout(done, 60));
+
+await test('behind at first and ahead at the end: the headline says where I passed my past self', () => {
+  // 6:00 then 5:00 against 5:30 then 6:00: 30 s behind after 1 km, 30 s ahead at the end.
+  const said = against(
+    madeUp(NOON, [360, 300]),
+    madeUp(NOON - 7 * DAY, [330, 360]),
+  );
+  equal(/^1\.\d km 지점에서$/.test(said.lead), true, `lead: ${said.lead}`);
+  equal(said.head, '지난 나를 앞질렀어요', 'head');
+  equal(
+    said.say,
+    '12월 13일의 내가 12월 6일의 나보다 끝에서 30초 빨랐어요.',
+    'say',
+  );
+  equal(Math.round(said.ahead ?? NaN), 30, 'seconds ahead at the end');
+});
+
+await test('ahead all the way: no passing is made up', () => {
+  const said = against(
+    madeUp(NOON, [300, 300]),
+    madeUp(NOON - 7 * DAY, [330, 330]),
+  );
+  equal(
+    [said.lead, said.head],
+    ['처음부터 끝까지', '지난 나보다 앞섰어요'],
+    'headline',
+  );
+  equal(said.say.endsWith('1분 0초 빨랐어요.'), true, said.say);
+});
+
+await test('slower this time is said plainly, without blame', () => {
+  const said = against(
+    madeUp(NOON, [360, 360]),
+    madeUp(NOON - 7 * DAY, [330, 330]),
+  );
+  equal(
+    [said.lead, said.head],
+    ['이번에는', '지난 내가 더 빨랐어요'],
+    'headline',
+  );
+  equal(said.say.endsWith('1분 0초 느렸어요.'), true, said.say);
+});
+
+await test('only runs on the same course are the days of this course, newest first', () => {
+  const mine = [
+    madeUp(NOON - 7 * DAY, [330, 360]),
+    madeUp(NOON, [360, 300]),
+    madeUp(NOON - DAY, [300, 300], 126),
+  ].map(readRun);
+  equal(
+    matesOf(mine[1], mine).map(({ record }) => record.startMs),
+    [NOON, NOON - 7 * DAY],
+    'the run elsewhere is left out',
+  );
+});
+
+await test('with nothing uploaded the page says what it is and asks for a record', async () => {
+  const page = createHomePage({ storage: memory([]) });
+  document.body.append(page);
+  await settle();
+  equal(text(page.querySelector('h1')), '과거의 나를 추월하다', 'headline');
+  equal(
+    page.querySelectorAll('.hm-upload').length > 0,
+    true,
+    'a way to upload',
+  );
+  equal(page.querySelector('.hm-days'), null, 'no list of days');
+  page.remove();
+});
+
+await test('two runs on one course: the verdict, the days, the gap and the kilometres are all on the page', async () => {
+  const page = createHomePage({
+    storage: memory([
+      madeUp(NOON - 7 * DAY, [330, 360]),
+      madeUp(NOON, [360, 300]),
+    ]),
+  });
+  document.body.append(page);
+  await settle();
+  equal(text(page.querySelector('h1')), '지난 나를 앞질렀어요', 'headline');
+  equal(page.querySelectorAll('.hm-day').length, 2, 'days');
+  equal(page.querySelectorAll('.hm-split').length, 2, 'kilometres');
+  equal(page.querySelector('.hm-gap svg') !== null, true, 'the gap is drawn');
+  equal(
+    text(page.querySelector('.hm-stat-diff')).includes('30초'),
+    true,
+    'the difference',
+  );
+  page.remove();
+});
+
+await test('one run alone: its numbers, and what to do to get a comparison', async () => {
+  const page = createHomePage({ storage: memory([madeUp(NOON, [360, 300])]) });
+  document.body.append(page);
+  await settle();
+  equal(text(page.querySelector('h1')), '2.00 km를 달렸어요', 'headline');
+  equal(
+    text(page.querySelector('.hm-say')).includes('같은 길을 한 번 더'),
+    true,
+    'what to do',
+  );
+  equal(page.querySelector('.hm-gap'), null, 'nothing to compare yet');
+  page.remove();
+});
+
+await test('picking another day changes who I run against', async () => {
+  const page = createHomePage({
+    storage: memory([
+      madeUp(NOON - 14 * DAY, [300, 300]),
+      madeUp(NOON - 7 * DAY, [330, 360]),
+      madeUp(NOON, [360, 300]),
+    ]),
+  });
+  document.body.append(page);
+  await settle();
+  equal(
+    text(page.querySelector('h1')),
+    '지난 나를 앞질렀어요',
+    'against the run before',
+  );
+  // The newest and the one it runs against have no such button: the only one is the oldest day's.
+  page.querySelector<HTMLButtonElement>('.hm-day .hm-with')!.click();
+  await settle();
+  equal(
+    text(page.querySelector('h1')),
+    '지난 내가 더 빨랐어요',
+    'against the oldest, faster one',
+  );
+  page.remove();
+});
+
+document.querySelector('#results')!.textContent =
+  `${failed ? 'FAIL' : 'PASS'}\n${results.join('\n')}`;

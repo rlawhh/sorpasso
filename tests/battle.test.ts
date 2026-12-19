@@ -361,7 +361,7 @@ await test('a twin file from a friend joins the line-up and runs in the race', a
       [
         ...screen.element.querySelectorAll<HTMLElement>('.vs-table tbody th i'),
       ].map((dot) => dot.style.background),
-      ['rgb(164, 81, 63)', 'rgb(47, 125, 91)'],
+      ['rgb(255, 77, 46)', 'rgb(47, 125, 91)'],
       "my lane colour, and the colour of the twin's own shirt",
     );
   } finally {
