@@ -1,5 +1,10 @@
 import { openGroupScreen, spreadOut } from '../src/ui/versus/groupScreen';
-import { openPairScreen, lastPassing } from '../src/ui/versus/pairScreen';
+import {
+  brokenLine,
+  carried,
+  lastPassing,
+  openPairScreen,
+} from '../src/ui/versus/pairScreen';
 import {
   clockAt,
   finishedBefore,
@@ -70,9 +75,14 @@ await test('numbers: who is ahead by seconds and metres, and at the finish', () 
   equal(versus.names, ['오늘', '1월 13일'], 'newest first');
   equal([versus.same, Math.round(versus.total)], [true, 2000], 'course');
   equal(Math.round(leadAt(versus, 1, 1000)!), 30, 'last week leads at 1 km');
-  equal(Math.round(metresAhead(versus, 1, 360)), 83, 'that is 83 m');
+  equal(Math.round(metresAhead(versus, 1, 360)!), 83, 'that is 83 m');
   equal(finishedBefore(versus, 1), -30, 'and comes in 30 s later');
   equal(clockAt(versus, versus.total), 660, 'clock at the finish');
+  equal(
+    Math.round(clockAt(versus, 1000)),
+    330,
+    'when the first one is at 1 km',
+  );
   equal(
     versus.splits.map((own) => own.map(({ pace }) => Math.round(pace))),
     [
@@ -83,10 +93,84 @@ await test('numbers: who is ahead by seconds and metres, and at the finish', () 
   );
 });
 
-await test('after its finish a run goes on at its own average', () => {
-  const { runs } = readVersus([today, lastWeek], 12, NOON);
-  equal(Math.round(metresAt(runs[0], 660)), 2000, 'finish');
-  equal(Math.round(metresAt(runs[0], 693)), 2100, '33 s later');
+await test('after its finish a run stays at its finish, and has nothing to compare', () => {
+  const versus = readVersus([today, lastWeek], 12, NOON);
+  equal(Math.round(metresAt(versus.runs[0], 660)), 2000, 'finish');
+  equal(Math.round(metresAt(versus.runs[0], 693)), 2000, '33 s later');
+  equal(metresAhead(versus, 1, 691), null, 'last week has ended by then');
+});
+
+/** A made-up run in parts: `[second, metres]` each, north over the sea. Between two parts GPS was lost. */
+function inParts(
+  startMs: number,
+  ...parts: [number, number][][]
+): UploadedRecord {
+  const segments = parts.map((part) =>
+    part.map(([second, metres]) => ({
+      lat: 33 + metres / METRES_PER_DEGREE,
+      lng: 125.5,
+      timestampMs: startMs + second * 1000,
+      elevationMeters: null,
+    })),
+  );
+  return {
+    id: `in-parts-${startMs}`,
+    fileName: 'made-up.gpx',
+    startMs,
+    endMs: segments.at(-1)!.at(-1)!.timestampMs,
+    segments,
+  };
+}
+/** 100 m in 20 s, a point every second. */
+const whole = inParts(
+  NOON,
+  Array.from({ length: 21 }, (_, second): [number, number] => [
+    second,
+    second * 5,
+  ]),
+);
+/** The same 100 m, but GPS was lost from second 4 to second 16. */
+const broken = inParts(
+  NOON - DAY,
+  [
+    [0, 0],
+    [4, 20],
+  ],
+  [
+    [16, 80],
+    [20, 100],
+  ],
+);
+
+await test('where GPS was lost there is no number, only where each one was last seen', () => {
+  // Distance only counts where GPS saw it: the broken run has 20 m before the gap and 20 m after it.
+  const versus = readVersus([whole, broken], 12, NOON);
+  equal(Math.round(versus.total), 40, 'what both have');
+  equal(metresAhead(versus, 1, 10), null, 'in the gap');
+  equal(Math.round(metresAt(versus.runs[1], 10)), 20, 'drawn where it was');
+  equal(Math.round(metresAhead(versus, 1, 18)!), -60, 'after it');
+  equal(metresAhead(versus, 1, 21), null, 'after the end');
+});
+
+await test('a graph line stops where the lead is not known', () => {
+  equal(
+    brokenLine([[0, 0], [1, 1], null, [3, 3], [4, 4]]),
+    'M0.0 0.0L1.0 1.0M3.0 3.0L4.0 4.0',
+    'two pieces',
+  );
+  equal(
+    carried([null, 1, null, -2]),
+    [0, 1, 1, -2],
+    'who led, for asking only',
+  );
+});
+
+await test('the stage shows the moment the one in front is at a spot, so nobody has finished yet', () => {
+  const versus = readVersus([lastWeek, today], 12, NOON);
+  equal(Math.round(clockAt(versus, 1000)), 330, 'last week is at 1 km first');
+  equal(Math.round(metresAhead(versus, 1, 330)!), 83, 'today is 83 m back');
+  equal(clockAt(versus, versus.total), 660, 'the first one in ends it');
+  equal(Math.round(metresAhead(versus, 1, 660)!), -83, 'last week 83 m back');
 });
 
 await test('a longer course is cut into as many stretches as there is room for', () => {
@@ -152,7 +236,7 @@ await test('the screen opens with the result, and the graph goes back along the 
     for (let i = 0; i < 50; i++) press(plot, 'ArrowRight');
     equal(title(), '1월 13일이 30초 앞서요', 'half way');
     equal(
-      /^1\.00 km, (5:59|6:00)$/.test(text(element.querySelector('.vs-sub'))),
+      /^1\.00 km, (5:29|5:30)$/.test(text(element.querySelector('.vs-sub'))),
       true,
       'distance and clock',
     );
@@ -178,6 +262,33 @@ await test('different courses: the finishing times are not set against each othe
       [...element.querySelectorAll('.vs-win')].map(text),
       [`6'00"`, `5'00"`],
       'only the paces',
+    );
+  }));
+
+await test('in a GPS gap the screen shows a dash instead of a gap in metres', () =>
+  withScreen([whole, broken], async ({ element, ready }) => {
+    await ready;
+    const plot = element.querySelector('.plot')!;
+    const ruler = element.querySelector<HTMLElement>('.vs-gap')!;
+    press(plot, 'Home');
+    for (let i = 0; i < 25; i++) press(plot, 'ArrowRight');
+    equal(
+      [text(element.querySelector('.vs-title')), ruler.hidden],
+      ['나란히 달리고 있어요', true],
+      'side by side before the gap',
+    );
+    // 25 m: the whole run is there after 5 s, when the other one's GPS has been lost for a second.
+    for (let i = 0; i < 38; i++) press(plot, 'ArrowRight');
+    equal([text(ruler), ruler.hidden], ['—', false], 'no metres');
+    equal(
+      text(element.querySelectorAll('.vs-who')[1]).endsWith('GPS 끊김'),
+      true,
+      'whose GPS it was',
+    );
+    equal(
+      text(element.querySelector('.vs-title')),
+      '1월 20일이 12초 앞서요',
+      'the time at that distance is known',
     );
   }));
 
@@ -240,7 +351,7 @@ await test('three runs: a lane each, set against the newest', async () => {
     equal(title(), '1월 6일이 제일 앞서요', 'half way');
     equal(
       lanes().slice(1),
-      ['1월 13일83 m 앞', '1월 6일125 m 앞'],
+      ['1월 13일81 m 앞', '1월 6일111 m 앞'],
       'lanes half way',
     );
     equal(element.querySelectorAll('.plot-line').length, 3, 'lines');

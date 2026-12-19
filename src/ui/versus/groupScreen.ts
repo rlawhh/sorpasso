@@ -1,10 +1,15 @@
 import { openOverlay } from '../overlay';
-import { linePath, PLOT_HEIGHT, PLOT_WIDTH } from '../plot';
+import { PLOT_HEIGHT, PLOT_WIDTH } from '../plot';
 import { formatDuration, type UploadedRecord } from '../upload/records';
 import { formatKm } from '../upload/totals';
 import { hostStage } from './hostStage';
 import { createMiniMap } from './miniMap';
-import type { VersusOptions, VersusScreen } from './pairScreen';
+import {
+  brokenLine,
+  carried,
+  type VersusOptions,
+  type VersusScreen,
+} from './pairScreen';
 import { createPlayback } from './playback';
 import { DIFFERENT_COURSE, splitTable, tableColumns } from './splitTable';
 import { createTrack, SHIRTS } from './stage';
@@ -13,7 +18,9 @@ import {
   finishedBefore,
   leadCurve,
   metresAhead,
+  metresAt,
   readVersus,
+  seenAt,
 } from './versusData';
 import './versus.css';
 
@@ -29,6 +36,7 @@ const START_M = 20;
 /** Heights of the graph and of one name at the end of a line (pixels). */
 const GRAPH_PX = 104;
 const NAME_PX = 19;
+const NO_VALUE = '—';
 
 /**
  * Three or four records: one lane each, and a graph in which the newest run is the straight line and the others
@@ -41,14 +49,16 @@ export function openGroupScreen(
 ): VersusScreen {
   const versus = readVersus(records, tableColumns());
   const { runs, names, total, same } = versus;
+  // Null where a run passed without GPS: nothing is drawn or said there.
   const curves = runs.map((_, i) => leadCurve(versus, i, STEPS));
-  const all = curves.flat();
+  const all = curves.flat().filter((lead) => lead !== null);
   const high = Math.max(LEAST_REACH_S, ...all);
   const low = Math.min(-LEAST_REACH_S, ...all);
   const y = (seconds: number) => 6 + ((high - seconds) / (high - low)) * 88;
+  /** Metres everyone is ahead of the first one in the picture: where each was last seen at that moment. */
   const aheadAt = (metres: number) => {
     const clock = clockAt(versus, metres);
-    return runs.map((_, i) => metresAhead(versus, i, clock));
+    return runs.map((run) => metresAt(run, clock) - metresAt(runs[0], clock));
   };
   const widest = Math.max(
     ...curves[0].map((_, k) => {
@@ -94,15 +104,16 @@ export function openGroupScreen(
   // The newest run goes on last, so its line lies on top.
   find('.plot svg').innerHTML = curves
     .map((curve, i) => {
-      const line = curve.map((seconds, k): [number, number] => [
-        (k / STEPS) * PLOT_WIDTH,
-        y(seconds),
-      ]);
-      return `<path class="plot-line" style="stroke:${colours[i]}" d="${linePath(line)}" />`;
+      const line = curve.map((seconds, k): [number, number] | null =>
+        seconds === null ? null : [(k / STEPS) * PLOT_WIDTH, y(seconds)],
+      );
+      return `<path class="plot-line" style="stroke:${colours[i]}" d="${brokenLine(line)}" />`;
     })
     .reverse()
     .join('');
-  const ends = curves.map((curve) => (y(curve[STEPS]) / 100) * GRAPH_PX);
+  const ends = curves.map(
+    (curve) => (y(carried(curve)[STEPS]) / 100) * GRAPH_PX,
+  );
   find('.vs-ends').innerHTML = spreadOut(ends, NAME_PX, GRAPH_PX)
     .map(
       (top, i) =>
@@ -127,15 +138,19 @@ export function openGroupScreen(
     const ahead = aheadAt(metres);
     const atEnd = metres >= total;
     const finished = atEnd && same;
+    // What may be said: nothing for a run whose GPS is lost at that moment.
+    const measured = runs.map((_, i) => metresAhead(versus, i, clock));
     // In seconds: at the end by the finishing times, as the table shows them.
     const leads = runs.map((_, i) =>
       finished
         ? finishedBefore(versus, i)
-        : Math.round(curves[i][Math.round((metres / total) * STEPS)]),
+        : curves[i][Math.round((metres / total) * STEPS)],
     );
-    const rounded = ahead.map(Math.round);
-    const score = finished ? leads : rounded;
-    const best = Math.max(...score);
+    const whole = (value: number | null) =>
+      value === null ? null : Math.round(value);
+    const rounded = measured.map(whole);
+    const score = (finished ? leads : rounded).map(whole);
+    const best = Math.max(...score.map((value) => value ?? -Infinity));
     const leaders = names.filter((_, i) => score[i] === best);
     const top = score.indexOf(best);
     const text =
@@ -144,10 +159,13 @@ export function openGroupScreen(
         : leaders.length > 1
           ? `${leaders.join(', ')}이 ${finished ? '같이 제일 빨랐어요' : '나란히 앞서요'}`
           : `${names[top]}이 제일 ${finished ? '빨랐어요' : '앞서요'}`;
+    const behind = whole(leads[top]);
     find('.vs-title').textContent = text;
     find('.vs-sub').textContent =
       `${formatKm(metres)}, ${formatDuration(clock * 1000)}` +
-      (leads[top] > 0 ? `. ${names[0]}은 ${leads[top]}초 뒤예요` : '');
+      (behind !== null && behind > 0
+        ? `. ${names[0]}은 ${behind}초 뒤예요`
+        : '');
     find('.plot-cut').style.left = `${(metres / total) * 100}%`;
     find('.plot').setAttribute('aria-valuenow', String(Math.round(metres)));
     find('.plot').setAttribute(
@@ -155,11 +173,12 @@ export function openGroupScreen(
       `${formatKm(metres)}, ${text}`,
     );
     runs.forEach((run, i) => {
-      map?.move(i, run, metres + ahead[i]);
+      map?.move(i, run, metresAt(run, clock));
       lanes[i].lastElementChild!.textContent = laneText(
         i,
         rounded[i],
-        finished ? leads[i] : 0,
+        (finished && whole(leads[i])) || 0,
+        seenAt(run, clock) ? NO_VALUE : 'GPS 끊김',
       );
     });
     host.stage?.draw(ahead, playback.strides).forEach((top, i) => {
@@ -167,9 +186,15 @@ export function openGroupScreen(
     });
   }
 
-  function laneText(i: number, metres: number, secondsEarly: number): string {
+  function laneText(
+    i: number,
+    metres: number | null,
+    secondsEarly: number,
+    unknown: string,
+  ): string {
     if (i === 0) return '기준';
     if (secondsEarly > 0) return `${secondsEarly}초 먼저 도착`;
+    if (metres === null) return unknown;
     if (metres === 0) return '나란히';
     return `${Math.abs(metres)} m ${metres > 0 ? '앞' : '뒤'}`;
   }

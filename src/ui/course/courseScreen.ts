@@ -248,7 +248,12 @@ export function openCourseScreen(
     }
     heights = smoothHeights(points, found);
     slope = slopeAlong(points, heights);
-    const withHeights = kmSplits(points, heights);
+    // The table's own stretches (paces from the summary), with the rise the heights give each of them.
+    const rises = kmSplits(points, heights);
+    const withHeights = splits.map((split, i) => ({
+      ...split,
+      rise: rises[i]?.rise ?? null,
+    }));
     const cells = element.querySelectorAll('.cs-rise');
     withHeights.forEach(({ rise }, i) => {
       cells[i].textContent = signed(rise ?? 0);

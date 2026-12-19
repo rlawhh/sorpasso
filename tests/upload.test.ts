@@ -296,6 +296,25 @@ await test('totals follow #21: a GPS gap counts in the time, not in the pace', a
   equal(formatPace(null), '–', 'no pace');
 });
 
+await test('a gap shorter than a second is left out of the pace exactly', async () => {
+  // One point, then (in a new part of the track) 10 m in 0.2 s: 0.4 s in all, 0.2 s of them seen by GPS.
+  const at = (ms: number, metres: number) =>
+    `<trkpt lat="${33 + metres / (6_371_000 * (Math.PI / 180))}" lon="125.5"><time>${new Date(Date.UTC(2026, 0, 3, 0, 0, 0, ms)).toISOString()}</time></trkpt>`;
+  const { added } = await readRecordFiles(
+    [
+      gpxFile(
+        'short gap.gpx',
+        `<trk><trkseg>${at(0, 0)}</trkseg><trkseg>${at(200, 0)}${at(400, 10)}</trkseg></trk>`,
+      ),
+    ],
+    NONE,
+  );
+  const { metres, seconds, pace } = runTotals(added[0]);
+  equal(Math.round(metres), 10, 'distance');
+  equal(seconds, 0.4, 'time');
+  equal(Math.round(pace ?? NaN), 20, 'pace');
+});
+
 await test('a row shows the day, distance, pace and time', async () => {
   const panel = createUploadPanel();
   choose(panel, [seaRun('a.gpx', 720, 2)]);
@@ -305,6 +324,29 @@ await test('a row shows the day, distance, pace and time', async () => {
   equal(cell('.up-distance'), '2.00 km', 'distance');
   equal(cell('.up-pace'), `6'00"`, 'pace');
   equal(cell('.up-time'), '12:00', 'time');
+});
+
+await test('a record that never moved cannot be compared, and the screen says why', async () => {
+  const panel = createUploadPanel();
+  document.body.append(panel);
+  choose(panel, [
+    seaRun('run.gpx', 60, 2),
+    gpxFile('spot.gpx', track('2026-01-01T00:00:00Z')),
+  ]);
+  await whenRead(panel);
+  const button = panel.querySelector<HTMLButtonElement>('.up-start')!;
+  const [run, spot] = panel.querySelectorAll<HTMLInputElement>('.up-box');
+  run.click();
+  spot.click();
+  equal(button.disabled, true, 'nothing to compare over 0 m');
+  equal(
+    panel.querySelector('.up-count')!.textContent,
+    '움직인 거리가 없는 기록은 비교할 수 없어요.',
+    'why',
+  );
+  spot.click();
+  equal(button.disabled, false, 'the run alone is fine');
+  panel.remove();
 });
 
 await test('the button says what the picks will do, and a fifth pick is off', async () => {

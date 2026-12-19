@@ -1,11 +1,12 @@
 import type { UploadedRecord } from '../upload/records';
 import { normalizeGpx } from '../../align/normalizeGpx';
+import { summarizeGpx } from '../../align/summarizeGpx';
 import { runTotals, type RunTotals } from '../upload/totals';
 import {
   coursePoints,
-  kmSplits,
   paceAlong,
   STEP_M,
+  summarySplits,
   type CoursePoint,
   type Split,
 } from './courseProfile';
@@ -22,15 +23,16 @@ export interface Run extends RunTotals {
 }
 
 export function readRun(record: UploadedRecord): Run {
-  const track = normalizeGpx({ name: null, segments: record.segments });
-  const points = coursePoints(track.samples);
+  const raw = { name: record.fileName, segments: record.segments };
+  const track = normalizeGpx(raw);
+  const points = coursePoints(track.samples, track.durationSeconds);
   return {
     ...runTotals(record),
     record,
     track,
     points,
     paces: paceAlong(points),
-    splits: kmSplits(points, null),
+    splits: summarySplits(points, null, summarizeGpx(raw).splits),
   };
 }
 
