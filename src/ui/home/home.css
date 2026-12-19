@@ -1043,6 +1043,47 @@ path.hm-grid {
   pointer-events: none;
 }
 
+/* My twin: which record's it is. */
+.hm-whose {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 18px;
+}
+
+.hm-whose button {
+  display: grid;
+  justify-items: start;
+  min-width: 112px;
+  padding: 10px 16px;
+  border-radius: 16px;
+  box-shadow: inset 0 0 0 1.5px var(--rule);
+  color: var(--mist);
+  font-size: 13px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background-color 0.15s,
+    color 0.15s;
+}
+
+.hm-whose b {
+  color: #fff;
+  font-size: 15.5px;
+  font-weight: 750;
+}
+
+.hm-whose [aria-pressed='true'] {
+  background: #fff;
+  box-shadow: none;
+  color: #55555c;
+}
+
+.hm-whose [aria-pressed='true'] b {
+  color: var(--night);
+}
+
 /* A narrow window: the rail goes back to where an app has it, at the bottom. */
 @media (max-width: 1000px) {
   .home {

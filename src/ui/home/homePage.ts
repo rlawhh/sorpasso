@@ -49,7 +49,7 @@ export interface HomeOptions {
   records?(): HTMLElement;
   /** Make a twin file of a run, on a sheet. Not asked when `twin` is given. */
   onTwin?(run: RecordRun): void;
-  /** Makes the screen of my twin for a run, shown inside the app under its tab. Asked once for a run. */
+  /** Makes the screen of the twin of a run, shown inside the app under its tab: every record has its own. Asked once for a run. */
   twin?(run: RecordRun): HTMLElement;
 }
 
@@ -164,8 +164,9 @@ export function createHomePage(options: HomeOptions = {}): HTMLElement {
   let view: 'home' | 'run' | 'battle' | 'records' | 'me' = 'home';
   /** The battle line-up, made once so the people entered stay while other screens are looked at. */
   let lineup: HTMLElement | null = null;
-  /** My twin's screen, and the run it was made for. */
-  let twin: { of: string; screen: HTMLElement } | null = null;
+  /** The twin screens made so far, by the record they are for, and the record whose twin is shown. */
+  const twins = new Map<string, HTMLElement>();
+  let twinOf: string | null = null;
   const runs = new Map<string, RecordRun>();
   const runOf = (record: UploadedRecord) => {
     if (!runs.has(record.id)) runs.set(record.id, readRun(record));
@@ -233,7 +234,7 @@ export function createHomePage(options: HomeOptions = {}): HTMLElement {
     <nav class="hm-rail" aria-label="화면">
       <span class="hm-logo" aria-label="Sorpasso">${ICON_MARK}</span>
       <button type="button" class="hm-tab hm-to-home" aria-current="page">${icon('M4 11l8-7 8 7v9H4z M10 20v-6h4v6')}홈</button>
-      ${some ? `<button type="button" class="hm-tab hm-to-run">${icon('M8 6h12 M8 12h12 M8 18h12 M4 6h.01 M4 12h.01 M4 18h.01')}기록</button>` : ''}
+      ${some ? `<button type="button" class="hm-tab hm-to-records">${icon('M8 6h12 M8 12h12 M8 18h12 M4 6h.01 M4 12h.01 M4 18h.01')}기록</button>` : ''}
       <button type="button" class="hm-tab hm-battle hm-to-battle">${icon('M5 21V4 M5 4h11l-2 4 2 4H5')}대결</button>
       ${some ? `<button type="button" class="hm-tab hm-twin hm-to-me">${icon('M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8z M4 21c1-4 4.5-6 8-6s7 2 8 6')}내 분신</button>` : ''}
       <label class="hm-upload hm-add" aria-label="기록 올리기">${icon('M12 5v14M5 12h14')}
@@ -482,8 +483,8 @@ export function createHomePage(options: HomeOptions = {}): HTMLElement {
       page.querySelectorAll('.hm-rail .hm-tab').forEach((tab) =>
         tab.toggleAttribute(
           'aria-current',
-          // The list of all records belongs to the records tab.
-          tab.classList.contains(`hm-to-${to === 'records' ? 'run' : to}`),
+          // One run played against another is still a matter of records.
+          tab.classList.contains(`hm-to-${to === 'run' ? 'records' : to}`),
         ),
       );
       if (to === 'battle') {
@@ -493,10 +494,7 @@ export function createHomePage(options: HomeOptions = {}): HTMLElement {
         const list = options.records?.();
         if (list) shown.replaceChildren(list);
       } else if (to === 'me') {
-        if (newest && options.twin && twin?.of !== newest.record.id)
-          twin = { of: newest.record.id, screen: options.twin(newest) };
-        if (twin && twin.screen.parentElement !== shown)
-          shown.replaceChildren(twin.screen);
+        showTwin(shown);
       } else {
         const slot = shown.querySelector('.hm-slot');
         const stage = page.querySelector('.hm-stage');
@@ -522,6 +520,34 @@ export function createHomePage(options: HomeOptions = {}): HTMLElement {
     const pictured = Math.min((said?.passed ?? 0.4) + 0.06, 1);
     on('.hm-to-home', () => go('home'));
     on('.hm-to-run', () => go('run'));
+    // The tab is the list of everything I ran; without a list to show, the newest run.
+    on('.hm-to-records', () => go(options.records ? 'records' : 'run'));
+    /** Every record has a twin of its own: the records to choose from, newest first, and the twin of the one chosen. */
+    const showTwin = (shown: HTMLElement): void => {
+      if (!options.twin || all.length === 0) return;
+      const whose = [...all].sort(
+        (a, b) => b.record.startMs - a.record.startMs,
+      );
+      const run = whose.find(({ record }) => record.id === twinOf) ?? whose[0];
+      if (!twins.has(run.record.id))
+        twins.set(run.record.id, options.twin(run));
+      const choice = document.createElement('div');
+      choice.className = 'hm-whose';
+      choice.setAttribute('role', 'group');
+      choice.setAttribute('aria-label', '어느 기록의 분신인지');
+      for (const other of whose) {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.setAttribute('aria-pressed', String(other === run));
+        button.innerHTML = `<b>${formatDay(other.record.startMs)}</b>${formatKm(other.metres)}`;
+        button.addEventListener('click', () => {
+          twinOf = other.record.id;
+          showTwin(shown);
+        });
+        choice.append(button);
+      }
+      shown.replaceChildren(choice, twins.get(run.record.id)!);
+    };
     on('.hm-pick', () =>
       options.records ? go('records') : options.onPick?.(),
     );

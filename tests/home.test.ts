@@ -294,7 +294,11 @@ await test('the twin tab shows the twin of my newest run inside the app', async 
   await settle();
   page.querySelector<HTMLElement>('.hm-rail .hm-to-me')!.click();
   const me = page.querySelector<HTMLElement>('.hm-me')!;
-  equal([me.hidden, text(me)], [false, '분신'], 'my twin is shown');
+  equal(
+    [me.hidden, text(me.lastElementChild)],
+    [false, '분신'],
+    'my twin is shown',
+  );
   equal(
     page.querySelector('.hm-rail [aria-current]')?.textContent?.trim(),
     '내 분신',
@@ -303,6 +307,58 @@ await test('the twin tab shows the twin of my newest run inside the app', async 
   page.querySelector<HTMLElement>('.hm-to-home')!.click();
   page.querySelector<HTMLElement>('.hm-rail .hm-to-me')!.click();
   equal(asked, [newest.id], 'made once, for the newest run');
+  // Every record has a twin of its own: the tab offers them all, newest first.
+  const whose = () => [
+    ...me.querySelectorAll<HTMLButtonElement>('.hm-whose button'),
+  ];
+  equal(
+    whose().map((button) => button.getAttribute('aria-pressed')),
+    ['true', 'false'],
+    'the newest is the one shown',
+  );
+  whose()[1].click();
+  equal(asked, [newest.id, older.id], 'the twin of the other record');
+  equal(
+    whose().map((button) => button.getAttribute('aria-pressed')),
+    ['false', 'true'],
+    'and it is marked',
+  );
+  page.remove();
+});
+
+await test('the records tab lists all my records; the replay is not what it opens', async () => {
+  const page = createHomePage({
+    storage: memory([
+      madeUp(NOON, [360, 300]),
+      madeUp(NOON - 7 * DAY, [330, 360]),
+    ]),
+    records: () => {
+      const list = document.createElement('section');
+      list.textContent = '전체 기록';
+      return list;
+    },
+  });
+  document.body.append(page);
+  await settle();
+  page.querySelector<HTMLElement>('.hm-rail .hm-to-records')!.click();
+  equal(
+    [
+      page.querySelector<HTMLElement>('.hm-records')!.hidden,
+      page.querySelector<HTMLElement>('.hm-run')!.hidden,
+    ],
+    [false, true],
+    'the list, not the replay',
+  );
+  // The replay against my past self is asked for where the comparison is: on the home card.
+  page.querySelector<HTMLElement>('.hm-to-home')!.click();
+  await settle();
+  page.querySelector<HTMLElement>('.hm-home .hm-go')!.click();
+  equal(page.querySelector<HTMLElement>('.hm-run')!.hidden, false, 'replay');
+  equal(
+    page.querySelector('.hm-rail [aria-current]')?.textContent?.trim(),
+    '기록',
+    'still under records',
+  );
   page.remove();
 });
 
