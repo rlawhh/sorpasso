@@ -1,10 +1,15 @@
 import { openOverlay } from '../overlay';
-import { linePath, PLOT_HEIGHT, PLOT_WIDTH } from '../plot';
+import { PLOT_HEIGHT, PLOT_WIDTH } from '../plot';
 import { formatDuration, type UploadedRecord } from '../upload/records';
 import { formatKm } from '../upload/totals';
 import { hostStage } from './hostStage';
 import { createMiniMap } from './miniMap';
-import type { VersusOptions, VersusScreen } from './pairScreen';
+import {
+  brokenLine,
+  carried,
+  type VersusOptions,
+  type VersusScreen,
+} from './pairScreen';
 import { createPlayback } from './playback';
 import { DIFFERENT_COURSE, splitTable, tableColumns } from './splitTable';
 import type { Runner } from '../../twin/runner';
@@ -14,7 +19,9 @@ import {
   finishedBefore,
   leadCurve,
   metresAhead,
+  metresAt,
   readVersus,
+  seenAt,
   type Versus,
 } from './versusData';
 import './versus.css';
@@ -33,6 +40,7 @@ const START_M = 20;
 /** Heights of the graph and of one name at the end of a line (pixels). */
 const GRAPH_PX = 104;
 const NAME_PX = 19;
+const NO_VALUE = '—';
 
 /** What a race shows at one spot of the course. Everyone is set against the first runner. */
 export interface RaceMoment {
@@ -42,10 +50,14 @@ export interface RaceMoment {
   atEnd: boolean;
   /** At the end of a course everyone ran: the finishing times count. */
   finished: boolean;
-  /** Whole metres each one is ahead of the first runner. */
-  metres: number[];
-  /** Whole seconds each one is ahead of the first runner. */
-  seconds: number[];
+  /** Metres each one is ahead of the first runner at this moment; null for one whose GPS is lost just then. */
+  metres: (number | null)[];
+  /** Seconds each one is ahead of the first runner: at this spot, or by the finishing times once those count. Null where it isn't known. */
+  seconds: (number | null)[];
+  /** The same in whole numbers, as they are shown; the finishing times as the table rounds them. */
+  whole: { metres: (number | null)[]; seconds: (number | null)[] };
+  /** Whose GPS is lost at this moment. */
+  lost: boolean[];
 }
 
 /** The words of a race screen, and who runs on it. */
@@ -59,9 +71,13 @@ export interface RaceVoice {
   cast?: (lane: number) => Promise<Runner>;
 }
 
-/** By seconds once the finishing times count, by metres before. */
+/** By seconds once the finishing times count, by metres before; to the fraction, so only a real tie is one. */
 export const raceScore = ({ finished, seconds, metres }: RaceMoment) =>
   finished ? seconds : metres;
+
+/** Said under a runner there is no number for. */
+export const unknownPlace = ({ lost }: RaceMoment, i: number) =>
+  lost[i] ? 'GPS 끊김' : NO_VALUE;
 
 /** My own runs: the newest is the one the others are measured by, and nobody gets a place. */
 const OWN_RUNS: RaceVoice = {
@@ -69,26 +85,36 @@ const OWN_RUNS: RaceVoice = {
   title(moment) {
     const { names, starting, finished } = moment;
     if (starting) return '다 같이 출발해요';
-    const score = raceScore(moment);
-    const best = Math.max(...score);
+    const score = shownScore(moment);
+    const best = Math.max(...score.map((value) => value ?? -Infinity));
     const leaders = names.filter((_, i) => score[i] === best);
     return leaders.length > 1
       ? `${leaders.join(', ')}이 ${finished ? '같이 제일 빨랐어요' : '나란히 앞서요'}`
       : `${leaders[0]}이 제일 ${finished ? '빨랐어요' : '앞서요'}`;
   },
   aside(moment) {
-    const lead = moment.seconds[topOf(raceScore(moment))];
-    return lead > 0 ? `. ${moment.names[0]}은 ${lead}초 뒤예요` : '';
+    const lead = moment.whole.seconds[topOf(shownScore(moment))];
+    return lead !== null && lead > 0
+      ? `. ${moment.names[0]}은 ${lead}초 뒤예요`
+      : '';
   },
-  lane(i, { finished, metres, seconds }) {
+  lane(i, moment) {
+    const { metres, seconds } = moment.whole;
     if (i === 0) return '기준';
-    if (finished && seconds[i] > 0) return `${seconds[i]}초 먼저 도착`;
+    const early = moment.finished ? (seconds[i] ?? 0) : 0;
+    if (early > 0) return `${early}초 먼저 도착`;
+    if (metres[i] === null) return unknownPlace(moment, i);
     if (metres[i] === 0) return '나란히';
     return `${Math.abs(metres[i])} m ${metres[i] > 0 ? '앞' : '뒤'}`;
   },
 };
 
-const topOf = (score: readonly number[]) => score.indexOf(Math.max(...score));
+/** For my own runs the whole numbers decide, the way they are shown: two that show the same are level. */
+const shownScore = ({ finished, whole }: RaceMoment) =>
+  finished ? whole.seconds : whole.metres;
+
+const topOf = (score: readonly (number | null)[]) =>
+  score.indexOf(Math.max(...score.map((value) => value ?? -Infinity)));
 
 /**
  * Three or four records: one lane each, and a graph in which the newest run is the straight line and the others
@@ -110,14 +136,16 @@ export function openRace(
   { backTo = '기록 고르기', onClose }: VersusOptions = {},
 ): VersusScreen {
   const { runs, names, total, same } = versus;
+  // Null where a run passed without GPS: nothing is drawn or said there.
   const curves = runs.map((_, i) => leadCurve(versus, i, STEPS));
-  const all = curves.flat();
+  const all = curves.flat().filter((lead) => lead !== null);
   const high = Math.max(LEAST_REACH_S, ...all);
   const low = Math.min(-LEAST_REACH_S, ...all);
   const y = (seconds: number) => 6 + ((high - seconds) / (high - low)) * 88;
+  /** Metres everyone is ahead of the first one in the picture: where each was last seen at that moment. */
   const aheadAt = (metres: number) => {
     const clock = clockAt(versus, metres);
-    return runs.map((_, i) => metresAhead(versus, i, clock));
+    return runs.map((run) => metresAt(run, clock) - metresAt(runs[0], clock));
   };
   const widest = Math.max(
     ...curves[0].map((_, k) => {
@@ -163,15 +191,16 @@ export function openRace(
   // The newest run goes on last, so its line lies on top.
   find('.plot svg').innerHTML = curves
     .map((curve, i) => {
-      const line = curve.map((seconds, k): [number, number] => [
-        (k / STEPS) * PLOT_WIDTH,
-        y(seconds),
-      ]);
-      return `<path class="plot-line" style="stroke:${colours[i]}" d="${linePath(line)}" />`;
+      const line = curve.map((seconds, k): [number, number] | null =>
+        seconds === null ? null : [(k / STEPS) * PLOT_WIDTH, y(seconds)],
+      );
+      return `<path class="plot-line" style="stroke:${colours[i]}" d="${brokenLine(line)}" />`;
     })
     .reverse()
     .join('');
-  const ends = curves.map((curve) => (y(curve[STEPS]) / 100) * GRAPH_PX);
+  const ends = curves.map(
+    (curve) => (y(carried(curve)[STEPS]) / 100) * GRAPH_PX,
+  );
   find('.vs-ends').innerHTML = spreadOut(ends, NAME_PX, GRAPH_PX)
     .map(
       (top, i) =>
@@ -196,18 +225,30 @@ export function openRace(
     const ahead = aheadAt(metres);
     const atEnd = metres >= total;
     const finished = atEnd && same;
+    const whole = (value: number | null) =>
+      value === null ? null : Math.round(value);
+    // What may be said in metres: nothing for a run whose GPS is lost at that moment.
+    const measured = runs.map((_, i) => metresAhead(versus, i, clock));
+    const leads = runs.map(
+      (_, i) => curves[i][Math.round((metres / total) * STEPS)],
+    );
     const moment: RaceMoment = {
       names,
       starting: metres < START_M,
       atEnd,
       finished,
-      metres: ahead.map(Math.round),
-      // At the end by the finishing times, as the table shows them.
-      seconds: runs.map((_, i) =>
-        finished
-          ? finishedBefore(versus, i)
-          : Math.round(curves[i][Math.round((metres / total) * STEPS)]),
-      ),
+      metres: measured,
+      seconds: finished
+        ? runs.map(({ seconds }) => runs[0].seconds - seconds)
+        : leads,
+      whole: {
+        metres: measured.map(whole),
+        // At the end by the finishing times, as the table shows them.
+        seconds: finished
+          ? runs.map((_, i) => finishedBefore(versus, i))
+          : leads.map(whole),
+      },
+      lost: runs.map((run) => !seenAt(run, clock)),
     };
     const text = voice.title(moment, formatKm(metres));
     find('.vs-title').textContent = text;
@@ -221,7 +262,7 @@ export function openRace(
       `${formatKm(metres)}, ${text}`,
     );
     runs.forEach((run, i) => {
-      map?.move(i, run, metres + ahead[i]);
+      map?.move(i, run, metresAt(run, clock));
       lanes[i].lastElementChild!.textContent = voice.lane(i, moment);
     });
     host.stage?.draw(ahead, playback.strides).forEach((top, i) => {

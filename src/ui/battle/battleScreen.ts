@@ -1,7 +1,12 @@
 import type { KenneyCharacter } from '../../outfit/kenneyOutfit';
 import { loadMini } from '../../twin/miniRunner';
 import type { UploadedRecord } from '../upload/records';
-import { openRace, raceScore, type RaceVoice } from '../versus/groupScreen';
+import {
+  openRace,
+  raceScore,
+  unknownPlace,
+  type RaceVoice,
+} from '../versus/groupScreen';
 import type { VersusOptions, VersusScreen } from '../versus/pairScreen';
 import { tableColumns } from '../versus/splitTable';
 import { SHIRTS } from '../versus/stage';
@@ -38,9 +43,23 @@ export function cleanName(name: string, lane: number): string {
   return clean || defaultName(lane);
 }
 
-/** Places, 1 for the highest score. Equal scores share a place, and the next one is skipped. */
-export function ranks(score: readonly number[]): number[] {
-  return score.map((own) => 1 + score.filter((other) => other > own).length);
+/**
+ * Places, 1 for the highest score. Only scores that are really equal share a place, and the next one is skipped.
+ * Someone without a score (GPS lost just then) has no place: 0.
+ */
+export function ranks(score: readonly (number | null)[]): number[] {
+  return score.map((own) =>
+    own === null
+      ? 0
+      : 1 + score.filter((other) => other !== null && other > own).length,
+  );
+}
+
+/** How far behind, as it is shown: whole numbers, but tenths under a second so that "2등 · 0초 뒤" never appears. */
+function behindText(behind: number, inSeconds: boolean): string {
+  if (!inSeconds)
+    return behind < 0.5 ? '바로 뒤' : `${Math.round(behind)} m 뒤`;
+  return `${behind < 1 ? behind.toFixed(1) : Math.round(behind)}초 뒤`;
 }
 
 /** A battle: everyone has a place, and what is said is how far behind the first one they are. */
@@ -51,6 +70,7 @@ const BATTLE: RaceVoice = {
     if (starting) return '다 같이 출발해요';
     const place = ranks(raceScore(moment));
     const first = names.filter((_, i) => place[i] === 1);
+    if (first.length === 0) return 'GPS가 끊긴 곳이라 순위를 알 수 없어요';
     if (first.length > 1) return `${first.join('·')}, 나란히 1등이에요`;
     if (finished) return `${first[0]}, 1등으로 들어왔어요`;
     // Different courses end where the shortest one does: nobody has "come in" there.
@@ -62,11 +82,13 @@ const BATTLE: RaceVoice = {
   lane(i, moment) {
     if (moment.starting) return '출발';
     const score = raceScore(moment);
+    const own = score[i];
+    if (own === null) return unknownPlace(moment, i);
     const place = ranks(score)[i];
-    const behind = Math.max(...score) - score[i];
+    const best = Math.max(...score.map((value) => value ?? -Infinity));
     return place === 1
       ? '1등'
-      : `${place}등 · ${behind}${moment.finished ? '초' : ' m'} 뒤`;
+      : `${place}등 · ${behindText(best - own, moment.finished)}`;
   },
   cast: (lane) =>
     loadMini({

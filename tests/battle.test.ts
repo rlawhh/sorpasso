@@ -69,6 +69,8 @@ const JIHO = { name: '지호', record: madeUp(NOON - 14 * DAY, [320, 320]) };
 
 await test('ranks: the highest score is first, and a tie shares its place', () => {
   equal(ranks([5, 12, 12, -3]), [3, 1, 1, 4], 'ranks');
+  equal(ranks([0, 0.8]), [2, 1], 'less than a second apart is not a tie');
+  equal(ranks([3, null, 7]), [2, 0, 1], 'no place without a number');
 });
 
 await test('a name is kept short and can never be markup', () => {
@@ -113,7 +115,7 @@ await test('three people: everyone keeps the order they came in, with a place', 
     equal(title(), '지호, 1등으로 달리고 있어요', 'half way');
     equal(
       lanes(),
-      ['나3등 · 125 m 뒤', '민수2등 · 42 m 뒤', '지호1등'],
+      ['나3등 · 111 m 뒤', '민수2등 · 30 m 뒤', '지호1등'],
       'places half way',
     );
     equal(text(element.querySelector('.vs-ahead')), '나보다 앞', 'graph');
@@ -136,6 +138,48 @@ await test('two people on different courses race over the distance both ran', ()
         ),
         true,
         'the friend without a name',
+      );
+    },
+  ));
+
+/** A made-up 50 m along a line that ends between two seconds. Not anyone's real run. */
+function sprint(startMs: number, seconds: number): UploadedRecord {
+  const spots: [number, number][] = [
+    [0, 0],
+    [5, 25],
+    [seconds, 50],
+  ];
+  const points = spots.map(([second, metres]) => ({
+    lat: 33 + metres / METRES_PER_DEGREE,
+    lng: 125.5,
+    timestampMs: startMs + second * 1000,
+    elevationMeters: null,
+  }));
+  return {
+    id: `sprint-${startMs}`,
+    fileName: 'made-up.gpx',
+    startMs,
+    endMs: points[2].timestampMs,
+    segments: [points],
+  };
+}
+
+await test('finishing less than a second apart is first and second, not a tie', () =>
+  withBattle(
+    [
+      { name: '느린', record: sprint(NOON, 10.9) },
+      { name: '빠른', record: sprint(NOON - DAY, 10.1) },
+    ],
+    ({ element }) => {
+      equal(
+        text(element.querySelector('.vs-title')),
+        '빠른, 1등으로 들어왔어요',
+        'title',
+      );
+      equal(
+        [...element.querySelectorAll('.vs-lane')].map(text),
+        ['느린2등 · 0.8초 뒤', '빠른1등'],
+        'places',
       );
     },
   ));
