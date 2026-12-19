@@ -800,6 +800,46 @@ await test('the twin screen: every character, three colours, what the file gives
   equal(saved, ['sorpasso-twin-2026-01-20.json'], 'the file, named by its day');
 });
 
+await test('the twin of a record is kept: the screen shows it again, and it is how that record stands in a battle', () => {
+  const id = ME.record.id;
+  const pick = {
+    character: 'male-b',
+    shirt: '#123456',
+    bottom: '#234567',
+    shoes: '#345678',
+  };
+  try {
+    const first = createTwinPanel(readRun(ME.record), '2026-01-20', id);
+    document.body.append(first);
+    const set = (name: string, value: string) => {
+      const input = first.querySelector<HTMLInputElement>(
+        name === 'character'
+          ? `input[name="character"][value="${value}"]`
+          : `input[name="${name}"]`,
+      )!;
+      if (name === 'character') input.checked = true;
+      else input.value = value;
+      input.dispatchEvent(new Event('change', { bubbles: true }));
+    };
+    for (const [name, value] of Object.entries(pick)) set(name, value);
+    first.remove();
+    const again = createTwinPanel(readRun(ME.record), '2026-01-20', id);
+    equal(
+      Object.fromEntries(new FormData(again.querySelector('form')!)),
+      pick,
+      'what was picked is there again',
+    );
+    equal(lookOf(ME, 0), pick, 'and it is what runs in a battle');
+    equal(
+      lookOf({ name: '', record: MINSU.record }, 1).character,
+      'female-a',
+      'a record nothing was picked for keeps the look of its lane',
+    );
+  } finally {
+    localStorage.removeItem(`sorpasso.look.${id}`);
+  }
+});
+
 await test('the podium order: by the finishing times, the fastest first', () => {
   const places = standings([ME, MINSU, JIHO]);
   equal(

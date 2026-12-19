@@ -1,3 +1,4 @@
+import { readLook } from './looks';
 import type { KenneyCharacter } from '../../outfit/kenneyOutfit';
 import type { TwinFile } from '../../parse/twinFile';
 import type { MiniLook } from '../../twin/miniRunner';
@@ -28,8 +29,14 @@ export const entrantRun = (entrant: Entrant): Run =>
 
 /** Who stands in an entrant's lane: a twin as its file says, anyone else in the colour of the lane. */
 export function lookOf(entrant: Entrant, lane: number): MiniLook {
+  // My own record runs as the twin I picked for it, when I did.
   if (!('twin' in entrant))
-    return { character: CAST[lane], shirt: SHIRTS[lane] };
+    return (
+      readLook(entrant.record.id) ?? {
+        character: CAST[lane],
+        shirt: SHIRTS[lane],
+      }
+    );
   const { characterId, outfit, accessory } = entrant.twin;
   return {
     character: characterId,

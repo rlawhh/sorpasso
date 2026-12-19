@@ -61,6 +61,7 @@ function showStartScreen(): void {
       createTwinPanel(
         run,
         new Date(run.record.startMs).toISOString().slice(0, 10),
+        run.record.id,
       ),
   });
   keepDropsOut(home);

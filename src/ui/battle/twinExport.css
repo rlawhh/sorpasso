@@ -132,7 +132,7 @@
   display: grid;
   grid-template:
     'head head' auto
-    'stage form' minmax(520px, calc(100svh - 190px)) / minmax(0, 1fr) 440px;
+    'stage form' minmax(520px, calc(100svh - 262px)) / minmax(0, 1fr) 440px;
   gap: 0 16px;
 }
 
@@ -190,4 +190,11 @@
     height: 360px;
     margin-bottom: 16px;
   }
+}
+
+.twin-note {
+  margin: 10px 0 0;
+  color: var(--sub);
+  font-size: 13px;
+  text-align: center;
 }

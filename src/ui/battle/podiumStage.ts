@@ -168,7 +168,9 @@ export function showCast(
     shown = { stage, canvas };
     box.classList.add('vs-ready');
     const draw = (now: number): void => {
-      onDraw?.(stage.draw(still ? 0.3 : now / 1000));
+      // Drawn whether or not anyone asks where they stand.
+      const spots = stage.draw(still ? 0.3 : now / 1000);
+      onDraw?.(spots);
       if (!still) frame = requestAnimationFrame(draw);
     };
     draw(performance.now());

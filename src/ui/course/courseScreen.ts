@@ -338,6 +338,7 @@ export function openCourseScreen(
       element,
       run,
       `${day.getFullYear()}-${two(day.getMonth() + 1)}-${two(day.getDate())}`,
+      record.id,
     );
   });
   element
