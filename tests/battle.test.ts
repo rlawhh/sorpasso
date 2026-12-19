@@ -8,7 +8,11 @@ import { standings, standingsOf } from '../src/ui/battle/podiumScreen';
 import { normalizeGpx } from '../src/align/normalizeGpx';
 import { parseTwinFile, serializeTwinFile } from '../src/parse/twinFile';
 import { createLineupPanel } from '../src/ui/battle/lineupPanel';
-import { openTwinExport, twinFileOf } from '../src/ui/battle/twinExport';
+import {
+  createTwinPanel,
+  openTwinExport,
+  twinFileOf,
+} from '../src/ui/battle/twinExport';
 import { readRun, trackRun } from '../src/ui/course/run';
 import { secondsAt, setAgainst } from '../src/ui/versus/versusData';
 import type { Entrant } from '../src/ui/battle/battleScreen';
@@ -687,6 +691,42 @@ await test('the twin file takes the trousers and shoes I choose too', async () =
     null,
     'the sheet is gone',
   );
+});
+
+await test('the twin screen: every character, three colours, what the file gives away, and the file itself', () => {
+  const panel = createTwinPanel(readRun(ME.record), '2026-01-20');
+  const characters = [
+    ...panel.querySelectorAll<HTMLInputElement>('input[name="character"]'),
+  ];
+  equal(characters.length, 13, 'every character can be picked');
+  equal(characters.filter(({ checked }) => checked).length, 1, 'one is');
+  equal(
+    [...panel.querySelectorAll<HTMLInputElement>('input[type="color"]')].map(
+      ({ name }) => name,
+    ),
+    ['shirt', 'bottom', 'shoes'],
+    'a colour to pick for each',
+  );
+  equal(
+    text(panel).includes('달린 길의 위치가 그대로 들어가요'),
+    true,
+    'it says what the file gives away',
+  );
+  // The browser is handed a link to save; here the link is caught before it is followed.
+  const saved: string[] = [];
+  const click = HTMLAnchorElement.prototype.click;
+  HTMLAnchorElement.prototype.click = function () {
+    saved.push(this.download);
+  };
+  // A form submits only while it is on the page.
+  document.body.append(panel);
+  try {
+    panel.querySelector('form')!.requestSubmit();
+  } finally {
+    HTMLAnchorElement.prototype.click = click;
+    panel.remove();
+  }
+  equal(saved, ['sorpasso-twin-2026-01-20.json'], 'the file, named by its day');
 });
 
 await test('the podium order: by the finishing times, the fastest first', () => {

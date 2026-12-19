@@ -239,6 +239,73 @@ await test('the battle tab opens the line-up inside the app, and home leads back
   page.remove();
 });
 
+await test('picking records opens the list inside the app, made anew each time, and home reads the store again after it', async () => {
+  const [newest, older] = [
+    madeUp(NOON, [360, 300]),
+    madeUp(NOON - 7 * DAY, [330, 360]),
+  ];
+  const store = memory([newest, older]);
+  let made = 0;
+  const page = createHomePage({
+    storage: store,
+    records: () => {
+      const list = document.createElement('section');
+      list.textContent = `목록 ${++made}`;
+      return list;
+    },
+  });
+  document.body.append(page);
+  await settle();
+  equal(page.querySelectorAll('.hm-day').length, 2, 'two days at first');
+  page.querySelector<HTMLElement>('.hm-pick')!.click();
+  const list = () => page.querySelector<HTMLElement>('.hm-records')!;
+  equal([list().hidden, text(list())], [false, '목록 1'], 'the list is shown');
+  equal(
+    page.querySelector('.hm-rail [aria-current]')?.textContent?.trim(),
+    '기록',
+    'it belongs to the records tab',
+  );
+  // A record is thrown away on that screen: home must not go on showing it.
+  await store.deleteRun(older.id);
+  page.querySelector<HTMLElement>('.hm-to-home')!.click();
+  await settle();
+  equal(page.querySelectorAll('.hm-day').length, 1, 'home follows the store');
+  page.querySelector<HTMLElement>('.hm-pick')!.click();
+  equal(text(list()), '목록 2', 'a list made anew, with what is kept now');
+  page.remove();
+});
+
+await test('the twin tab shows the twin of my newest run inside the app', async () => {
+  const [newest, older] = [
+    madeUp(NOON, [360, 300]),
+    madeUp(NOON - 7 * DAY, [330, 360]),
+  ];
+  const asked: string[] = [];
+  const page = createHomePage({
+    storage: memory([older, newest]),
+    twin: (run) => {
+      asked.push(run.record.id);
+      const made = document.createElement('section');
+      made.textContent = '분신';
+      return made;
+    },
+  });
+  document.body.append(page);
+  await settle();
+  page.querySelector<HTMLElement>('.hm-rail .hm-to-me')!.click();
+  const me = page.querySelector<HTMLElement>('.hm-me')!;
+  equal([me.hidden, text(me)], [false, '분신'], 'my twin is shown');
+  equal(
+    page.querySelector('.hm-rail [aria-current]')?.textContent?.trim(),
+    '내 분신',
+    'the rail marks it',
+  );
+  page.querySelector<HTMLElement>('.hm-to-home')!.click();
+  page.querySelector<HTMLElement>('.hm-rail .hm-to-me')!.click();
+  equal(asked, [newest.id], 'made once, for the newest run');
+  page.remove();
+});
+
 await test('one bar moves everything: the start, a spot on the way and the finish each say where the two are', async () => {
   const page = createHomePage({
     storage: memory([
