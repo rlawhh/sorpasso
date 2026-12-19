@@ -168,7 +168,7 @@
 }
 
 .hm-arena .lu-name {
-  border-bottom-color: rgba(255, 255, 255, 0.22);
+  border-bottom-color: color-mix(in srgb, var(--ink) 22%, transparent);
   font-size: 19px;
   font-weight: 700;
 }
@@ -182,8 +182,8 @@
 }
 
 .hm-arena .up-start:disabled {
-  background: rgba(8, 8, 10, 0.28);
-  color: rgba(8, 8, 10, 0.6);
+  background: color-mix(in srgb, var(--page) 28%, transparent);
+  color: color-mix(in srgb, var(--page) 60%, transparent);
 }
 
 .hm-arena .up-add::after {
@@ -285,10 +285,16 @@
   min-height: 200px;
 }
 
-/* The card that starts the game, in the game's yellow. */
+/* The card that starts the game, in the game's yellow, with the game's dark on it. */
 .hm-arena .up-foot {
   min-height: 0;
   background: #ffd43b;
+  color: #14171f;
+}
+
+.hm-arena .up-start:not(:disabled) {
+  background: #14171f;
+  color: #fff;
 }
 
 /* The round button in the rail adds to my own records; here files go in through the line-up's own card. */

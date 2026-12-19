@@ -1,14 +1,20 @@
 /*
- * One look for every screen, as a running app has it: white on black and one colour. Colour is kept for what it
- * means: --today is the newest run. Everything else has none.
+ * One look for every screen, and one place for its colours: a light ground, as bright as the map that most screens
+ * carry, cards in white, type in near-black and one colour. Colour is kept for what it means: --today is the newest
+ * run. Only the battle, which is a game, brings colours of its own (battle.css).
  */
 :root {
-  --ground: #08080a;
-  --ink: #f4f5f7;
-  --sub: #8d8d97;
-  --line: rgba(255, 255, 255, 0.14);
-  --hover: rgba(255, 255, 255, 0.08);
-  --today: #ff4d2e;
+  --ground: #f3f2ee;
+  --ink: #17171a;
+  --sub: #6c6c74;
+  --line: rgba(23, 23, 26, 0.12);
+  --hover: rgba(23, 23, 26, 0.05);
+  --today: #e8470f;
+  /* What a card stands on the ground with, and the grey of a bar that is not the one meant. */
+  --card: #fff;
+  --bar: #dedcd5;
+  /* The page's own ground, also where a panel has a ground of its own. */
+  --page: var(--ground);
   --ease: cubic-bezier(0.23, 1, 0.32, 1);
   font:
     400 16px/1.5 'Pretendard Variable',
@@ -69,8 +75,8 @@ button:disabled {
 }
 
 ::selection {
-  background: #ff4d2e;
-  color: #08080a;
+  background: var(--today);
+  color: var(--page);
 }
 
 /* The one main action of a screen. */
@@ -91,8 +97,8 @@ button:disabled {
 }
 
 .btn-main:disabled {
-  background: rgba(255, 255, 255, 0.14);
-  color: #8d8d97;
+  background: color-mix(in srgb, var(--ink) 14%, transparent);
+  color: var(--sub);
 }
 
 /* The second of two choices: the same size as the main one, drawn as an outline. */
@@ -227,15 +233,4 @@ button:disabled {
   * {
     transition-duration: 0.01ms !important;
   }
-}
-
-/* A battle is a game: its screens (the race and the podium on top of it) are dark. */
-.vs-battle {
-  --ground: #0b0b0e;
-  --ink: #f4f5f7;
-  --sub: #9b9ba3;
-  --line: rgba(255, 255, 255, 0.18);
-  --hover: rgba(255, 255, 255, 0.08);
-  background: var(--ground);
-  color: var(--ink);
 }

@@ -4,17 +4,16 @@
  * Black, white and one colour (--hot), which always means "the newest run". Numbers are set in Archivo.
  */
 .home {
-  --hot: #ff4d2e;
-  --night: #08080a;
-  --card: #15151a;
-  --mist: #8d8d97;
-  --rule: rgba(255, 255, 255, 0.1);
+  --hot: var(--today);
+  --night: var(--page);
+  --mist: var(--sub);
+  --rule: var(--line);
   display: grid;
   grid-template-columns: 92px minmax(0, 1fr);
   height: 100svh;
   overflow: hidden;
   background: var(--night);
-  color: #fff;
+  color: var(--ink);
   font-size: 15px;
   letter-spacing: -0.015em;
 }
@@ -57,7 +56,7 @@
 
 .hm-logo {
   margin-bottom: 20px;
-  color: #fff;
+  color: var(--ink);
 }
 
 .hm-tab {
@@ -77,13 +76,13 @@
 }
 
 .hm-tab[aria-current] {
-  background: rgba(255, 255, 255, 0.09);
-  color: #fff;
+  background: color-mix(in srgb, var(--ink) 9%, transparent);
+  color: var(--ink);
 }
 
 @media (hover: hover) {
   .hm-tab:hover {
-    color: #fff;
+    color: var(--ink);
   }
 }
 
@@ -126,7 +125,7 @@
 }
 
 .hm-upload:focus-within {
-  outline: 2px solid #fff;
+  outline: 2px solid var(--ink);
   outline-offset: 3px;
 }
 
@@ -171,7 +170,7 @@
   margin: 0 0 16px;
   padding: 12px 16px;
   border-radius: 16px;
-  background: #fff;
+  background: var(--ink);
   color: var(--night);
   list-style: none;
 }
@@ -229,13 +228,13 @@
 }
 
 .hm-light {
-  background: #fff;
+  background: var(--ink);
   color: var(--night);
 }
 
 .hm-dark {
   background: var(--night);
-  color: #fff;
+  color: var(--ink);
 }
 
 .hm-outline {
@@ -246,7 +245,11 @@
 .hm-latest {
   grid-column: span 7;
   min-height: 372px;
-  background: radial-gradient(90% 120% at 85% 30%, #2a1712 0%, var(--card) 60%);
+  background: radial-gradient(
+    90% 120% at 85% 30%,
+    color-mix(in srgb, var(--today) 14%, var(--card)) 0%,
+    var(--card) 60%
+  );
 }
 
 svg.hm-outline {
@@ -330,7 +333,7 @@ svg.hm-outline .hm-glow {
   font-stretch: 125%;
   line-height: 1;
   color: transparent;
-  -webkit-text-stroke: 2px rgba(255, 255, 255, 0.07);
+  -webkit-text-stroke: 2px color-mix(in srgb, var(--ink) 7%, transparent);
   pointer-events: none;
 }
 
@@ -357,7 +360,7 @@ svg.hm-outline .hm-glow {
   top: 0;
   padding: 3px 10px;
   border-radius: 12px;
-  background: rgba(255, 255, 255, 0.14);
+  background: color-mix(in srgb, var(--ink) 14%, transparent);
   font-size: 12.5px;
   font-weight: 650;
   white-space: nowrap;
@@ -431,7 +434,7 @@ svg.hm-outline .hm-glow {
 }
 
 .hm-lead.hm-behind-now {
-  color: #c9c9d0;
+  color: color-mix(in srgb, var(--ink) 80%, transparent);
 }
 
 .hm-versus h1,
@@ -497,7 +500,7 @@ svg.hm-outline .hm-glow {
 .hm-weeks i {
   width: 30px;
   border-radius: 8px;
-  background: #3a3a44;
+  background: var(--bar);
   transform-origin: bottom;
   animation: hm-rise 0.8s var(--ease) both;
 }
@@ -541,7 +544,7 @@ svg.hm-outline .hm-glow {
   display: block;
   height: 8px;
   border-radius: 4px;
-  background: #3a3a44;
+  background: var(--bar);
   transform-origin: left;
   animation: hm-grow 0.9s var(--ease) both;
 }
@@ -568,15 +571,15 @@ svg.hm-outline .hm-glow {
 }
 
 .hm-base .hm-bar > span {
-  background: #fff;
+  background: var(--ink);
 }
 
 .hm-chip {
   display: inline-flex;
   padding: 3px 9px;
   border-radius: 11px;
-  background: rgba(255, 255, 255, 0.1);
-  color: #d6d6dc;
+  background: color-mix(in srgb, var(--ink) 10%, transparent);
+  color: color-mix(in srgb, var(--ink) 84%, transparent);
   font-size: 12px;
   font-weight: 700;
   white-space: nowrap;
@@ -588,14 +591,14 @@ svg.hm-outline .hm-glow {
 }
 
 .hm-chip.hm-ink {
-  background: #fff;
+  background: var(--ink);
   color: var(--night);
 }
 
 button.hm-chip {
   background: none;
-  color: #fff;
-  box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.45);
+  color: var(--ink);
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--ink) 45%, transparent);
   cursor: pointer;
 }
 
@@ -727,7 +730,7 @@ button.hm-chip {
   width: 220px;
   padding: 8px 14px;
   border-radius: 20px;
-  background: rgba(8, 8, 10, 0.86);
+  background: color-mix(in srgb, var(--page) 86%, transparent);
   font-size: 13px;
   font-weight: 600;
 }
@@ -753,7 +756,7 @@ button.hm-chip {
   height: 26px;
   background: var(--hot);
   box-shadow:
-    0 0 0 10px rgba(255, 77, 46, 0.22),
+    0 0 0 10px color-mix(in srgb, var(--today) 22%, transparent),
     0 1px 5px rgba(0, 0, 0, 0.35);
 }
 
@@ -769,7 +772,7 @@ button.hm-chip {
   height: 64px;
   padding: 0 18px 0 10px;
   border-radius: 32px;
-  background: rgba(8, 8, 10, 0.88);
+  background: color-mix(in srgb, var(--page) 88%, transparent);
   backdrop-filter: blur(14px);
   font-variant-numeric: tabular-nums;
 }
@@ -815,11 +818,11 @@ button.hm-chip {
   top: 12px;
   height: 4px;
   border-radius: 2px;
-  background: rgba(255, 255, 255, 0.22);
+  background: color-mix(in srgb, var(--ink) 22%, transparent);
 }
 
 .hm-fill {
-  background: #fff;
+  background: var(--ink);
   transform-origin: left;
   transform: scaleX(0);
 }
@@ -841,7 +844,7 @@ button.hm-chip {
   height: 18px;
   margin-left: -9px;
   border-radius: 50%;
-  background: #fff;
+  background: var(--ink);
 }
 
 .hm-at {
@@ -859,7 +862,7 @@ button.hm-chip {
   height: 32px;
   padding: 0 12px;
   border-radius: 16px;
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.3);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 30%, transparent);
   font-size: 13px;
   font-weight: 600;
   cursor: pointer;
@@ -876,7 +879,11 @@ button.hm-chip {
   display: flex;
   height: 236px;
   padding: 0;
-  background: radial-gradient(90% 90% at 50% 30%, #26262e 0%, var(--card) 70%);
+  background: radial-gradient(
+    90% 90% at 50% 30%,
+    color-mix(in srgb, var(--ink) 9%, var(--card)) 0%,
+    var(--card) 70%
+  );
 }
 
 .hm-stagecard .hm-slot {
@@ -925,13 +932,13 @@ button.hm-chip {
 .hm-split.hm-on {
   margin: 0 -10px;
   padding: 8px 10px;
-  background: rgba(255, 255, 255, 0.1);
+  background: color-mix(in srgb, var(--ink) 10%, transparent);
 }
 
 .hm-split i {
   height: 14px;
   border-radius: 7px;
-  background: #3a3a44;
+  background: var(--bar);
   transform-origin: left;
   animation: hm-grow 0.9s var(--ease) both;
 }
@@ -973,7 +980,7 @@ button.hm-chip {
 
 .hm-grid path,
 path.hm-grid {
-  stroke: rgba(255, 255, 255, 0.12);
+  stroke: color-mix(in srgb, var(--ink) 12%, transparent);
 }
 
 .hm-km {
@@ -987,19 +994,19 @@ path.hm-grid {
 }
 
 .hm-behind {
-  fill: #2c2c34;
+  fill: var(--bar);
 }
 
 .hm-level,
 .hm-stem {
-  stroke: #fff;
+  stroke: var(--ink);
   stroke-width: 2;
   vector-effect: non-scaling-stroke;
 }
 
 .hm-line {
   fill: none;
-  stroke: #fff;
+  stroke: var(--ink);
   stroke-width: 2.5;
   stroke-linejoin: round;
   vector-effect: non-scaling-stroke;
@@ -1007,12 +1014,12 @@ path.hm-grid {
 
 .hm-cross {
   fill: var(--card);
-  stroke: #fff;
+  stroke: var(--ink);
   stroke-width: 5;
 }
 
 .hm-here {
-  fill: #fff;
+  fill: var(--ink);
   font-size: 50px;
   font-weight: 900;
   letter-spacing: -0.04em;
@@ -1029,7 +1036,7 @@ path.hm-grid {
   top: 0;
   right: 0;
   bottom: 0;
-  background: rgba(21, 21, 26, 0.74);
+  background: color-mix(in srgb, var(--card) 74%, transparent);
   pointer-events: none;
 }
 
@@ -1039,7 +1046,7 @@ path.hm-grid {
   bottom: 0;
   width: 2px;
   margin-left: -1px;
-  background: #fff;
+  background: var(--ink);
   pointer-events: none;
 }
 
@@ -1069,15 +1076,15 @@ path.hm-grid {
 }
 
 .hm-whose b {
-  color: #fff;
+  color: var(--ink);
   font-size: 15.5px;
   font-weight: 750;
 }
 
 .hm-whose [aria-pressed='true'] {
-  background: #fff;
+  background: var(--ink);
   box-shadow: none;
-  color: #55555c;
+  color: color-mix(in srgb, var(--page) 64%, transparent);
 }
 
 .hm-whose [aria-pressed='true'] b {

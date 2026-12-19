@@ -273,11 +273,8 @@
  * on the right the card with the one button, and the place to add a file.
  */
 .hm-view .up-panel {
-  --ground: #15151a;
-  --ink: #fff;
-  --sub: #8d8d97;
-  --line: rgba(255, 255, 255, 0.1);
-  --hover: rgba(255, 255, 255, 0.06);
+  /* The lists stand on a card. */
+  --ground: var(--card);
   display: grid;
   grid-template:
     'title title' auto
@@ -314,8 +311,8 @@
   margin: 0 0 16px;
   padding: 12px 16px;
   border-radius: 16px;
-  background: #fff;
-  color: #08080a;
+  background: var(--ink);
+  color: var(--page);
 }
 
 .hm-view .up-list {
@@ -330,7 +327,7 @@
 
 .hm-view .up-dragging .up-list,
 .hm-view .up-dragging .up-add {
-  outline: 2px dashed #ff4d2e;
+  outline: 2px dashed var(--today);
   outline-offset: -8px;
   border-radius: 26px;
 }
@@ -348,12 +345,12 @@
 
 .hm-view .up-picked .up-main b,
 .hm-view .up-picked .up-time {
-  color: #ff4d2e;
+  color: var(--today);
 }
 
 .hm-view .up-box:checked + .up-tick {
-  border-color: #ff4d2e;
-  background: #ff4d2e;
+  border-color: var(--today);
+  background: var(--today);
 }
 
 .hm-view .up-time {
@@ -385,8 +382,8 @@
   padding: 22px 24px 20px;
   border: 0;
   border-radius: 26px;
-  background: #fff;
-  color: #08080a;
+  background: var(--ink);
+  color: var(--page);
   overflow: hidden;
 }
 
@@ -403,13 +400,13 @@
 
 .hm-view .up-start {
   position: relative;
-  background: #08080a;
-  color: #fff;
+  background: var(--page);
+  color: var(--ink);
 }
 
 .hm-view .up-start:disabled {
-  background: rgba(8, 8, 10, 0.14);
-  color: rgba(8, 8, 10, 0.5);
+  background: color-mix(in srgb, var(--page) 14%, transparent);
+  color: color-mix(in srgb, var(--page) 50%, transparent);
 }
 
 /* Where a file goes in: pressed, or dropped anywhere on the screen. */
@@ -422,7 +419,7 @@
   min-height: 104px;
   margin-top: 16px;
   padding: 0 24px;
-  border: 1.5px dashed rgba(255, 255, 255, 0.28);
+  border: 1.5px dashed color-mix(in srgb, var(--ink) 28%, transparent);
   border-radius: 26px;
   font-size: 17px;
   font-weight: 700;
