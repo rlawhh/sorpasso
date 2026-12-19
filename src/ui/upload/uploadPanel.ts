@@ -13,7 +13,7 @@ import { routeGlyph } from './routeGlyph';
 import { formatKm, formatPace, runTotals } from './totals';
 
 const HINT =
-  '하나를 고르면 코스를, 두 개에서 네 개를 고르면 비교해요. GPX 파일은 여기에 끌어다 놓아도 돼요.';
+  '하나를 고르면 코스를, 두 개에서 네 개를 고르면 비교해요. GPX나 FIT 파일은 여기에 끌어다 놓아도 돼요.';
 
 const NOTHING_TO_COMPARE = '움직인 거리가 없는 기록은 비교할 수 없어요.';
 
@@ -30,7 +30,7 @@ interface RecordRow {
 }
 
 /**
- * The "my records" screen: pick or drop GPX files, see why a file was refused, and pick records:
+ * The "my records" screen: pick or drop GPX or FIT files, see why a file was refused, and pick records:
  * one to view its course, or up to four to compare. Records live only here for now; saving
  * (IndexedDB) comes with 김재환's store module.
  */
@@ -43,7 +43,7 @@ export function createUploadPanel(
     <header class="up-head">
       <h1>어떤 기록을 볼까요?</h1>
       <p class="up-hint">${HINT}</p>
-      <button type="button" class="up-add btn-plain">GPX 파일 올리기</button>
+      <button type="button" class="up-add btn-plain">기록 파일 올리기</button>
       <input type="file" multiple accept=".gpx,.fit,.zip" hidden />
     </header>
     <ul class="up-problems" aria-live="polite"></ul>
@@ -80,7 +80,7 @@ export function createUploadPanel(
       const empty = document.createElement('p');
       empty.className = 'up-empty';
       empty.textContent =
-        '아직 올린 기록이 없어요. 러닝 앱이나 시계에서 내보낸 GPX 파일을 올려 주세요.';
+        '아직 올린 기록이 없어요. 러닝 앱이나 시계에서 내보낸 GPX나 FIT 파일을 올려 주세요.';
       list.replaceChildren(empty);
     } else {
       list.replaceChildren(

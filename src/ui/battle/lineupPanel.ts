@@ -10,7 +10,7 @@ import { SHIRTS } from '../versus/stage';
 import { defaultName, MAX_ENTRANTS, type Entrant } from './battleScreen';
 
 const HINT =
-  '한 사람에 GPX 파일 하나씩, 네 명까지 올려요. 내 기록을 먼저 올려 주세요. 코스가 달라도 출발부터 같은 거리끼리 겨뤄요.';
+  '한 사람에 기록 파일(GPX나 FIT) 하나씩, 네 명까지 올려요. 내 기록을 먼저 올려 주세요. 코스가 달라도 출발부터 같은 거리끼리 겨뤄요.';
 const FULL_MESSAGE = '네 명까지만 함께 달릴 수 있어요.';
 const NOTHING_TO_RACE = '움직인 거리가 없는 기록은 겨룰 수 없어요. 빼 주세요.';
 
@@ -23,7 +23,7 @@ export interface LineupPanelOptions {
 }
 
 /**
- * Who runs in a battle: one GPX file per person, in the order they were put in, each with a name. Nothing is
+ * Who runs in a battle: one GPX or FIT file per person, in the order they were put in, each with a name. Nothing is
  * kept after a reload. Files friends export from this app (분신 파일) come in here too, once that format exists.
  */
 export function createLineupPanel({
@@ -38,7 +38,7 @@ export function createLineupPanel({
     <header class="up-head">
       <h1>누구와 달릴까요?</h1>
       <p class="up-hint">${HINT}</p>
-      <button type="button" class="up-add btn-plain">GPX 파일 올리기</button>
+      <button type="button" class="up-add btn-plain">기록 파일 올리기</button>
       <input type="file" multiple accept=".gpx,.fit,.zip" hidden />
     </header>
     <ul class="up-problems" aria-live="polite"></ul>
@@ -85,7 +85,7 @@ export function createLineupPanel({
       const empty = document.createElement('li');
       empty.className = 'up-empty';
       empty.textContent =
-        '아직 아무도 없어요. 내 기록과 친구에게 받은 GPX 파일을 올려 주세요.';
+        '아직 아무도 없어요. 내 기록과 친구에게 받은 기록 파일을 올려 주세요.';
       list.replaceChildren(empty);
     } else {
       list.replaceChildren(
