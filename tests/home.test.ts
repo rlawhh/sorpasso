@@ -207,6 +207,38 @@ await test('picking another day changes who I run against', async () => {
   page.remove();
 });
 
+await test('the battle tab opens the line-up inside the app, and home leads back', async () => {
+  const lineup = document.createElement('section');
+  lineup.textContent = '참가자';
+  let made = 0;
+  const page = createHomePage({
+    storage: memory([madeUp(NOON, [360, 300])]),
+    battle: () => {
+      made++;
+      return lineup;
+    },
+  });
+  document.body.append(page);
+  await settle();
+  const arena = page.querySelector<HTMLElement>('.hm-arena')!;
+  const home = page.querySelector<HTMLElement>('.hm-home')!;
+  equal(arena.hidden, true, 'not shown before it is asked for');
+  page.querySelector<HTMLElement>('.hm-rail .hm-to-battle')!.click();
+  equal([arena.hidden, home.hidden], [false, true], 'the line-up is shown');
+  equal(arena.contains(lineup), true, 'it is the one that was given');
+  equal(
+    page.querySelector('.hm-rail [aria-current]')?.textContent?.trim(),
+    '대결',
+    'the rail marks it',
+  );
+  page.querySelector<HTMLElement>('.hm-to-home')!.click();
+  equal([arena.hidden, home.hidden], [true, false], 'home again');
+  page.querySelector<HTMLElement>('.hm-invite .hm-battle')!.click();
+  equal(arena.hidden, false, 'the card on the home screen leads there too');
+  equal(made, 1, 'the same line-up, with whoever was already entered');
+  page.remove();
+});
+
 await test('one bar moves everything: the start, a spot on the way and the finish each say where the two are', async () => {
   const page = createHomePage({
     storage: memory([

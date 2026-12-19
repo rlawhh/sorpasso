@@ -31,7 +31,11 @@ function showStartScreen(): void {
           openPairScreen(course.element, [one, other], { backTo: '코스' }),
       });
     },
-    onBattle: () => showLineupScreen(root),
+    battle: () =>
+      createLineupPanel({
+        storage: new RunStorage(),
+        onStart: (entrants) => openBattleScreen(root, entrants),
+      }),
     onPick: () => showUploadScreen(root),
     onTwin: (run) =>
       openTwinExport(
@@ -40,9 +44,9 @@ function showStartScreen(): void {
         new Date(run.record.startMs).toISOString().slice(0, 10),
       ),
   });
+  keepDropsOut(home);
   root.replaceChildren(home);
 }
-showStartScreen();
 
 /** A file dropped beside a list would make the browser open it and lose what was uploaded. */
 function keepDropsOut(screen: HTMLElement): void {
@@ -50,20 +54,7 @@ function keepDropsOut(screen: HTMLElement): void {
   screen.addEventListener('drop', (event) => event.preventDefault());
 }
 
-function showLineupScreen(root: HTMLElement): void {
-  const screen = document.createElement('main');
-  screen.className = 'upload-screen';
-  keepDropsOut(screen);
-  screen.append(
-    createLineupPanel({
-      storage: new RunStorage(),
-      backTo: '처음으로',
-      onBack: showStartScreen,
-      onStart: (entrants) => openBattleScreen(root, entrants),
-    }),
-  );
-  root.replaceChildren(screen);
-}
+showStartScreen();
 
 function showUploadScreen(root: HTMLElement): void {
   const screen = document.createElement('main');

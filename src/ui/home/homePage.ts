@@ -39,8 +39,10 @@ export interface HomeOptions {
   onReplay?(pair: [UploadedRecord, UploadedRecord]): void;
   /** Look at one run on the map. */
   onCourse?(record: UploadedRecord, all: UploadedRecord[]): void;
-  /** Gather people for a battle. */
+  /** Gather people for a battle, on a screen of its own. Not asked when `battle` is given. */
   onBattle?(): void;
+  /** Makes the battle line-up, shown inside the app under the battle tab. Asked once, when first opened. */
+  battle?(): HTMLElement;
   /** Pick three or four records to compare. */
   onPick?(): void;
   /** Make a twin file of a run. */
@@ -154,6 +156,10 @@ export function createHomePage(options: HomeOptions = {}): HTMLElement {
   let records: UploadedRecord[] = [];
   let baseId: string | null = null;
   let problems: UploadProblem[] = [];
+  /** Which screen is shown; kept while the page is drawn again. */
+  let view: 'home' | 'run' | 'battle' = 'home';
+  /** The battle line-up, made once so the people entered stay while other screens are looked at. */
+  let lineup: HTMLElement | null = null;
   const runs = new Map<string, RecordRun>();
   const runOf = (record: UploadedRecord) => {
     if (!runs.has(record.id)) runs.set(record.id, readRun(record));
@@ -222,7 +228,7 @@ export function createHomePage(options: HomeOptions = {}): HTMLElement {
       <span class="hm-logo" aria-label="Sorpasso">${ICON_MARK}</span>
       <button type="button" class="hm-tab hm-to-home" aria-current="page">${icon('M4 11l8-7 8 7v9H4z M10 20v-6h4v6')}홈</button>
       ${some ? `<button type="button" class="hm-tab hm-to-run">${icon('M8 6h12 M8 12h12 M8 18h12 M4 6h.01 M4 12h.01 M4 18h.01')}기록</button>` : ''}
-      <button type="button" class="hm-tab hm-battle">${icon('M5 21V4 M5 4h11l-2 4 2 4H5')}대결</button>
+      <button type="button" class="hm-tab hm-battle hm-to-battle">${icon('M5 21V4 M5 4h11l-2 4 2 4H5')}대결</button>
       ${some ? `<button type="button" class="hm-tab hm-twin">${icon('M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8z M4 21c1-4 4.5-6 8-6s7 2 8 6')}내 분신</button>` : ''}
       <label class="hm-upload hm-add" aria-label="기록 올리기">${icon('M12 5v14M5 12h14')}
         <input type="file" multiple accept=".gpx,.fit" hidden />
@@ -262,6 +268,7 @@ export function createHomePage(options: HomeOptions = {}): HTMLElement {
             </div>
             ${battleCard()}
           </section>
+          <section class="hm-view hm-arena" hidden></section>
         </div>`;
       wire(null, null, all);
       return;
@@ -416,6 +423,7 @@ export function createHomePage(options: HomeOptions = {}): HTMLElement {
             </div>
           </div>
         </section>
+        <section class="hm-view hm-arena" hidden></section>
       </div>`;
     wire(newest, base, all, versus, mates, said);
   }
@@ -442,41 +450,58 @@ export function createHomePage(options: HomeOptions = {}): HTMLElement {
           input.value = '';
         }),
       );
-    on('.hm-battle', () => options.onBattle?.());
-    // Two screens, as in an app: the home cards, and one run on the map. The runners go with the screen.
-    const home = page.querySelector<HTMLElement>('.hm-home');
-    const run = page.querySelector<HTMLElement>('.hm-run');
-    const go = (to: 'home' | 'run'): void => {
-      if (!home || !run) return;
-      home.hidden = to !== 'home';
-      run.hidden = to !== 'run';
+    // Three screens, as in an app: the home cards, one run on the map, and the battle. The runners go with theirs.
+    const views = {
+      home: page.querySelector<HTMLElement>('.hm-home'),
+      run: page.querySelector<HTMLElement>('.hm-run'),
+      battle: page.querySelector<HTMLElement>('.hm-arena'),
+    };
+    const go = (to: typeof view): void => {
+      const shown = views[to];
+      if (!shown) return;
+      view = to;
+      for (const screen of Object.values(views))
+        if (screen) screen.hidden = screen !== shown;
       page
-        .querySelector('.hm-to-home')
-        ?.toggleAttribute('aria-current', to === 'home');
-      page
-        .querySelector('.hm-rail .hm-to-run')
-        ?.toggleAttribute('aria-current', to === 'run');
-      const slot = (to === 'home' ? home : run).querySelector('.hm-slot');
-      const stage = page.querySelector('.hm-stage');
-      if (slot && stage)
-        slot.append(
-          ...[page.querySelector('.hm-ghost'), stage].filter(
-            (part) => part !== null,
+        .querySelectorAll('.hm-rail .hm-tab')
+        .forEach((tab) =>
+          tab.toggleAttribute(
+            'aria-current',
+            tab.classList.contains(`hm-to-${to}`),
           ),
         );
-      pair?.resize();
+      if (to === 'battle') {
+        lineup ??= options.battle?.() ?? null;
+        if (lineup && lineup.parentElement !== shown) shown.append(lineup);
+      } else {
+        const slot = shown.querySelector('.hm-slot');
+        const stage = page.querySelector('.hm-stage');
+        if (slot && stage)
+          slot.append(
+            ...[page.querySelector('.hm-ghost'), stage].filter(
+              (part) => part !== null,
+            ),
+          );
+        pair?.resize();
+      }
       if (to === 'run') player?.play();
       else {
         player?.pause();
-        player?.seek(pictured);
+        if (to === 'home') player?.seek(pictured);
       }
       page.querySelector('.hm-main')?.scrollTo({ top: 0 });
     };
+    on('.hm-battle', () =>
+      options.battle ? go('battle') : options.onBattle?.(),
+    );
     // The home card shows a moment just after the lead changed hands, where the two still fit in one picture.
     const pictured = Math.min((said?.passed ?? 0.4) + 0.06, 1);
     on('.hm-to-home', () => go('home'));
     on('.hm-to-run', () => go('run'));
     on('.hm-pick', () => options.onPick?.());
+    // Drawn again (a record came in) while the line-up was open: it stays open.
+    if (view === 'battle') go('battle');
+    else view = 'home';
     if (!newest) return;
     const everyone = all.map(({ record }) => record);
     on('.hm-twin', () => options.onTwin?.(newest));
