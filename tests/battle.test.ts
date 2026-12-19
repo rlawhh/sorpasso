@@ -4,13 +4,13 @@ import {
   openBattleScreen,
   ranks,
 } from '../src/ui/battle/battleScreen';
-import { standings } from '../src/ui/battle/podiumScreen';
+import { standings, standingsOf } from '../src/ui/battle/podiumScreen';
 import { normalizeGpx } from '../src/align/normalizeGpx';
 import { parseTwinFile, serializeTwinFile } from '../src/parse/twinFile';
 import { createLineupPanel } from '../src/ui/battle/lineupPanel';
 import { openTwinExport, twinFileOf } from '../src/ui/battle/twinExport';
 import { readRun, trackRun } from '../src/ui/course/run';
-import { secondsAt } from '../src/ui/versus/versusData';
+import { secondsAt, setAgainst } from '../src/ui/versus/versusData';
 import type { Entrant } from '../src/ui/battle/battleScreen';
 import type { ReceivedTwin } from '../src/store/runStorage';
 import type { UploadedRecord } from '../src/ui/upload/records';
@@ -697,13 +697,84 @@ await test('the podium order on different courses: by the time to the distance b
     places.map(({ name, place, seconds }) => [
       name,
       place,
-      Math.round(seconds),
+      Math.round(seconds ?? NaN),
     ]),
     [
       ['나', 1, 660],
       ['멀리', 2, 800],
     ],
     '2 km each',
+  );
+});
+
+/** A played-back run as a twin file brings it, on the meridian `lng`: one sample per second. */
+const replay = (
+  lng: number,
+  distances: number[],
+  gaps: number[] = [],
+): Parameters<typeof trackRun>[0] => ({
+  durationSeconds: distances.length - 1,
+  samples: distances.map((distance, second) => ({
+    lat: 33 + distance / METRES_PER_DEGREE,
+    lng,
+    speed: second > 0 ? distance - distances[second - 1] : 0,
+    distance,
+    elevation: null,
+    ...(gaps.includes(second) ? { gap: true } : {}),
+  })),
+});
+const podiumOf = (runs: Parameters<typeof trackRun>[0][], names: string[]) =>
+  standingsOf(setAgainst(runs.map(trackRun), names));
+
+await test('standing at the finish does not cost a place on a shorter shared distance', () => {
+  // A: 100 m in 40 s, then 20 s on the spot. B, elsewhere: 95 m in 45 s. A was at 95 m after 38 s.
+  const places = podiumOf(
+    [
+      replay(
+        125.5,
+        Array.from({ length: 61 }, (_, s) => Math.min(s, 40) * 2.5),
+      ),
+      replay(
+        126,
+        Array.from({ length: 46 }, (_, s) => (s * 95) / 45),
+      ),
+    ],
+    ['A', 'B'],
+  );
+  equal(
+    places.map(({ name, place, seconds }) => [
+      name,
+      place,
+      Math.round(seconds ?? NaN),
+    ]),
+    [
+      ['A', 1, 38],
+      ['B', 2, 45],
+    ],
+    'A first',
+  );
+});
+
+await test('someone who passed the shared distance without GPS gets no place and no time', () => {
+  // A lost GPS in seconds 2 and 3 and came back past 5.5 m: when it got there is not known.
+  const places = podiumOf(
+    [
+      replay(125.5, [0, 5, 6, 6, 6, 11], [2, 3]),
+      replay(126, [0, 1.1, 2.2, 3.3, 4.4, 5.5]),
+    ],
+    ['gap', 'short'],
+  );
+  equal(
+    places.map(({ name, place, seconds }) => [
+      name,
+      place,
+      seconds === null ? null : Math.round(seconds),
+    ]),
+    [
+      ['short', 1, 5],
+      ['gap', 0, null],
+    ],
+    'only the one whose time is known is placed',
   );
 });
 

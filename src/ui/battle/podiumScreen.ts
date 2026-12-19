@@ -1,3 +1,4 @@
+import { compareArrivalTime } from '../../align/compareRuns';
 import { openOverlay } from '../overlay';
 import { formatDuration } from '../upload/records';
 import { formatKm } from '../upload/totals';
@@ -11,30 +12,44 @@ export interface Standing {
   /** The lane they raced in: their place among the entrants, and so their look. */
   lane: number;
   name: string;
-  /** 1 for the winner; two with the very same time share a place. */
+  /** 1 for the winner; two with the very same time share a place. 0: no place, their time is not known. */
   place: number;
-  /** Seconds they took: to the finish of a shared course, else to the distance everybody ran. */
-  seconds: number;
+  /**
+   * Seconds they took: to the finish of a shared course, else to the distance everybody ran. Null when they passed
+   * that distance while GPS was lost: nobody saw when.
+   */
+  seconds: number | null;
   /** Seconds after the winner. */
-  behind: number;
+  behind: number | null;
 }
 
 /** The result of a race, the winner first. */
 export function standingsOf({ runs, names, total, same }: Versus): Standing[] {
-  const seconds = runs.map((run) =>
-    same ? run.seconds : secondsAt(run, total),
-  );
-  const place = ranks(seconds.map((taken) => -taken));
-  const best = Math.min(...seconds);
+  const seconds = runs.map((run) => {
+    if (same) return run.seconds;
+    // 김재환's function answers null where the run passed that distance without GPS; then there is no time to give.
+    return compareArrivalTime(run.track, run.track, total) === null
+      ? null
+      : secondsAt(run, total);
+  });
+  const place = ranks(seconds.map((taken) => (taken === null ? null : -taken)));
+  const best = Math.min(...seconds.filter((taken) => taken !== null));
   return runs
-    .map((_, lane) => ({
-      lane,
-      name: names[lane],
-      place: place[lane],
-      seconds: seconds[lane],
-      behind: seconds[lane] - best,
-    }))
-    .sort((a, b) => a.place - b.place || a.lane - b.lane);
+    .map((_, lane) => {
+      const taken = seconds[lane];
+      return {
+        lane,
+        name: names[lane],
+        place: place[lane],
+        seconds: taken,
+        behind: taken === null ? null : taken - best,
+      };
+    })
+    .sort(
+      // Those without a place come last.
+      (a, b) =>
+        (a.place || Infinity) - (b.place || Infinity) || a.lane - b.lane,
+    );
 }
 
 export const standings = (entrants: readonly Entrant[]) =>
@@ -76,7 +91,7 @@ export function openPodium(
     </header>
     <div class="pd-stage">
       <canvas aria-hidden="true"></canvas>
-      ${result.map(({ place }) => (place <= 3 ? `<b class="pd-step" aria-hidden="true">${place}</b>` : '<b class="pd-step" hidden></b>')).join('')}
+      ${result.map(({ place }) => (place >= 1 && place <= 3 ? `<b class="pd-step" aria-hidden="true">${place}</b>` : '<b class="pd-step" hidden></b>')).join('')}
       ${result.map(({ name }) => `<span class="pd-name" aria-hidden="true">${name}</span>`).join('')}
       <div class="pd-confetti" aria-hidden="true">${Array.from(
         { length: CONFETTI },
@@ -92,10 +107,10 @@ export function openPodium(
           { name, place, seconds, behind },
           k,
         ) => `<li${place === 1 ? ' class="pd-first"' : ''}>
-          <span class="pd-place">${place}등</span>
+          <span class="pd-place">${place ? `${place}등` : '순위 없음'}</span>
           <b><i style="background:${looks[k].shirt}"></i>${name}</b>
-          <span class="pd-time">${formatDuration(Math.floor(seconds) * 1000)}</span>
-          <span class="pd-behind">${place === 1 ? '' : behindText(behind, true)}</span>
+          <span class="pd-time">${seconds === null ? 'GPS가 끊겨 알 수 없어요' : formatDuration(Math.floor(seconds) * 1000)}</span>
+          <span class="pd-behind">${place <= 1 || behind === null ? '' : behindText(behind, true)}</span>
         </li>`,
       )
       .join('')}</ol>
