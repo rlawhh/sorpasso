@@ -16,7 +16,7 @@ concurrency:
 
 jobs:
   check:
-    name: Lint and build
+    name: Lint, build and data tests
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -35,3 +35,5 @@ jobs:
         run: npm run lint
       - name: Check TypeScript and production build
         run: npm run build
+      - name: Run data regression tests
+        run: npm run test:data
