@@ -1,5 +1,7 @@
 import {
+  behindText,
   cleanName,
+  holdPlaces,
   lookOf,
   openBattleScreen,
   ranks,
@@ -226,6 +228,71 @@ await test('the race runs after the count, and at the finish the ceremony comes 
     screen.close();
     root.remove();
   }
+});
+
+await test('asking for the result during the finish brings one ceremony, not two', async () => {
+  const root = document.createElement('div');
+  document.body.append(root);
+  const screen = openBattleScreen(root, [ME, MINSU, JIHO], {
+    seconds: 0.2,
+    beat: 150,
+  });
+  try {
+    await screen.ready;
+    // Three counts, the race, and into the finish beat.
+    await wait(150 * 3 + 200 + 120);
+    equal(text(screen.element.querySelector('.bt-count')), '도착!', 'finish');
+    screen.element.querySelector<HTMLButtonElement>('.vs-after')!.click();
+    await wait(150 * 2 + 150);
+    equal(
+      screen.element.querySelectorAll('.podium-screen').length,
+      1,
+      'the one that was asked for',
+    );
+  } finally {
+    screen.close();
+    root.remove();
+  }
+});
+
+await test('pressing play during the count means go: the count is called off', async () => {
+  const root = document.createElement('div');
+  document.body.append(root);
+  const screen = openBattleScreen(root, [ME, MINSU], { beat: 5000 });
+  try {
+    await screen.ready;
+    equal(text(screen.element.querySelector('.bt-count')), '3', 'counting');
+    screen.element.querySelector<HTMLButtonElement>('.vs-play')!.click();
+    equal(text(screen.element.querySelector('.bt-count')), '', 'no count');
+    // Escape leaves the battle, as it leaves any screen laid over another.
+    screen.element.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }),
+    );
+    equal(root.querySelector('.versus-screen'), null, 'closed');
+  } finally {
+    screen.close();
+    root.remove();
+  }
+});
+
+await test('places that flip back within a moment are not taken up; ones that stand are', () => {
+  let now = 0;
+  const hold = holdPlaces(400, () => now);
+  equal(hold([1, 2], false), [1, 2], 'the first order is taken at once');
+  now = 100;
+  equal(hold([2, 1], false), [1, 2], 'a new order waits');
+  now = 300;
+  equal(hold([1, 2], false), [1, 2], 'and is dropped when it flips back');
+  now = 400;
+  equal(hold([2, 1], false), [1, 2], 'it starts waiting anew');
+  now = 900;
+  equal(hold([2, 1], false), [2, 1], 'once it has stood, it counts');
+  equal(hold([1, 2], true), [1, 2], 'a jump made by hand counts at once');
+});
+
+await test('far behind is said in kilometres', () => {
+  equal(behindText(1234, false), '1.2 km 뒤', 'a kilometre and more');
+  equal(behindText(999, false), '999 m 뒤', 'less than that');
 });
 
 await test('two people on different courses race over the distance both ran', () =>
@@ -835,6 +902,25 @@ await test('the twin of a record is kept: the screen shows it again, and it is h
       'female-a',
       'a record nothing was picked for keeps the look of its lane',
     );
+  } finally {
+    localStorage.removeItem(`sorpasso.look.${id}`);
+  }
+});
+
+await test('a record nobody dressed gets one twin, the same on its screen and in a battle', () => {
+  const id = JIHO.record.id;
+  try {
+    const shown = (panel: HTMLElement) =>
+      new FormData(panel.querySelector('form')!).get('character');
+    const first = shown(
+      createTwinPanel(readRun(JIHO.record), '2026-01-06', id),
+    );
+    equal(
+      shown(createTwinPanel(readRun(JIHO.record), '2026-01-06', id)),
+      first,
+      'the same twin every time',
+    );
+    equal(lookOf(JIHO, 2).character, first, 'and it is the one that runs');
   } finally {
     localStorage.removeItem(`sorpasso.look.${id}`);
   }

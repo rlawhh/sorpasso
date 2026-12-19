@@ -77,8 +77,9 @@ export async function createArena(
   }
   const { scene, camera } = studio;
   // From behind and beside the pack, looking the way they run: the leaders are further off.
-  camera.position.set(-7.4, 4.3, 9.2);
-  camera.lookAt(1.4, 0.55, -0.5);
+  // Far enough back that the last of a spread-out pack and the first are both in the picture.
+  camera.position.set(-9.0, 4.3, 9.2);
+  camera.lookAt(-0.2, 0.55, -0.5);
   studio.resize();
   scene.fog = new THREE.Fog(SKY, 26, 74);
   // The studio's own floor only shows shadows on a bare page; here the ground takes them.
@@ -187,20 +188,31 @@ export async function createArena(
   const gap = ROUND_M.reduce((best, step) =>
     Math.abs(step - wanted) < Math.abs(best - wanted) ? step : best,
   );
-  /** The real metre the picture is centred on; it glides after the pack, so a wobble in the GPS does not shake it. */
-  let focus: number | null = null;
+  /**
+   * How far ahead each runner is drawn. It follows the real lead by time (the same at 60 and at 120 pictures a
+   * second), so a wobble in the GPS does not make a runner jitter; a jump made by hand is taken at once.
+   */
+  const EASE_MS = 180;
+  let shown: number[] | null = null;
+  let was = 0;
+  let then = performance.now();
 
   return {
     draw(ahead, strides, at = 0) {
-      const metres = ahead.map((lead) => at + lead);
-      const middle = (Math.min(...metres) + Math.max(...metres)) / 2;
-      focus =
-        focus === null || Math.abs(middle - focus) > JUMP_M
-          ? middle
-          : focus + (middle - focus) * 0.14;
-      const centre = focus;
+      const now = performance.now();
+      const ease = 1 - Math.exp(-(now - then) / EASE_MS);
+      then = now;
+      const leads: number[] =
+        shown && Math.abs(at - was) < JUMP_M
+          ? shown.map((lead, i) => lead + (ahead[i] - lead) * ease)
+          : [...ahead];
+      shown = leads;
+      was = at;
+      const middle = (Math.min(...leads) + Math.max(...leads)) / 2;
+      // The picture rides with the race itself, so the pack stays in the middle however fast the way goes by.
+      const centre = at + middle;
       runners.forEach(({ root, pose }, i) => {
-        root.position.x = (metres[i] - centre) * scale;
+        root.position.x = (leads[i] - middle) * scale;
         pose(0.35 + i * 0.27 + strides * (1 - i * 0.015));
       });
       const first = Math.floor(centre / gap) - MARKS / 2 + 1;

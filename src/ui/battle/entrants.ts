@@ -82,8 +82,10 @@ export function ranks(score: readonly (number | null)[]): number[] {
 
 /** How far behind, as it is shown: whole numbers, but tenths under a second so that "2등 · 0초 뒤" never appears. */
 export function behindText(behind: number, inSeconds: boolean): string {
-  if (!inSeconds)
+  if (!inSeconds) {
+    if (behind >= 1000) return `${(behind / 1000).toFixed(1)} km 뒤`;
     return behind < 0.5 ? '바로 뒤' : `${Math.round(behind)} m 뒤`;
+  }
   return `${behind < 1 ? behind.toFixed(1) : Math.round(behind)}초 뒤`;
 }
 

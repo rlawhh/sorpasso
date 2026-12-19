@@ -71,6 +71,33 @@ const raceSeconds = (total: number) =>
   Math.min(60, Math.max(24, 16 + total / 250));
 
 /**
+ * Keeps an order of places until a new one has stood for `ms`: two runners side by side swap places many times a
+ * second in noisy GPS, and neither the board nor the shouts should follow every one of those. `atOnce` takes the
+ * new order immediately (a jump made by hand, the start, the finish).
+ */
+export function holdPlaces(
+  ms: number,
+  now: () => number = performance.now.bind(performance),
+) {
+  let held: number[] | null = null;
+  let trying: { key: string; since: number } | null = null;
+  return (places: number[], atOnce: boolean): number[] => {
+    const key = places.join();
+    if (atOnce || !held || key === held.join()) {
+      trying = null;
+      held = places;
+      return held;
+    }
+    if (trying?.key !== key) trying = { key, since: now() };
+    if (now() - trying.since < ms) return held;
+    trying = null;
+    held = places;
+    return held;
+  };
+}
+const HOLD_MS = 400;
+
+/**
  * What a game writes over its picture: my place in large, everyone on the way from start to finish, the standings,
  * a name over every head, and the words shouted in the middle (the count, an overtaking, the finish).
  */
@@ -113,12 +140,16 @@ function createHud(names: readonly string[], colours: readonly string[]) {
   const say = (where: HTMLElement, word: string): void => {
     where.textContent = word;
     where.classList.remove('bt-pop');
+    where.classList.toggle('bt-word', word.length > 1);
     if (!word) return;
     void where.offsetWidth;
     where.classList.add('bt-pop');
   };
-  /** Where the race stood the last time, to tell a step of the race from a jump made by hand. */
-  let before: { at: number; place: number } | null = null;
+  /** My place the last time it was shown, to shout when it changes. */
+  let before = 0;
+  const settle = holdPlaces(HOLD_MS);
+  /** How wide each name is, measured once they are on the page. */
+  let widths: number[] | null = null;
 
   return {
     element,
@@ -126,14 +157,29 @@ function createHud(names: readonly string[], colours: readonly string[]) {
     count: (word: string) => say(find('.bt-count'), word),
     /** Puts the names over the heads. */
     place(spots: readonly ArenaSpot[]): void {
-      spots.forEach(({ x, head }, i) => {
+      if (!widths && tags[0].offsetWidth > 0)
+        widths = tags.map((tag) => tag.offsetWidth);
+      // Left to right: a name that would lie on the one before it goes up a line.
+      const order = spots
+        .map((_, i) => i)
+        .sort((a, b) => spots[a].x - spots[b].x);
+      let right = -Infinity;
+      let lift = 0;
+      for (const i of order) {
+        const half = (widths?.[i] ?? 0) / 2;
+        lift = spots[i].x - half < right + 6 ? lift + 26 : 0;
+        right = spots[i].x + half;
         tags[i].style.transform =
-          `translate(${x}px, ${head}px) translate(-50%, -100%)`;
-      });
+          `translate(${spots[i].x}px, ${spots[i].head - lift}px) translate(-50%, -100%)`;
+      }
     },
-    show(moment: RaceMoment): void {
+    /** `playing`: the race is running by itself, so an order must stand a moment before it is taken up. */
+    show(moment: RaceMoment, playing: boolean): void {
       const { at, total, starting } = moment;
-      const places = starting ? names.map(() => 0) : ranks(raceScore(moment));
+      const places = settle(
+        starting ? names.map(() => 0) : ranks(raceScore(moment)),
+        !playing || starting || moment.atEnd,
+      );
       // By place, those without one last; people who share a place keep the order they were entered in.
       const order = names
         .map((_, i) => i)
@@ -146,35 +192,29 @@ function createHud(names: readonly string[], colours: readonly string[]) {
         row.style.setProperty('--at', String(order.indexOf(i)));
         row.classList.toggle('bt-first', places[i] === 1);
         place.textContent = places[i] ? String(places[i]) : '–';
-        note.textContent =
-          BATTLE.lane(i, moment).replace(/^\d+등( · )?/, '') || '선두';
+        // The distance is of this very moment; who is called the leader follows the place that is shown.
+        const behind = BATTLE.lane(i, moment).replace(/^\d+등( · )?/, '');
+        note.textContent = places[i] === 1 ? '선두' : behind || '바로 뒤';
       });
       // The way back into the ceremony shows once the race is over.
       element.classList.toggle('bt-over', moment.atEnd);
-      find('.bt-me b').textContent = places[0] ? String(places[0]) : '–';
-      find('.bt-me').classList.toggle('bt-none', !places[0]);
+      const mine = places[0];
+      const me = find('.bt-me b');
+      if (me.textContent !== (mine ? String(mine) : '–'))
+        me.textContent = mine ? String(mine) : '–';
+      find('.bt-me').classList.toggle('bt-none', !mine);
       pins.forEach((pin, i) => {
         const share = (at + (moment.metres[i] ?? 0)) / total;
         pin.style.left = `${(Math.min(Math.max(share, 0), 1) * 100).toFixed(1).replace(/\.0$/, '')}%`;
       });
       find('.bt-way em').textContent = `${formatKm(at)} / ${formatKm(total)}`;
-      // My place changed while the race was running (a small step forward, not a jump by hand): that is shouted.
-      const mine = places[0];
-      const step = before ? at - before.at : 0;
-      if (
-        before &&
-        step > 0 &&
-        step < total * 0.02 &&
-        mine > 0 &&
-        before.place > 0 &&
-        mine !== before.place &&
-        at < total
-      )
+      // My place changed while the race was running: that is shouted.
+      if (playing && mine > 0 && before > 0 && mine !== before && at < total)
         say(
           find('.bt-shout'),
-          mine < before.place ? `추월! ${mine}등` : `${mine}등으로 밀렸어요`,
+          mine < before ? `추월! ${mine}등` : `${mine}등으로 밀렸어요`,
         );
-      before = { at, place: mine };
+      before = mine;
     },
   };
 }
@@ -199,6 +239,8 @@ export function openBattleScreen(
       tall: window.innerWidth <= PHONE_PX ? PHONE_TALL_M : undefined,
     });
 
+  /** The race screen, once it is there: the first moments are shown while it is still being made. */
+  let live: RaceScreen | undefined = undefined;
   // What is still to come by the clock: the counts, the ceremony after the finish.
   let coming: number[] = [];
   const later = (act: () => void, ms: number) =>
@@ -224,6 +266,10 @@ export function openBattleScreen(
     return callOff;
   };
   const ceremony = (): void => {
+    // Asked for while the finish was still being shown: the one that was coming by itself is called off.
+    callOff();
+    if (screen.element.querySelector('.podium-screen')) return;
+    screen.playback.stop();
     openPodium(screen.element, entrants, versus, {
       again: () => countdown(() => screen.playback.start()),
       leave: () => screen.close(),
@@ -234,7 +280,7 @@ export function openBattleScreen(
     ...BATTLE,
     // Asked once for every moment shown, so the game's writing follows the same moments as the title.
     title(moment, distance) {
-      hud.show(moment);
+      hud.show(moment, live?.playback.playing ?? false);
       return BATTLE.title(moment, distance);
     },
     colours,
@@ -261,6 +307,7 @@ export function openBattleScreen(
       onClose?.();
     },
   });
+  live = screen;
   // The look of a game (battle.css); the podium opens inside it and shares it.
   screen.element.classList.add('vs-battle');
   screen.element.append(hud.element);
@@ -269,5 +316,10 @@ export function openBattleScreen(
   const plot = screen.element.querySelector('.plot');
   for (const taking of ['pointerdown', 'keydown'])
     plot?.addEventListener(taking, callOff, true);
+  // Pressing play during the count means "go": the race starts, and the count stops with it.
+  const play = screen.element.querySelector<HTMLElement>('.vs-play');
+  play?.addEventListener('click', callOff, true);
+  // The hand rests on play, so Space stops and starts the race (on the way back it would leave it).
+  play?.focus({ preventScroll: true });
   return screen;
 }

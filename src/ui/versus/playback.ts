@@ -20,6 +20,8 @@ export interface Playback {
   /** Strides made so far; only the part after the point matters for the pose. */
   readonly strides: number;
   readonly atEnd: boolean;
+  /** Running by itself just now (not: standing, or moved by hand). */
+  readonly playing: boolean;
   start(): void;
   stop(): void;
   /** Stands at this share of the course (0 to 1), not running. */
@@ -101,6 +103,9 @@ export function createPlayback(
     },
     get atEnd() {
       return metres >= total;
+    },
+    get playing() {
+      return playing;
     },
     start,
     stop,
