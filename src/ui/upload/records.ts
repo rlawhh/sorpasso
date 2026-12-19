@@ -1,6 +1,11 @@
-import { GpxParseError, parseGpx, type GpxPoint } from '../../parse/gpx';
+import {
+  GpxParseError,
+  parseGpx,
+  type GpxPoint,
+  type GpxTrack,
+} from '../../parse/gpx';
 
-/** One run read from an uploaded file. A GPX file with several tracks gives several records. */
+/** One run read from an uploaded GPX or FIT file. A GPX file with several tracks gives several records. */
 export interface UploadedRecord {
   /** Made from the record's times and spots (see recordId): the same record uploaded twice gets the same id. */
   id: string;
@@ -25,8 +30,6 @@ export interface ReadResult {
   problems: UploadProblem[];
 }
 
-const FIT_MESSAGE =
-  'FIT 파일은 아직 읽을 수 없어요. 지금은 GPX 파일을 올려 주세요.';
 const ZIP_MESSAGE =
   'zip 파일은 풀어서 올려 주세요. Apple 건강은 apple_health_export/workout-routes 폴더 안의 GPX 파일이에요.';
 const DUPLICATE_MESSAGE = '이미 올린 기록이에요.';
@@ -62,6 +65,16 @@ function hash53(text: string): string {
   return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36);
 }
 
+/** The FIT reader brings a library along, so it is only fetched once somebody picks a FIT file. */
+async function readFit(file: File): Promise<GpxTrack[]> {
+  const { parseFit } = await import('../../parse/fit');
+  return (await parseFit(await file.arrayBuffer())).tracks;
+}
+
+/** A FitParseError, told by its name: the class itself is not loaded until a FIT file is read. */
+const isFitError = (error: unknown): error is Error =>
+  error instanceof Error && error.name === 'FitParseError';
+
 /**
  * Reads uploaded files into records. Bad files don't stop the good ones: each gets a problem line.
  * A record whose id is already known (or appeared earlier in this batch) is skipped.
@@ -77,10 +90,6 @@ export async function readRecordFiles(
   for (const file of files) {
     const fileName = file.name;
     const lowerName = fileName.toLowerCase();
-    if (lowerName.endsWith('.fit')) {
-      problems.push({ fileName, message: FIT_MESSAGE });
-      continue;
-    }
     if (lowerName.endsWith('.zip')) {
       problems.push({ fileName, message: ZIP_MESSAGE });
       continue;
@@ -88,10 +97,15 @@ export async function readRecordFiles(
 
     let tracks;
     try {
-      tracks = parseGpx(await file.text()).tracks;
+      tracks = lowerName.endsWith('.fit')
+        ? await readFit(file)
+        : parseGpx(await file.text()).tracks;
     } catch (error) {
+      // Both parsers say what is wrong in words meant for the screen.
       const message =
-        error instanceof GpxParseError ? error.message : UNREADABLE_MESSAGE;
+        error instanceof GpxParseError || isFitError(error)
+          ? error.message
+          : UNREADABLE_MESSAGE;
       problems.push({ fileName, message });
       continue;
     }
