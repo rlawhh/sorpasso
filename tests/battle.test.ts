@@ -130,6 +130,30 @@ await test('three people: everyone keeps the order they came in, with a place', 
     equal(element.querySelectorAll('.plot-line').length, 3, 'lines');
   }));
 
+await test('the board lists everyone by place, and follows the race', () =>
+  withBattle([ME, MINSU, JIHO], async ({ element, ready }) => {
+    await ready;
+    // The rows keep the order people were entered in; each says where it stands with `--at`.
+    const board = () =>
+      [...element.querySelectorAll<HTMLElement>('.bt-board li')]
+        .sort(
+          (a, b) =>
+            Number(a.style.getPropertyValue('--at')) -
+            Number(b.style.getPropertyValue('--at')),
+        )
+        .map(text);
+    equal(
+      board(),
+      ['1지호선두', '2나20초 뒤', '3민수50초 뒤'],
+      'at the finish',
+    );
+    const plot = element.querySelector('.plot')!;
+    press(plot, 'Home');
+    equal(board(), ['–나출발', '–민수출발', '–지호출발'], 'at the start');
+    for (let i = 0; i < 50; i++) press(plot, 'ArrowRight');
+    equal(board(), ['1지호선두', '2민수30 m 뒤', '3나111 m 뒤'], 'half way');
+  }));
+
 await test('two people on different courses race over the distance both ran', () =>
   withBattle(
     [ME, { name: '', record: madeUp(NOON - DAY, [400, 400, 400], 125.6) }],

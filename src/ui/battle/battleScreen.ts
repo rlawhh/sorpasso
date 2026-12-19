@@ -3,11 +3,20 @@ import {
   openRace,
   raceScore,
   unknownPlace,
+  type RaceMoment,
   type RaceVoice,
 } from '../versus/groupScreen';
 import type { VersusOptions, VersusScreen } from '../versus/pairScreen';
-import { behindText, lookOf, raceOf, ranks, type Entrant } from './entrants';
+import {
+  behindText,
+  cleanName,
+  lookOf,
+  raceOf,
+  ranks,
+  type Entrant,
+} from './entrants';
 import { openPodium } from './podiumScreen';
+import './battle.css';
 
 export * from './entrants';
 
@@ -45,6 +54,49 @@ const BATTLE: Omit<RaceVoice, 'cast' | 'after' | 'colours'> = {
   },
 };
 
+/**
+ * The standings beside the track, as a game shows them: one row a runner, and a row slides to its place when the
+ * order changes. The rows stay in the order people were entered; `--at` says where each one stands.
+ */
+function createBoard(names: readonly string[], colours: readonly string[]) {
+  const element = document.createElement('aside');
+  element.className = 'bt-board';
+  // The title and the lanes say the same in words.
+  element.setAttribute('aria-hidden', 'true');
+  element.innerHTML = `<h2>지금 순위</h2><ol style="--n:${names.length}">${names
+    .map(() => '<li><b></b><i></i><span></span><small></small></li>')
+    .join('')}</ol>`;
+  const rows = [...element.querySelectorAll('li')].map((row, i) => {
+    const [place, dot, name, note] = row.children as unknown as HTMLElement[];
+    dot.style.background = colours[i];
+    name.textContent = names[i];
+    return { row, place, note };
+  });
+  return {
+    element,
+    show(moment: RaceMoment): void {
+      const places = moment.starting
+        ? names.map(() => 0)
+        : ranks(raceScore(moment));
+      // By place, those without one last; people who share a place keep the order they were entered in.
+      const order = names
+        .map((_, i) => i)
+        .sort(
+          (a, b) =>
+            (places[a] || names.length + 1) - (places[b] || names.length + 1) ||
+            a - b,
+        );
+      rows.forEach(({ row, place, note }, i) => {
+        row.style.setProperty('--at', String(order.indexOf(i)));
+        row.classList.toggle('bt-first', places[i] === 1);
+        place.textContent = places[i] ? String(places[i]) : '–';
+        note.textContent =
+          BATTLE.lane(i, moment).replace(/^\d+등( · )?/, '') || '선두';
+      });
+    },
+  };
+}
+
 /** Two to four people run side by side, in the order they were entered. The first one is me. */
 export function openBattleScreen(
   root: HTMLElement,
@@ -52,10 +104,20 @@ export function openBattleScreen(
   options: VersusOptions = {},
 ): VersusScreen {
   const versus = raceOf(entrants);
+  // A line has the colour of its runner's shirt, also when a twin brings its own.
+  const colours = entrants.map((entrant, lane) => lookOf(entrant, lane).shirt);
+  const board = createBoard(
+    entrants.map(({ name }, lane) => cleanName(name, lane)),
+    colours,
+  );
   const voice: RaceVoice = {
     ...BATTLE,
-    // A line has the colour of its runner's shirt, also when a twin brings its own.
-    colours: entrants.map((entrant, lane) => lookOf(entrant, lane).shirt),
+    // Asked once for every moment shown, so the board follows the same moments as the title.
+    title(moment, distance) {
+      board.show(moment);
+      return BATTLE.title(moment, distance);
+    },
+    colours,
     after: {
       label: '시상대 보기',
       open: (screen) => openPodium(screen, entrants, versus),
@@ -73,5 +135,6 @@ export function openBattleScreen(
   });
   // The dark look of a battle (theme.css); the podium opens inside it and takes it over.
   screen.element.classList.add('vs-battle');
+  screen.element.querySelector('.vs-stage')?.after(board.element);
   return screen;
 }
