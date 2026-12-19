@@ -59,7 +59,7 @@
 
 .up-row {
   display: grid;
-  grid-template-columns: 22px 48px minmax(0, 1fr) 100px 80px 110px;
+  grid-template-columns: 22px 48px minmax(0, 1fr) 100px 80px 110px auto;
   align-items: center;
   gap: 24px;
   min-height: 92px;
@@ -242,7 +242,13 @@
   }
 
   .up-main {
-    grid-column: 2 / 5;
+    grid-column: 2 / 4;
+  }
+
+  .up-forget {
+    grid-column: 4;
+    grid-row: 1;
+    justify-self: end;
   }
 
   .up-c {
