@@ -1,0 +1,12 @@
+Runner model and jogging animation
+
+Made from two packs by Quaternius (https://quaternius.com):
+- Universal Base Characters [Standard]: male body, parted hair, eyebrows
+- Universal Animation Library [Standard]: the clip "Jog_Fwd_Loop"
+
+License of both: CC0 1.0 Universal (public domain dedication)
+https://creativecommons.org/publicdomain/zero/1.0/
+
+Changes for Sorpasso: put into one .glb file, kept only the jogging clip, left out the normal and roughness
+textures, and shrank the skin to 512 px and the eyes to 128 px (from about 40 MB to 0.9 MB). The running
+clothes are not in the file; src/twin/runner.ts draws them.
