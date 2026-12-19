@@ -1,4 +1,4 @@
-import { normalizeGpx } from '../../align/normalizeGpx';
+import { summarizeGpx } from '../../align/summarizeGpx';
 import type { UploadedRecord } from './records';
 
 export interface RunTotals {
@@ -9,25 +9,13 @@ export interface RunTotals {
   pace: number | null;
 }
 
-/**
- * Distance, time and average pace of one record, by the rules of #21.
- * ponytail: replace the body with 김재환's summary function once #21 is merged.
- */
-export function runTotals(record: UploadedRecord): RunTotals {
-  const { durationSeconds: seconds, samples } = normalizeGpx({
-    name: null,
-    segments: record.segments,
-  });
-  const metres = samples[samples.length - 1].distance;
-  const lost = samples.filter(
-    (sample, second) =>
-      second > 0 &&
-      (sample.gap || sample.breakBefore || samples[second - 1].gap),
-  ).length;
+/** Distance, time and average pace of one record: 김재환's summary of the GPS points as recorded (#21). */
+export function runTotals({ fileName, segments }: UploadedRecord): RunTotals {
+  const summary = summarizeGpx({ name: fileName, segments });
   return {
-    metres,
-    seconds,
-    pace: metres > 0 ? ((seconds - lost) / metres) * 1000 : null,
+    metres: summary.distanceMeters,
+    seconds: summary.durationSeconds,
+    pace: summary.averagePaceSecondsPerKm,
   };
 }
 
