@@ -11,6 +11,7 @@ import { twinFileOf } from '../src/ui/battle/twinExport';
 import { readRun, trackRun } from '../src/ui/course/run';
 import { secondsAt } from '../src/ui/versus/versusData';
 import type { Entrant } from '../src/ui/battle/battleScreen';
+import type { ReceivedTwin } from '../src/store/runStorage';
 import type { UploadedRecord } from '../src/ui/upload/records';
 
 const results: string[] = [];
@@ -390,6 +391,99 @@ await test('a twin wears what its file says, anyone else the colour of their lan
   );
 });
 
+/** A stand-in for the browser's store of received twins: the file's own text is its id. */
+function memoryTwins() {
+  const kept = new Map<string, ReceivedTwin>();
+  return {
+    kept,
+    listReceivedTwins: () => Promise.resolve([...kept.values()]),
+    saveReceivedTwin: (json: string, displayName?: string) => {
+      const file = parseTwinFile(json);
+      const id = JSON.stringify(file);
+      const before = kept.get(id);
+      const saved: ReceivedTwin = {
+        id,
+        file,
+        receivedAtMs: before?.receivedAtMs ?? 1,
+        displayName:
+          displayName === undefined
+            ? before?.displayName
+            : displayName.trim() || undefined,
+      };
+      kept.set(id, saved);
+      return Promise.resolve(saved);
+    },
+    deleteReceivedTwin: (id: string) => Promise.resolve(void kept.delete(id)),
+  };
+}
+/** Lets what a click started (a save, a load) finish. */
+const settle = () => new Promise((done) => setTimeout(done, 30));
+
+await test("a friend's twin is kept: next time it is there to put in again, with its name", async () => {
+  const storage = memoryTwins();
+  const first = createLineupPanel({ storage });
+  await choose(first, [
+    gpxFile('mine.gpx', 1),
+    new File([FRIEND_TWIN], 'friend.json'),
+  ]);
+  equal(storage.kept.size, 1, 'kept when it came in');
+  const name = first.querySelectorAll<HTMLInputElement>('.lu-name')[1];
+  name.value = '지호';
+  name.dispatchEvent(new Event('input'));
+  name.dispatchEvent(new Event('change'));
+  await settle();
+  equal([...storage.kept.values()][0].displayName, '지호', 'with its name');
+
+  const again = createLineupPanel({ storage });
+  await choose(again, [gpxFile('mine.gpx', 1)]);
+  const kept = () => [...again.querySelectorAll('.lu-kept li')];
+  equal(kept().map(text).length, 1, 'offered again');
+  equal(text(kept()[0]).startsWith('지호'), true, 'by name');
+  kept()[0].querySelector<HTMLButtonElement>('.lu-join')!.click();
+  await settle();
+  equal(
+    [...again.querySelectorAll<HTMLInputElement>('.lu-name')].map(
+      (input) => input.value,
+    ),
+    ['', '지호'],
+    'in the line-up, named',
+  );
+  equal(kept().length, 0, 'and no longer offered');
+});
+
+await test('the same twin cannot stand in the line-up twice', async () => {
+  const panel = createLineupPanel({ storage: memoryTwins() });
+  await choose(panel, [
+    gpxFile('mine.gpx', 1),
+    new File([FRIEND_TWIN], 'friend.json'),
+    new File([FRIEND_TWIN], 'friend copy.json'),
+  ]);
+  equal(panel.querySelectorAll('.lu-row').length, 2, 'rows');
+  equal(
+    text(panel.querySelector('.up-problems')),
+    'friend copy.json: 이미 넣은 분신이에요.',
+    'why',
+  );
+  const bare = createLineupPanel();
+  await choose(bare, [
+    new File([FRIEND_TWIN], 'a.json'),
+    new File([FRIEND_TWIN], 'b.json'),
+  ]);
+  equal(bare.querySelectorAll('.lu-row').length, 1, 'also without a store');
+});
+
+await test('a kept twin can be thrown away', async () => {
+  const storage = memoryTwins();
+  await storage.saveReceivedTwin(FRIEND_TWIN, '지호');
+  const panel = createLineupPanel({ storage });
+  await choose(panel, []);
+  await settle();
+  panel.querySelector<HTMLButtonElement>('.lu-kept .lu-forget')!.click();
+  await settle();
+  equal(panel.querySelectorAll('.lu-kept li').length, 0, 'not offered');
+  equal(storage.kept.size, 0, 'gone from the store');
+});
+
 await test('a twin that stood still at its finish keeps that time in its pace', () => {
   // 100 m in 40 s, then 20 s on the spot: 60 s in all. A stop counts, so that is 10:00 per km, not 6:40.
   const samples = Array.from({ length: 61 }, (_, second) => {
@@ -423,6 +517,84 @@ await test('a twin that stood still at its finish keeps that time in its pace', 
   // The stop is in the pace, not in when the runner got there: 95 m was reached after 38 s, the finish after 40 s.
   equal(run.points[run.points.length - 1].seconds, 40, 'reached the finish');
   equal(Math.round(secondsAt(run, 95)), 38, 'reached 95 m');
+});
+
+await test('a kept twin that cannot be deleted stays offered, and the line-up says so', async () => {
+  const storage = memoryTwins();
+  await storage.saveReceivedTwin(FRIEND_TWIN, '지호');
+  const panel = createLineupPanel({
+    storage: {
+      ...storage,
+      deleteReceivedTwin: () => Promise.reject(new Error('deletion denied')),
+    },
+  });
+  await choose(panel, []);
+  await settle();
+  panel.querySelector<HTMLButtonElement>('.lu-kept .lu-forget')!.click();
+  await settle();
+  equal(panel.querySelectorAll('.lu-kept li').length, 1, 'still offered');
+  equal(
+    text(panel.querySelector('.up-problems')).includes('지우지 못했어요'),
+    true,
+    'warning',
+  );
+});
+
+await test('a kept twin put in while the same file is still being saved stands there once', async () => {
+  const storage = memoryTwins();
+  await storage.saveReceivedTwin(FRIEND_TWIN, '지호');
+  let release = () => {};
+  const held = new Promise<void>((done) => (release = done));
+  const panel = createLineupPanel({
+    storage: {
+      ...storage,
+      saveReceivedTwin: async (json: string, name?: string) => {
+        await held;
+        return storage.saveReceivedTwin(json, name);
+      },
+    },
+  });
+  await choose(panel, []);
+  await settle();
+  const uploading = choose(panel, [new File([FRIEND_TWIN], 'again.json')]);
+  await settle();
+  panel.querySelector<HTMLButtonElement>('.lu-kept .lu-join')?.click();
+  release();
+  await uploading;
+  await settle();
+  equal(panel.querySelectorAll('.lu-row').length, 1, 'one row');
+  equal(storage.kept.size, 1, 'one in the store');
+});
+
+await test('a new name that cannot be saved says so, and the store keeps the old one', async () => {
+  const storage = memoryTwins();
+  await storage.saveReceivedTwin(FRIEND_TWIN, 'Before');
+  const panel = createLineupPanel({
+    storage: {
+      ...storage,
+      saveReceivedTwin: (json: string, name?: string) =>
+        name === 'After'
+          ? Promise.reject(new Error('rename denied'))
+          : storage.saveReceivedTwin(json, name),
+    },
+  });
+  await choose(panel, []);
+  await settle();
+  panel.querySelector<HTMLButtonElement>('.lu-kept .lu-join')!.click();
+  await settle();
+  const name = panel.querySelector<HTMLInputElement>('.lu-name')!;
+  name.value = 'After';
+  name.dispatchEvent(new Event('input'));
+  name.dispatchEvent(new Event('change'));
+  await settle();
+  equal(
+    text(panel.querySelector('.up-problems')).includes(
+      '이름을 저장하지 못했어요',
+    ),
+    true,
+    'says so',
+  );
+  equal([...storage.kept.values()][0].displayName, 'Before', 'old name kept');
 });
 
 await test('a file that is not a twin file says what is wrong', async () => {

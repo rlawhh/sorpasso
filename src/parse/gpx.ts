@@ -212,21 +212,30 @@ export function parseGpx(xml: string): ParsedGpx {
   const tracks = children(root, 'trk').map((track): GpxTrack => {
     let previousTimestamp: number | null = null;
     const segments = children(track, 'trkseg')
-      .map((segment) =>
-        children(segment, 'trkpt').map((point): GpxPoint => {
+      .map((segment) => {
+        const points: GpxPoint[] = [];
+        for (const point of children(segment, 'trkpt')) {
           const lat = coordinate(point, 'lat');
           const lng = coordinate(point, 'lon');
           const timestampMs = timestamp(optionalText(point, 'time'));
-          if (previousTimestamp !== null && timestampMs <= previousTimestamp) {
+          if (
+            previousTimestamp !== null &&
+            (timestampMs < previousTimestamp ||
+              (timestampMs === previousTimestamp && points.length === 0))
+          ) {
             throw new GpxParseError(
               'NON_INCREASING_TIME',
-              '같은 트랙에서 시각이 중복되거나 이전 시각보다 이른 지점이 있습니다.',
+              '구간 경계의 시각이 중복되거나 이전 시각보다 이른 지점이 있습니다.',
             );
           }
+          const elevationMeters = elevation(point);
+          // Within a segment, keep the first valid point at each consecutive time.
+          if (timestampMs === previousTimestamp) continue;
           previousTimestamp = timestampMs;
-          return { lat, lng, timestampMs, elevationMeters: elevation(point) };
-        }),
-      )
+          points.push({ lat, lng, timestampMs, elevationMeters });
+        }
+        return points;
+      })
       .filter((segment) => segment.length > 0);
     if (!segments.length) {
       throw new GpxParseError(
