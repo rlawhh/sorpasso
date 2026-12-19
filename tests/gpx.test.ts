@@ -1,5 +1,6 @@
 import { GpxParseError, parseGpx } from '../src/parse/gpx';
 import type { GpxErrorCode } from '../src/parse/gpx';
+import { normalizeGpx } from '../src/align/normalizeGpx';
 
 const results: string[] = [];
 let failed = 0;
@@ -139,6 +140,48 @@ await test('valid leap day', () => {
   parseGpx(gpx(point('2024-02-29T00:00:00Z')));
 });
 
+await test('consecutive duplicate timestamps keep the first point and continue', () => {
+  const first =
+    '<trkpt lat="12.3" lon="45.6"><time>2026-01-01T00:00:00Z</time><ele>7</ele></trkpt>';
+  const duplicate =
+    '<trkpt lat="20" lon="60"><time>2026-01-01T09:00:00+09:00</time><ele>99</ele></trkpt>';
+  const next = point('2026-01-01T00:00:01Z');
+  const { tracks } = parseGpx(gpx(first + duplicate + duplicate + next + next));
+  const points = tracks[0].segments[0];
+  assert(points.length === 2, 'expected two distinct times');
+  assert(
+    points[0].lat === 12.3 && points[0].lng === 45.6,
+    'first point coordinates were lost',
+  );
+  assert(points[0].elevationMeters === 7, 'first point elevation was lost');
+  assert(
+    points[1].timestampMs - points[0].timestampMs === 1000,
+    'next point was lost',
+  );
+});
+
+await test('duplicates in separate segments preserve gap and normalized result', () => {
+  const start = point();
+  const later = point('2026-01-01T00:00:20Z');
+  const end = point('2026-01-01T00:00:21.5Z');
+  const xml = (first: string, second: string) =>
+    `<gpx version="1.1"><trk><trkseg>${first}</trkseg><trkseg>${second}</trkseg></trk></gpx>`;
+  const deduplicated = parseGpx(xml(start + start, later + later + end + end))
+    .tracks[0];
+  const original = parseGpx(xml(start, later + end)).tracks[0];
+  assert(deduplicated.segments.length === 2, 'segments were joined');
+  const normalized = normalizeGpx(deduplicated);
+  assert(normalized.durationSeconds === 21.5, 'duration changed');
+  assert(
+    normalized.samples.some((sample) => sample.gap),
+    'gap was lost',
+  );
+  assert(
+    JSON.stringify(normalized) === JSON.stringify(normalizeGpx(original)),
+    'normalization changed',
+  );
+});
+
 const invalidCases: [string, string, GpxErrorCode][] = [
   ['empty', '  ', 'EMPTY_INPUT'],
   ['malformed XML', '<gpx>', 'INVALID_XML'],
@@ -199,11 +242,32 @@ const invalidCases: [string, string, GpxErrorCode][] = [
   ['invalid leap day', gpx(point('2026-02-29T00:00:00Z')), 'INVALID_TIME'],
   ['hour overflow', gpx(point('2026-01-01T24:00:00Z')), 'INVALID_TIME'],
   ['invalid timezone', gpx(point('2026-01-01T00:00:00+14:30')), 'INVALID_TIME'],
-  ['duplicate time', gpx(point() + point()), 'NON_INCREASING_TIME'],
   [
     'time reversal',
     gpx(point('2026-01-01T00:00:01Z') + point()),
     'NON_INCREASING_TIME',
+  ],
+  [
+    'time reversal after duplicate',
+    gpx(
+      point('2026-01-01T00:00:01Z') + point('2026-01-01T00:00:01Z') + point(),
+    ),
+    'NON_INCREASING_TIME',
+  ],
+  [
+    'duplicate time across segments after a duplicate and empty segment',
+    `<gpx version="1.1"><trk><trkseg>${point()}${point()}</trkseg><trkseg/><trkseg>${point()}</trkseg></trk></gpx>`,
+    'NON_INCREASING_TIME',
+  ],
+  [
+    'duplicate point still validates coordinates',
+    gpx(point() + point().replace('lat="0"', 'lat="91"')),
+    'INVALID_COORDINATE',
+  ],
+  [
+    'duplicate point still validates elevation',
+    gpx(point() + point(undefined, '<ele>NaN</ele>')),
+    'INVALID_ELEVATION',
   ],
   [
     'duplicate time across segments',
