@@ -33,6 +33,7 @@ const ALREADY_IN = '이미 넣은 분신이에요.';
 const NOT_KEPT =
   '저장하지 못했어요. 지금은 같이 달릴 수 있지만 다음에는 다시 올려야 해요.';
 const NOT_RESTORED = '받아 둔 분신을 불러오지 못했어요.';
+const NOT_FORGOTTEN = '지우지 못했어요. 아직 이 브라우저에 남아 있어요.';
 
 /** Where friends' twins are kept between visits: 김재환's RunStorage in the app, a plain list in tests. */
 export interface TwinStore {
@@ -232,7 +233,12 @@ export function createLineupPanel({
           try {
             await storage?.deleteReceivedTwin(id);
           } catch (error) {
+            // It is still in the store, so it stays offered: the list never says less than the store holds.
             console.error(error);
+            showProblems([
+              { fileName: name.textContent!, message: NOT_FORGOTTEN },
+            ]);
+            return;
           }
           kept = kept.filter((other) => other.id !== id);
           show();
