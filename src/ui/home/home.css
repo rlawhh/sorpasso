@@ -1,57 +1,212 @@
 /*
- * The app's one window, the way real map and replay tools are built: nothing scrolls away. A side panel says what
- * happened and holds my days; next to it the two runners run and the course lies on the map; one dock at the bottom
- * plays it all. Black, white and one colour (--hot), which always means "the newest run". Numbers are set in
- * Archivo, wide and heavy, like a timing board.
+ * A running app's design, moved to a wide screen: the tab bar stands on its side as a rail, the round button is the
+ * main thing to do, and each screen is rounded cards with one very large number where an app would have it.
+ * Black, white and one colour (--hot), which always means "the newest run". Numbers are set in Archivo.
  */
 .home {
   --hot: #ff4d2e;
   --night: #08080a;
-  --pane: #0e0e12;
-  --mist: #9b9ba3;
-  --rule: rgba(255, 255, 255, 0.14);
+  --card: #15151a;
+  --mist: #8d8d97;
+  --rule: rgba(255, 255, 255, 0.1);
   display: grid;
-  grid-template-columns: 420px minmax(0, 0.82fr) minmax(0, 1fr);
-  grid-template-rows: minmax(0, 1fr) auto;
+  grid-template-columns: 92px minmax(0, 1fr);
   height: 100svh;
   overflow: hidden;
   background: var(--night);
   color: #fff;
-  font-size: 16px;
+  font-size: 15px;
   letter-spacing: -0.015em;
 }
 
 .home h1,
 .home h2 {
   margin: 0;
-  letter-spacing: -0.05em;
+  letter-spacing: -0.045em;
 }
 
-.hm-stats dd,
-.hm-ghost,
-.hm-logo,
-.hm-split b,
+.hm-big,
+.hm-mid,
+.hm-row dd,
 .hm-time,
 .hm-day b,
-.hm-where,
-.hm-km,
+.hm-tiles b,
+.hm-split b,
+.hm-split > span,
+.hm-stat-diff,
+.hm-ghost,
+.hm-clock,
 .hm-apart,
-.hm-clock {
+.hm-where,
+.hm-km {
   font-family: 'Archivo', 'Pretendard Variable', sans-serif;
   font-stretch: 112%;
   font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
 }
 
-/* Buttons: a pill, in four fills. */
+/* The rail: an app's tab bar on its side. */
+.hm-rail {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 22px 0 18px;
+  border-right: 1px solid var(--rule);
+}
+
+.hm-logo {
+  margin-bottom: 20px;
+  color: #fff;
+}
+
+.hm-tab {
+  display: grid;
+  justify-items: center;
+  gap: 5px;
+  width: 70px;
+  padding: 11px 0;
+  border-radius: 16px;
+  color: var(--mist);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background-color 0.2s,
+    color 0.2s;
+}
+
+.hm-tab[aria-current] {
+  background: rgba(255, 255, 255, 0.09);
+  color: #fff;
+}
+
+@media (hover: hover) {
+  .hm-tab:hover {
+    color: #fff;
+  }
+}
+
+.hm-tab svg,
+.hm-add svg {
+  width: 24px;
+  height: 24px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.hm-add {
+  display: grid;
+  place-items: center;
+  width: 58px;
+  height: 58px;
+  margin-top: auto;
+  border-radius: 50%;
+  background: var(--hot);
+  color: var(--night);
+  cursor: pointer;
+  transition: transform 0.16s var(--ease);
+}
+
+.hm-add svg {
+  stroke-width: 2.6;
+}
+
+.hm-add:active {
+  transform: scale(0.94);
+}
+
+.hm-add-name {
+  color: var(--mist);
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+.hm-upload:focus-within {
+  outline: 2px solid #fff;
+  outline-offset: 3px;
+}
+
+/* The screen beside it. */
+.hm-main {
+  min-width: 0;
+  overflow-y: auto;
+  padding: 26px 30px 30px;
+}
+
+.hm-view {
+  max-width: 1400px;
+  margin: 0 auto;
+  animation: hm-in 0.45s var(--ease) both;
+}
+
+@keyframes hm-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+}
+
+.hm-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 18px;
+}
+
+.hm-head h2 {
+  font-size: 30px;
+  font-weight: 850;
+}
+
+.hm-head span {
+  color: var(--mist);
+}
+
+.hm-problems {
+  margin: 0 0 16px;
+  padding: 12px 16px;
+  border-radius: 16px;
+  background: #fff;
+  color: var(--night);
+  list-style: none;
+}
+
+.hm-grid {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.hm-card {
+  position: relative;
+  min-width: 0;
+  padding: 22px 24px;
+  border-radius: 26px;
+  background: var(--card);
+  overflow: hidden;
+}
+
+.hm-k {
+  display: block;
+  color: var(--mist);
+  font-size: 13.5px;
+  font-weight: 650;
+}
+
 .hm-pill {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
-  height: 46px;
+  height: 44px;
   padding: 0 20px;
-  border-radius: 23px;
-  font-size: 15.5px;
+  border-radius: 22px;
+  font-size: 15px;
   font-weight: 700;
   cursor: pointer;
   white-space: nowrap;
@@ -87,365 +242,93 @@
   box-shadow: inset 0 0 0 1.5px currentColor;
 }
 
-.hm-upload:focus-within {
-  outline: 2px solid currentColor;
-  outline-offset: 3px;
+/* Home: the latest run, with the one very large number an app puts first. */
+.hm-latest {
+  grid-column: span 7;
+  min-height: 372px;
+  background: radial-gradient(90% 120% at 85% 30%, #2a1712 0%, var(--card) 60%);
 }
 
-.hm-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
+svg.hm-outline {
+  position: absolute;
+  right: 28px;
+  top: 28px;
+  width: min(38%, 330px);
+  height: calc(100% - 56px);
+  box-shadow: none;
 }
 
-/* The side panel: what happened, the numbers, my days, and the way into a battle. */
-.hm-side {
-  grid-row: 1 / 3;
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-  border-right: 1px solid var(--rule);
-  background: var(--pane);
+svg.hm-outline path {
+  fill: none;
+  stroke: var(--hot);
+  stroke-width: 1.7;
+  stroke-linejoin: round;
+  stroke-linecap: round;
 }
 
-.hm-nav {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 22px 26px 0;
+svg.hm-outline .hm-glow {
+  stroke-width: 5;
+  opacity: 0.3;
+  filter: blur(3px);
 }
 
-.hm-logo {
-  font-stretch: 125%;
+.hm-big {
+  margin-top: 26px;
+  font-size: clamp(72px, 9vw, 128px);
   font-weight: 900;
-  font-size: 19px;
-  letter-spacing: 0.02em;
+  line-height: 0.9;
+  letter-spacing: -0.05em;
 }
 
-.hm-nav .hm-pill {
-  height: 38px;
-  padding: 0 16px;
-  font-size: 14.5px;
+.hm-big small {
+  font-size: 0.27em;
+  font-weight: 700;
+  letter-spacing: 0;
 }
 
-.hm-problems {
-  margin: 12px 26px 0;
-  padding: 10px 14px;
-  border-radius: 12px;
-  background: #fff;
-  color: var(--night);
-  list-style: none;
-  font-size: 14px;
+.hm-row {
+  display: flex;
+  gap: 34px;
+  margin: 22px 0 26px;
 }
 
-.hm-copy {
-  padding: 30px 26px 0;
-}
-
-.hm-lead {
-  min-height: 1.4em;
-  margin: 0 0 8px;
-  color: var(--hot);
-  font-size: 19px;
-  font-weight: 800;
-  letter-spacing: -0.03em;
-  font-variant-numeric: tabular-nums;
-  transition: color 0.3s;
-}
-
-.hm-lead.hm-behind-now {
-  color: #c9c9d0;
-}
-
-.hm-copy h1 {
-  font-size: 46px;
-  font-weight: 900;
-  line-height: 1.08;
-}
-
-.hm-say {
-  margin: 12px 0 0;
-  color: var(--mist);
-  font-size: 15.5px;
-}
-
-.hm-copy .hm-actions {
-  margin-top: 22px;
-}
-
-.hm-stats {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  margin: 24px 26px 0;
-  border-top: 1px solid var(--rule);
-}
-
-.hm-stats div {
-  padding: 14px 0 12px;
-  border-bottom: 1px solid var(--rule);
-}
-
-.hm-stats div:nth-child(even) {
-  padding-left: 18px;
-  border-left: 1px solid var(--rule);
-}
-
-.hm-stats dd {
+.hm-row dd {
   margin: 0;
   font-size: 30px;
   font-weight: 800;
   line-height: 1;
-  white-space: nowrap;
 }
 
-.hm-stats dt {
-  margin-top: 6px;
+.hm-row dt {
+  margin-top: 5px;
   color: var(--mist);
   font-size: 13px;
 }
 
-.hm-stat-diff dd {
-  color: var(--hot);
-}
-
-.hm-days {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-  padding: 22px 26px 12px;
-}
-
-.hm-days h2 {
+/* Home: against my past self, with the two runners. */
+.hm-versus {
+  grid-column: span 5;
   display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  font-size: 17px;
-  font-weight: 800;
-  letter-spacing: -0.03em;
+  flex-direction: column;
+  min-height: 372px;
 }
 
-.hm-days h2 small {
-  color: var(--mist);
-  font-size: 12.5px;
-  font-weight: 500;
-  letter-spacing: -0.01em;
-}
-
-.hm-days ol {
-  margin: 10px 0 0;
-  padding: 0;
-  list-style: none;
-}
-
-.hm-day {
-  display: grid;
-  grid-template-columns: 18px 1fr auto;
-  align-items: center;
-  gap: 4px 12px;
-  padding: 12px 0;
-  border-top: 1px solid var(--rule);
-}
-
-.hm-day i {
-  width: 16px;
-  height: 16px;
-  border-radius: 50%;
-  border: 2px solid #5c5c66;
-}
-
-.hm-day.hm-new i {
-  border-color: var(--hot);
-  background: var(--hot);
-}
-
-.hm-day.hm-base i {
-  border-color: #fff;
-  background: #fff;
-}
-
-.hm-day b {
-  grid-column: 2;
-  grid-row: 1;
-  font-size: 19px;
-  font-weight: 800;
-  letter-spacing: -0.04em;
-}
-
-.hm-time {
-  grid-column: 3;
-  grid-row: 1;
-  font-size: 22px;
-  font-weight: 800;
-  text-align: right;
-}
-
-.hm-new .hm-time {
-  color: var(--hot);
-}
-
-.hm-bar {
-  grid-column: 2;
-  grid-row: 2;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.hm-bar > span {
-  display: block;
-  height: 5px;
-  max-width: 62%;
-  flex: 0 1 auto;
-  border-radius: 3px;
-  background: #4a4a54;
-  transform-origin: left;
-  animation: hm-grow 0.9s var(--ease) both;
-}
-
-.hm-new .hm-bar > span {
-  background: var(--hot);
-}
-
-.hm-base .hm-bar > span {
-  background: #fff;
-}
-
-.hm-bar small {
-  color: var(--mist);
-  font-size: 12.5px;
-  white-space: nowrap;
-}
-
-@keyframes hm-grow {
-  from {
-    transform: scaleX(0);
-  }
-}
-
-.hm-day .hm-chip,
-.hm-forget {
-  grid-row: 2;
-}
-
-.hm-day .hm-chip {
-  grid-column: 3;
-  justify-self: end;
-}
-
-.hm-forget {
-  display: none;
-}
-
-.hm-day:hover .hm-forget,
-.hm-day:focus-within .hm-forget {
-  display: block;
-  grid-column: 2 / 4;
-  grid-row: 3;
-  justify-self: start;
-}
-
-.hm-chip {
-  display: inline-flex;
-  align-items: center;
-  padding: 3px 10px;
-  border-radius: 12px;
-  background: rgba(255, 255, 255, 0.1);
-  color: #c9c9d0;
-  font-size: 12.5px;
-  font-weight: 700;
-  white-space: nowrap;
-}
-
-.hm-chip.hm-good {
-  background: var(--hot);
-  color: var(--night);
-}
-
-.hm-chip.hm-ink {
-  background: #fff;
-  color: var(--night);
-}
-
-button.hm-chip {
-  background: none;
-  color: #fff;
-  box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.5);
-  cursor: pointer;
-}
-
-.hm-forget,
-.hm-pick,
-.hm-course,
-.hm-replay {
-  color: var(--mist);
-  font-size: 13px;
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-
-.hm-more {
-  margin: 12px 0 0;
-  color: var(--mist);
-  font-size: 13px;
-  line-height: 1.9;
-}
-
-.hm-more button {
-  margin-left: 6px;
-  color: #fff;
-}
-
-.hm-invite {
-  display: grid;
-  gap: 4px;
-  padding: 18px 26px 22px;
-  background: var(--hot);
-  color: var(--night);
-}
-
-.hm-invite b {
-  font-size: 22px;
-  font-weight: 900;
-  letter-spacing: -0.04em;
-}
-
-.hm-invite span {
-  font-size: 14px;
-  font-weight: 600;
-}
-
-.hm-invite .hm-actions {
-  margin-top: 10px;
-}
-
-.hm-invite .hm-pill {
-  height: 40px;
-  padding: 0 16px;
-  font-size: 14.5px;
-}
-
-/* Where the two run: the action of the app. */
-.hm-stagepane {
+.hm-slot {
   position: relative;
-  overflow: hidden;
-  background: radial-gradient(
-    90% 70% at 50% 38%,
-    #26262e 0%,
-    #101014 60%,
-    var(--night) 100%
-  );
+  flex: 1;
+  min-height: 170px;
+  margin: 4px -24px 0;
 }
 
 .hm-ghost {
   position: absolute;
-  left: 50%;
-  top: 50%;
-  transform: translate(-50%, -54%);
-  font-size: min(46vh, 34vw);
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: 190px;
   font-weight: 900;
   font-stretch: 125%;
   line-height: 1;
-  letter-spacing: -0.06em;
   color: transparent;
   -webkit-text-stroke: 2px rgba(255, 255, 255, 0.07);
   pointer-events: none;
@@ -453,7 +336,7 @@ button.hm-chip {
 
 .hm-stage {
   position: absolute;
-  inset: 8% 0 10%;
+  inset: 0;
   opacity: 0;
   transition: opacity 0.6s var(--ease);
 }
@@ -472,10 +355,10 @@ button.hm-chip {
   position: absolute;
   left: 0;
   top: 0;
-  padding: 4px 12px;
-  border-radius: 14px;
+  padding: 3px 10px;
+  border-radius: 12px;
   background: rgba(255, 255, 255, 0.14);
-  font-size: 13.5px;
+  font-size: 12.5px;
   font-weight: 650;
   white-space: nowrap;
 }
@@ -487,24 +370,22 @@ button.hm-chip {
 
 .hm-apart {
   position: absolute;
-  left: 0;
-  right: 0;
-  bottom: -5%;
-  text-align: center;
+  right: 20px;
+  bottom: 4px;
   color: var(--hot);
-  font-size: 24px;
+  font-size: 17px;
   font-weight: 800;
 }
 
 .hm-flash {
   position: absolute;
   left: 50%;
-  top: 2%;
-  padding: 10px 26px;
-  border-radius: 30px;
+  top: 6px;
+  padding: 8px 22px;
+  border-radius: 26px;
   background: var(--hot);
   color: var(--night);
-  font-size: clamp(22px, 2.4vw, 36px);
+  font-size: 26px;
   font-weight: 900;
   letter-spacing: -0.04em;
   white-space: nowrap;
@@ -540,17 +421,290 @@ button.hm-chip {
   }
 }
 
-/* The course on the real map, with both runners as dots. */
-.hm-mappane {
-  position: relative;
-  overflow: hidden;
-  background: #eceeed;
+.hm-lead {
+  min-height: 1.4em;
+  margin: 8px 0 2px;
+  color: var(--hot);
+  font-size: 15px;
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+}
+
+.hm-lead.hm-behind-now {
+  color: #c9c9d0;
+}
+
+.hm-versus h1,
+.hm-first h1 {
+  font-size: 26px;
+  font-weight: 850;
+  line-height: 1.2;
+}
+
+.hm-say {
+  margin: 6px 0 0;
+  color: var(--mist);
+  font-size: 14px;
+}
+
+.hm-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 12px;
+}
+
+.hm-stat-diff {
+  color: var(--hot);
+  font-size: 40px;
+  font-weight: 900;
+  line-height: 1;
+}
+
+/* Home: the month, the days on this course, and the way into a battle. */
+.hm-month,
+.hm-days,
+.hm-invite {
+  grid-column: span 4;
+  min-height: 292px;
+}
+
+.hm-mid {
+  margin: 8px 0 2px;
+  font-size: 46px;
+  font-weight: 900;
+  line-height: 1;
+}
+
+.hm-weeks {
+  position: absolute;
+  left: 24px;
+  right: 24px;
+  bottom: 20px;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  height: 118px;
+}
+
+.hm-weeks div {
+  display: grid;
+  grid-template-rows: 1fr auto;
+  justify-items: center;
+  align-items: end;
+  gap: 8px;
+}
+
+.hm-weeks i {
+  width: 30px;
+  border-radius: 8px;
+  background: #3a3a44;
+  transform-origin: bottom;
+  animation: hm-rise 0.8s var(--ease) both;
+}
+
+.hm-weeks i.hm-this {
+  background: var(--hot);
+}
+
+@keyframes hm-rise {
+  from {
+    transform: scaleY(0);
+  }
+}
+
+.hm-weeks small {
+  color: var(--mist);
+  font-size: 12px;
+}
+
+.hm-days ol {
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.hm-day {
+  display: grid;
+  grid-template-columns: 84px 1fr 62px auto;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 0;
+  border-top: 1px solid var(--rule);
+}
+
+.hm-day b {
+  font-size: 15.5px;
+  font-weight: 750;
+}
+
+.hm-bar > span {
+  display: block;
+  height: 8px;
+  border-radius: 4px;
+  background: #3a3a44;
+  transform-origin: left;
+  animation: hm-grow 0.9s var(--ease) both;
+}
+
+@keyframes hm-grow {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+.hm-time {
+  font-size: 16px;
+  font-weight: 750;
+  text-align: right;
+}
+
+.hm-new b,
+.hm-new .hm-time {
+  color: var(--hot);
+}
+
+.hm-new .hm-bar > span {
+  background: var(--hot);
+}
+
+.hm-base .hm-bar > span {
+  background: #fff;
+}
+
+.hm-chip {
+  display: inline-flex;
+  padding: 3px 9px;
+  border-radius: 11px;
+  background: rgba(255, 255, 255, 0.1);
+  color: #d6d6dc;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.hm-chip.hm-good {
+  background: var(--hot);
   color: var(--night);
 }
 
-.hm-solo .hm-mappane {
-  grid-column: 2 / 4;
-  grid-row: 1 / 3;
+.hm-chip.hm-ink {
+  background: #fff;
+  color: var(--night);
+}
+
+button.hm-chip {
+  background: none;
+  color: #fff;
+  box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.45);
+  cursor: pointer;
+}
+
+.hm-forget {
+  display: none;
+  grid-column: 1 / -1;
+  justify-self: start;
+}
+
+.hm-day:hover .hm-forget,
+.hm-day:focus-within .hm-forget {
+  display: block;
+}
+
+.hm-forget,
+.hm-pick {
+  color: var(--mist);
+  font-size: 12.5px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.hm-more {
+  margin: 10px 0 0;
+  color: var(--mist);
+  font-size: 12.5px;
+}
+
+.hm-invite {
+  background: var(--hot);
+  color: var(--night);
+}
+
+.hm-invite .hm-k {
+  color: var(--night);
+}
+
+.hm-invite > b {
+  display: block;
+  margin-top: 6px;
+  font-size: 30px;
+  font-weight: 900;
+  letter-spacing: -0.05em;
+  line-height: 1.1;
+}
+
+.hm-track {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 62px;
+  aspect-ratio: 3750 / 780;
+  background: url('/art/minis.png') center / 118% auto no-repeat;
+  animation: hm-jog 0.5s ease-in-out infinite alternate;
+}
+
+@keyframes hm-jog {
+  to {
+    transform: translateY(-5px);
+  }
+}
+
+.hm-invite .hm-pill {
+  position: absolute;
+  left: 24px;
+  bottom: 18px;
+  height: 40px;
+}
+
+.hm-first {
+  grid-column: span 8;
+  display: grid;
+  align-content: center;
+  justify-items: start;
+  gap: 14px;
+  min-height: 420px;
+  padding: 44px;
+}
+
+.hm-first h1 {
+  font-size: clamp(40px, 5vw, 72px);
+  font-weight: 900;
+}
+
+.hm-first .hm-say {
+  max-width: 26em;
+  font-size: 17px;
+}
+
+.hm-home > .hm-first,
+.hm-home > .hm-invite {
+  display: inline-grid;
+  vertical-align: top;
+  width: calc(66% - 10px);
+}
+
+.hm-home > .hm-invite {
+  display: inline-block;
+  width: calc(34% - 10px);
+  min-height: 420px;
+  margin-left: 12px;
+}
+
+/* One run: the map first, as an app's activity screen has it, with the bar that plays it. */
+.hm-mapcard {
+  grid-column: span 6;
+  min-height: calc(100svh - 132px);
+  padding: 0;
 }
 
 .hm-mapbox {
@@ -565,11 +719,10 @@ button.hm-chip {
   display: flex;
   align-items: center;
   gap: 10px;
-  width: 230px;
-  padding: 9px 14px;
+  width: 220px;
+  padding: 8px 14px;
   border-radius: 20px;
   background: rgba(8, 8, 10, 0.86);
-  color: #fff;
   font-size: 13px;
   font-weight: 600;
 }
@@ -599,50 +752,20 @@ button.hm-chip {
     0 1px 5px rgba(0, 0, 0, 0.35);
 }
 
-.hm-welcome {
-  display: grid;
-  place-content: center;
-  background: var(--hot);
-  text-align: center;
-}
-
-.hm-welcome p {
-  margin: 0;
-  font-size: clamp(22px, 2.6vw, 34px);
-  font-weight: 800;
-  letter-spacing: -0.04em;
-  line-height: 1.4;
-}
-
-.hm-track {
-  width: min(70vw, 900px);
-  aspect-ratio: 3750 / 780;
-  margin: 0 auto 28px;
-  background: url('/art/minis.png') center / 100% auto no-repeat;
-  animation: hm-jog 0.5s ease-in-out infinite alternate;
-}
-
-@keyframes hm-jog {
-  to {
-    transform: translateY(-7px);
-  }
-}
-
-/* The dock: one bar plays everything, and under it the gap and the kilometres follow. */
-.hm-dock {
-  grid-column: 2 / 4;
-  border-top: 1px solid var(--rule);
-  background: var(--pane);
-  font-variant-numeric: tabular-nums;
-}
-
 .hm-player {
+  position: absolute;
+  left: 16px;
+  right: 16px;
+  bottom: 34px;
   display: flex;
   align-items: center;
-  gap: 16px;
-  height: 66px;
-  padding: 0 22px 0 16px;
-  border-bottom: 1px solid var(--rule);
+  gap: 14px;
+  height: 64px;
+  padding: 0 18px 0 10px;
+  border-radius: 32px;
+  background: rgba(8, 8, 10, 0.88);
+  backdrop-filter: blur(14px);
+  font-variant-numeric: tabular-nums;
 }
 
 .hm-play {
@@ -664,8 +787,8 @@ button.hm-chip {
 
 .hm-clock {
   flex: none;
-  min-width: 3.4em;
-  font-size: 24px;
+  min-width: 3.2em;
+  font-size: 22px;
   font-weight: 800;
 }
 
@@ -713,44 +836,123 @@ button.hm-chip {
   margin-left: -9px;
   border-radius: 50%;
   background: #fff;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.5);
 }
 
 .hm-at {
-  flex: none;
-  color: var(--mist);
-  font-size: 14px;
+  display: none;
 }
 
 .hm-now {
   flex: none;
-  min-width: 9.5em;
-  font-size: 15px;
+  font-size: 14px;
   font-weight: 700;
-  text-align: right;
 }
 
 .hm-speed {
   flex: none;
-  height: 34px;
-  padding: 0 14px;
-  border-radius: 17px;
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 16px;
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.3);
-  font-size: 13.5px;
+  font-size: 13px;
   font-weight: 600;
   cursor: pointer;
 }
 
-.hm-gap {
+.hm-col {
+  grid-column: span 6;
   display: grid;
-  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  gap: 16px;
+  align-content: start;
+}
+
+.hm-stagecard {
+  display: flex;
+  height: 236px;
+  padding: 0;
+  background: radial-gradient(90% 90% at 50% 30%, #26262e 0%, var(--card) 70%);
+}
+
+.hm-stagecard .hm-slot {
+  margin: 0;
+}
+
+.hm-tiles {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 16px;
+}
+
+.hm-tiles .hm-card {
+  padding: 16px 18px;
+  border-radius: 22px;
+}
+
+.hm-tiles b {
+  display: block;
+  margin-top: 8px;
+  font-size: clamp(22px, 2.1vw, 32px);
+  font-weight: 850;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.hm-hot b {
+  color: var(--hot);
+}
+
+.hm-split {
+  display: grid;
+  grid-template-columns: 110px 1fr 70px 84px;
   align-items: center;
-  gap: 26px;
-  padding: 14px 22px 16px;
+  gap: 12px;
+  padding: 8px 0;
+  border-radius: 10px;
+  font-weight: 700;
+  transition: background-color 0.25s;
+}
+
+.hm-split:first-of-type {
+  margin-top: 6px;
+}
+
+.hm-split.hm-on {
+  margin: 0 -10px;
+  padding: 8px 10px;
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.hm-split i {
+  height: 14px;
+  border-radius: 7px;
+  background: #3a3a44;
+  transform-origin: left;
+  animation: hm-grow 0.9s var(--ease) both;
+}
+
+.hm-split.hm-fast i {
+  background: var(--hot);
+}
+
+.hm-split b {
+  font-size: 16px;
+  text-align: right;
+}
+
+.hm-split em {
+  color: var(--mist);
+  font-size: 12.5px;
+  font-style: normal;
+  text-align: right;
+}
+
+.hm-split.hm-fast em {
+  color: var(--hot);
 }
 
 .hm-plot {
   position: relative;
+  margin-top: 10px;
   cursor: ew-resize;
   touch-action: pan-y;
 }
@@ -759,11 +961,13 @@ button.hm-chip {
   display: block;
   width: 100%;
   height: auto;
+  max-height: 150px;
   overflow: visible;
 }
 
-.hm-grid {
-  stroke: rgba(255, 255, 255, 0.14);
+.hm-grid path,
+path.hm-grid {
+  stroke: rgba(255, 255, 255, 0.12);
 }
 
 .hm-km {
@@ -780,7 +984,8 @@ button.hm-chip {
   fill: #2c2c34;
 }
 
-.hm-level {
+.hm-level,
+.hm-stem {
   stroke: #fff;
   stroke-width: 2;
   vector-effect: non-scaling-stroke;
@@ -791,25 +996,18 @@ button.hm-chip {
   stroke: #fff;
   stroke-width: 2.5;
   stroke-linejoin: round;
-  stroke-linecap: round;
   vector-effect: non-scaling-stroke;
 }
 
 .hm-cross {
-  fill: var(--pane);
+  fill: var(--card);
   stroke: #fff;
   stroke-width: 5;
 }
 
-.hm-stem {
-  stroke: #fff;
-  stroke-width: 2;
-  vector-effect: non-scaling-stroke;
-}
-
 .hm-here {
   fill: #fff;
-  font-size: 52px;
+  font-size: 50px;
   font-weight: 900;
   letter-spacing: -0.04em;
 }
@@ -825,7 +1023,7 @@ button.hm-chip {
   top: 0;
   right: 0;
   bottom: 0;
-  background: rgba(14, 14, 18, 0.72);
+  background: rgba(21, 21, 26, 0.74);
   pointer-events: none;
 }
 
@@ -839,123 +1037,70 @@ button.hm-chip {
   pointer-events: none;
 }
 
-.hm-cut::after {
-  content: '';
-  position: absolute;
-  left: 50%;
-  top: 0;
-  width: 12px;
-  height: 12px;
-  margin-left: -6px;
-  border-radius: 50%;
-  background: #fff;
-}
-
-.hm-splits {
-  display: grid;
-}
-
-.hm-split {
-  min-width: 0;
-  padding: 10px 8px 10px 14px;
-  border-left: 1px solid var(--rule);
-  transition:
-    background-color 0.25s,
-    color 0.25s;
-}
-
-.hm-split.hm-on {
-  background: #fff;
-  color: var(--night);
-}
-
-.hm-k {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 8px;
-  color: var(--mist);
-  font-size: 12.5px;
-  font-weight: 600;
-}
-
-.hm-split.hm-on .hm-k,
-.hm-split.hm-on .hm-o {
-  color: #55555c;
-}
-
-.hm-split.hm-on .hm-chip:not(.hm-good) {
-  background: #ececf0;
-  color: #55555c;
-}
-
-.hm-split b {
-  display: block;
-  margin-top: 4px;
-  font-size: 27px;
-  font-weight: 800;
-  line-height: 1.1;
-}
-
-.hm-o {
-  color: var(--mist);
-  font-size: 13px;
-}
-
-/* A narrow window stacks the same parts; only then does the page scroll. */
-@media (max-width: 1100px) {
+/* A narrow window: the rail goes back to where an app has it, at the bottom. */
+@media (max-width: 1000px) {
   .home {
-    display: block;
-    height: auto;
-    overflow: visible;
-  }
-
-  .hm-side {
-    border-right: 0;
-  }
-
-  .hm-days {
-    overflow: visible;
-  }
-
-  .hm-stagepane {
-    height: 52vh;
-  }
-
-  .hm-mappane {
-    height: 60vh;
-  }
-
-  .hm-gap {
     grid-template-columns: 1fr;
+    grid-template-rows: minmax(0, 1fr) auto;
   }
 
-  .hm-dock {
-    position: sticky;
-    bottom: 0;
-    z-index: 5;
+  .hm-rail {
+    grid-row: 2;
+    flex-direction: row;
+    justify-content: space-around;
+    padding: 8px 10px;
+    border-right: 0;
+    border-top: 1px solid var(--rule);
   }
 
-  .hm-at,
-  .hm-speed {
+  .hm-logo,
+  .hm-add-name {
     display: none;
   }
 
-  .hm-now {
-    min-width: 0;
-    font-size: 13px;
+  .hm-add {
+    margin: 0;
+    width: 52px;
+    height: 52px;
+  }
+
+  .hm-main {
+    padding: 18px 14px;
+  }
+
+  .hm-grid > *,
+  .hm-col {
+    grid-column: 1 / -1;
+  }
+
+  .hm-mapcard {
+    min-height: 62vh;
+  }
+
+  .hm-tiles {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .hm-home > .hm-first,
+  .hm-home > .hm-invite {
+    display: block;
+    width: auto;
+    margin: 0 0 16px;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .hm-view,
+  .hm-weeks i,
+  .hm-bar > span,
+  .hm-split i,
+  .hm-track,
+  .hm-flash.hm-go {
+    animation: none;
+  }
+
   .hm-pill,
   .hm-stage {
     transition: none;
-  }
-
-  .hm-track,
-  .hm-bar > span,
-  .hm-flash.hm-go {
-    animation: none;
   }
 }

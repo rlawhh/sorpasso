@@ -7,6 +7,7 @@ import { isWholeKm, STEP_M, type Split } from '../course/courseProfile';
 import {
   formatDay,
   formatDuration,
+  formatLongDay,
   readRecordFiles,
   type UploadedRecord,
   type UploadProblem,
@@ -51,6 +52,8 @@ const NOT_KEPT =
 const NOT_FORGOTTEN = '지우지 못했어요. 아직 이 브라우저에 남아 있어요.';
 const ICON_UP =
   '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M5 20h14"/></svg>';
+const ICON_MARK =
+  '<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6l6 6-6 6" stroke="currentColor" opacity=".4"/><path d="M12 6l6 6-6 6" stroke="#ff4d2e"/></svg>';
 const ICON_PAUSE =
   '<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg>';
 const ICON_PLAY =
@@ -102,6 +105,35 @@ function gapPicture(
     <path d="${line}" class="hm-line"/>
     ${passing}
   </svg>`;
+}
+
+/** The course as a line drawing, the way a running app shows it on a share card. */
+function outline({ points }: RecordRun): string {
+  const lats = points.map(({ at }) => at[1]);
+  const squeeze = Math.cos((lats[0] * Math.PI) / 180);
+  const xs = points.map(({ at }) => at[0] * squeeze);
+  const [left, top] = [Math.min(...xs), Math.max(...lats)];
+  const size = Math.max(Math.max(...xs) - left, top - Math.min(...lats)) || 1;
+  const d = points
+    .map(
+      (_, i) =>
+        `${i ? 'L' : 'M'}${(((xs[i] - left) / size) * 100).toFixed(1)} ${(((top - lats[i]) / size) * 100).toFixed(1)}`,
+    )
+    .join('');
+  return `<svg class="hm-outline" viewBox="-6 -6 112 112" aria-hidden="true"><path d="${d}" class="hm-glow"/><path d="${d}"/></svg>`;
+}
+
+/** Metres run in each of the four weeks up to the newest run (the last entry is its own week). */
+function weeksOf(all: readonly RecordRun[], newestMs: number): number[] {
+  const WEEK = 7 * 86_400_000;
+  return [3, 2, 1, 0].map((ago) =>
+    all
+      .filter(({ record }) => {
+        const age = newestMs - record.startMs;
+        return age >= ago * WEEK && age < (ago + 1) * WEEK;
+      })
+      .reduce((sum, { metres }) => sum + metres, 0),
+  );
 }
 
 /** "3 km", or what is left at the end: "마지막 0.62 km". */
@@ -182,28 +214,31 @@ export function createHomePage(options: HomeOptions = {}): HTMLElement {
     show();
   }
 
-  const nav = () => `
-    <nav class="hm-nav">
-      <span class="hm-logo">SORPASSO</span>
-      <label class="hm-upload hm-pill hm-light">${ICON_UP}기록 올리기
+  const icon = (path: string) =>
+    `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${path}"/></svg>`;
+  /** The app's tab bar, stood on its side for a wide screen; the round button is the main thing to do. */
+  const rail = (some: boolean) => `
+    <nav class="hm-rail" aria-label="화면">
+      <span class="hm-logo" aria-label="Sorpasso">${ICON_MARK}</span>
+      <button type="button" class="hm-tab hm-to-home" aria-current="page">${icon('M4 11l8-7 8 7v9H4z M10 20v-6h4v6')}홈</button>
+      ${some ? `<button type="button" class="hm-tab hm-to-run">${icon('M8 6h12 M8 12h12 M8 18h12 M4 6h.01 M4 12h.01 M4 18h.01')}기록</button>` : ''}
+      <button type="button" class="hm-tab hm-battle">${icon('M5 21V4 M5 4h11l-2 4 2 4H5')}대결</button>
+      ${some ? `<button type="button" class="hm-tab hm-twin">${icon('M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8z M4 21c1-4 4.5-6 8-6s7 2 8 6')}내 분신</button>` : ''}
+      <label class="hm-upload hm-add" aria-label="기록 올리기">${icon('M12 5v14M5 12h14')}
         <input type="file" multiple accept=".gpx,.fit" hidden />
       </label>
-    </nav>
-    ${
-      problems.length
-        ? `<ul class="hm-problems" aria-live="polite">${problems.map(({ fileName, message }) => `<li>${fileName}: ${message}</li>`).join('')}</ul>`
-        : ''
-    }`;
-
-  /** The way into a battle, at the foot of the side panel. */
-  const invite = (newest: RecordRun | null) => `
-    <div class="hm-invite">
-      <b>친구랑 붙어 보기</b>
-      <span>분신 파일을 주고받으면 캐릭터가 대신 달려요.</span>
-      <div class="hm-actions">
-        <button type="button" class="hm-pill hm-dark hm-battle">${ICON_PLAY}대결하러 가기</button>
-        ${newest ? '<button type="button" class="hm-pill hm-outline hm-twin">내 분신 내보내기</button>' : ''}
-      </div>
+      <span class="hm-add-name" aria-hidden="true">올리기</span>
+    </nav>`;
+  const trouble = () =>
+    problems.length
+      ? `<ul class="hm-problems" aria-live="polite">${problems.map(({ fileName, message }) => `<li>${fileName}: ${message}</li>`).join('')}</ul>`
+      : '';
+  const battleCard = () => `
+    <div class="hm-card hm-invite">
+      <span class="hm-k">대결</span>
+      <b>친구랑<br>붙어 보기</b>
+      <div class="hm-track" aria-hidden="true"></div>
+      <button type="button" class="hm-pill hm-dark hm-battle">${ICON_PLAY}대결하러 가기</button>
     </div>`;
 
   function show(): void {
@@ -213,24 +248,20 @@ export function createHomePage(options: HomeOptions = {}): HTMLElement {
       [...all].sort((a, b) => b.record.startMs - a.record.startMs)[0] ?? null;
 
     if (!newest) {
-      page.className = 'home hm-solo';
       page.innerHTML = `
-        <aside class="hm-side">
-          ${nav()}
-          <div class="hm-copy">
-            <h1>과거의 나를 추월하다</h1>
-            <p class="hm-say">시계나 러닝 앱에서 내보낸 GPX·FIT 파일을 올리면, 지난 나와 나란히 달리게 해 줘요.</p>
-            <div class="hm-actions">
+        ${rail(false)}
+        <div class="hm-main">
+          ${trouble()}
+          <section class="hm-view hm-home">
+            <div class="hm-card hm-first">
+              <h1>과거의 나를 추월하다</h1>
+              <p class="hm-say">시계나 러닝 앱에서 내보낸 GPX·FIT 파일을 올리면, 지난 나와 나란히 달리게 해 줘요.</p>
               <label class="hm-upload hm-pill hm-accent">${ICON_UP}첫 기록 올리기
                 <input type="file" multiple accept=".gpx,.fit" hidden />
               </label>
             </div>
-          </div>
-          ${invite(null)}
-        </aside>
-        <div class="hm-mappane hm-welcome">
-          <div class="hm-track" aria-hidden="true"></div>
-          <p>기록을 올리면 여기에 달린 길이 그려지고,<br>분신이 그 길을 다시 달려요.</p>
+            ${battleCard()}
+          </section>
         </div>`;
       wire(null, null, all);
       return;
@@ -250,101 +281,142 @@ export function createHomePage(options: HomeOptions = {}): HTMLElement {
     const versus = base ? setAgainst([newest, base], days) : null;
     const said = versus ? verdictOf(versus, days) : null;
     const slowest = Math.max(...mates.map(({ seconds }) => seconds));
+    const [km, unit] = formatKm(newest.metres).split(' ');
+    const weeks = weeksOf(all, newest.record.startMs);
+    const most = Math.max(...weeks, 1);
+    const month = new Date(newest.record.startMs).getMonth();
+    const inMonth = all.filter(
+      ({ record }) => new Date(record.startMs).getMonth() === month,
+    );
+    const fastest = versus
+      ? Math.min(...versus.splits[0].map(({ pace }) => pace))
+      : 1;
 
-    page.className = versus ? 'home' : 'home hm-solo';
     page.innerHTML = `
-      <aside class="hm-side">
-        ${nav()}
-        <div class="hm-copy">
-          <p class="hm-lead" aria-live="off">${said ? said.lead : days[0]}</p>
-          <h1>${said ? said.head : `${formatKm(newest.metres)}를 달렸어요`}</h1>
-          <p class="hm-say">${said ? said.say : '같은 길을 한 번 더 달리면 지난 나와 나란히 달리게 할 수 있어요.'}</p>
-        </div>
-        <dl class="hm-stats">
-          <div><dd>${formatKm(newest.metres)}</dd><dt>${days[0]}에 달린 거리</dt></div>
-          <div><dd>${formatDuration(newest.seconds * 1000)}</dd><dt>걸린 시간</dt></div>
-          <div><dd>${formatPace(newest.pace)}</dd><dt>1 km 페이스</dt></div>
-          ${
-            said && said.ahead !== null
-              ? `<div class="hm-stat-diff"><dd>${said.ahead > 0 ? '−' : '+'}${formatGap(said.ahead)}</dd><dt>${days[1]}보다</dt></div>`
-              : `<div><dd>${mates.length}번</dd><dt>이 길을 달린 횟수</dt></div>`
-          }
-        </dl>
-        <div class="hm-days">
-          <h2>이 길을 달린 날들 <small>고른 날의 내가 같이 달려요</small></h2>
-          <ol>
-            ${mates
-              .map((run) => {
-                const state =
-                  run === newest ? 'new' : run === base ? 'base' : '';
-                return `<li class="hm-day${state ? ` hm-${state}` : ''}">
-                  <i aria-hidden="true"></i>
-                  <b>${formatDay(run.record.startMs)}</b>
-                  <span class="hm-bar"><span style="width:${((run.seconds / slowest) * 100).toFixed(1)}%"></span><small>${formatPace(run.pace)}/km</small></span>
-                  <span class="hm-time">${formatDuration(run.seconds * 1000)}</span>
-                  ${state === 'new' ? '<span class="hm-chip hm-good">달리는 중</span>' : state === 'base' ? '<span class="hm-chip hm-ink">같이 달리는 중</span>' : '<button type="button" class="hm-chip hm-with">같이 달리게 하기</button>'}
-                  <button type="button" class="hm-forget" aria-label="${formatDay(run.record.startMs)} 기록 지우기">지우기</button>
-                </li>`;
-              })
-              .join('')}
-          </ol>
-          <p class="hm-more">${all.length > mates.length ? `다른 길을 달린 기록이 ${all.length - mates.length}개 더 있어요.` : '기록은 이 브라우저에만 저장돼요.'} <button type="button" class="hm-pick">골라서 서너 개 비교</button> <button type="button" class="hm-course">코스 자세히</button>${versus ? ' <button type="button" class="hm-replay">크게 보기</button>' : ''}</p>
-        </div>
-        ${invite(newest)}
-      </aside>
-      ${
-        versus
-          ? `<div class="hm-stagepane">
-              ${said?.ahead ? `<div class="hm-ghost" aria-hidden="true">${Math.round(Math.abs(said.ahead))}</div>` : ''}
-              <div class="hm-stage"><canvas aria-hidden="true"></canvas><span class="hm-tag"></span><span class="hm-tag"></span><b class="hm-apart"></b><b class="hm-flash" aria-hidden="true"></b></div>
-            </div>`
-          : ''
-      }
-      <div class="hm-mappane">
-        <div class="hm-mapbox"></div>
-        <div class="hm-legend">느림<i></i>빠름</div>
-      </div>
-      ${
-        versus && said
-          ? `<div class="hm-dock">
-              <div class="hm-player" role="group" aria-label="다시 보기">
-                <button type="button" class="hm-play" aria-label="달리기"></button>
-                <b class="hm-clock">0:00</b>
-                <div class="hm-scrub" tabindex="0" role="slider" aria-label="달린 거리" aria-valuemin="0" aria-valuemax="100"><i class="hm-fill"></i>${said.passed ? `<i class="hm-tick" style="left:${(said.passed * 100).toFixed(1)}%"></i>` : ''}<i class="hm-knob"></i></div>
-                <span class="hm-at"></span>
-                <span class="hm-now"></span>
-                <button type="button" class="hm-speed">천천히 보기</button>
+      ${rail(true)}
+      <div class="hm-main">
+        ${trouble()}
+        <section class="hm-view hm-home">
+          <header class="hm-head"><h2>홈</h2><span>${formatLongDay(newest.record.startMs)}에 달린 기록이 가장 최근이에요</span></header>
+          <div class="hm-grid">
+            <div class="hm-card hm-latest">
+              ${outline(newest)}
+              <span class="hm-k">최근 달리기 · ${formatLongDay(newest.record.startMs)}</span>
+              <div class="hm-big">${km}<small> ${unit}</small></div>
+              <dl class="hm-row">
+                <div><dd>${formatDuration(newest.seconds * 1000)}</dd><dt>시간</dt></div>
+                <div><dd>${formatPace(newest.pace)}</dd><dt>1 km 페이스</dt></div>
+                <div><dd>${mates.length}번</dd><dt>이 길을 달린 횟수</dt></div>
+              </dl>
+              <button type="button" class="hm-pill hm-outline hm-course">지도에서 자세히</button>
+            </div>
+            <div class="hm-card hm-versus">
+              <span class="hm-k">지난 나와 비교</span>
+              <div class="hm-slot">${
+                versus
+                  ? `${said?.ahead ? `<div class="hm-ghost" aria-hidden="true">${Math.round(Math.abs(said.ahead))}</div>` : ''}<div class="hm-stage"><canvas aria-hidden="true"></canvas><span class="hm-tag"></span><span class="hm-tag"></span><b class="hm-apart"></b><b class="hm-flash" aria-hidden="true"></b></div>`
+                  : ''
+              }</div>
+              <p class="hm-lead" aria-live="off">${said ? said.lead : days[0]}</p>
+              <h1>${said ? said.head : `${formatKm(newest.metres)}를 달렸어요`}</h1>
+              <p class="hm-say">${said ? said.say : '같은 길을 한 번 더 달리면 지난 나와 나란히 달리게 할 수 있어요.'}</p>
+              ${
+                said && said.ahead !== null
+                  ? `<div class="hm-foot"><b class="hm-stat-diff">${said.ahead > 0 ? '−' : '+'}${formatGap(said.ahead)}</b><button type="button" class="hm-pill hm-light hm-to-run hm-go">${ICON_PLAY}같이 달려 보기</button></div>`
+                  : ''
+              }
+            </div>
+            <div class="hm-card hm-month">
+              <span class="hm-k">${month + 1}월</span>
+              <div class="hm-mid">${formatKm(inMonth.reduce((sum, { metres }) => sum + metres, 0))}</div>
+              <span class="hm-k">${inMonth.length}번 달렸어요</span>
+              <div class="hm-weeks">${weeks.map((metres, i) => `<div><i style="height:${Math.max((metres / most) * 100, 4).toFixed(0)}%"${i === 3 ? ' class="hm-this"' : ''}></i><small>${['3주 전', '2주 전', '지난주', '이번 주'][i]}</small></div>`).join('')}</div>
+            </div>
+            <div class="hm-card hm-days">
+              <span class="hm-k">이 길을 달린 날들 · 고른 날의 내가 같이 달려요</span>
+              <ol>
+                ${mates
+                  .map((run) => {
+                    const state =
+                      run === newest ? 'new' : run === base ? 'base' : '';
+                    return `<li class="hm-day${state ? ` hm-${state}` : ''}">
+                      <b>${formatDay(run.record.startMs)}</b>
+                      <span class="hm-bar"><span style="width:${((run.seconds / slowest) * 100).toFixed(1)}%"></span></span>
+                      <span class="hm-time">${formatDuration(run.seconds * 1000)}</span>
+                      ${state === 'new' ? '<span class="hm-chip hm-good">가장 최근</span>' : state === 'base' ? '<span class="hm-chip hm-ink">같이 달리는 중</span>' : '<button type="button" class="hm-chip hm-with">같이 달리게</button>'}
+                      <button type="button" class="hm-forget" aria-label="${formatDay(run.record.startMs)} 기록 지우기">지우기</button>
+                    </li>`;
+                  })
+                  .join('')}
+              </ol>
+              <p class="hm-more">${all.length > mates.length ? `다른 길 기록 ${all.length - mates.length}개.` : '기록은 이 브라우저에만 저장돼요.'} <button type="button" class="hm-pick">골라서 서너 개 비교</button></p>
+            </div>
+            ${battleCard()}
+          </div>
+        </section>
+        <section class="hm-view hm-run" hidden>
+          <header class="hm-head"><h2>${formatLongDay(newest.record.startMs)} 달리기</h2><button type="button" class="hm-pill hm-outline hm-twin">내 분신 내보내기</button></header>
+          <div class="hm-grid">
+            <div class="hm-card hm-mapcard">
+              <div class="hm-mapbox"></div>
+              <div class="hm-legend">느림<i></i>빠름</div>
+              ${
+                versus && said
+                  ? `<div class="hm-player" role="group" aria-label="다시 보기">
+                      <button type="button" class="hm-play" aria-label="달리기"></button>
+                      <b class="hm-clock">0:00</b>
+                      <div class="hm-scrub" tabindex="0" role="slider" aria-label="달린 거리" aria-valuemin="0" aria-valuemax="100"><i class="hm-fill"></i>${said.passed ? `<i class="hm-tick" style="left:${(said.passed * 100).toFixed(1)}%"></i>` : ''}<i class="hm-knob"></i></div>
+                      <span class="hm-at"></span>
+                      <span class="hm-now"></span>
+                      <button type="button" class="hm-speed">천천히 보기</button>
+                    </div>`
+                  : ''
+              }
+            </div>
+            <div class="hm-col">
+              ${versus ? '<div class="hm-card hm-stagecard"><div class="hm-slot"></div></div>' : ''}
+              <div class="hm-tiles">
+                <div class="hm-card"><span class="hm-k">거리</span><b>${formatKm(newest.metres)}</b></div>
+                <div class="hm-card"><span class="hm-k">시간</span><b>${formatDuration(newest.seconds * 1000)}</b></div>
+                <div class="hm-card"><span class="hm-k">1 km 페이스</span><b>${formatPace(newest.pace)}</b></div>
+                ${said && said.ahead !== null ? `<div class="hm-card hm-hot"><span class="hm-k">${days[1]}보다</span><b>${said.ahead > 0 ? '−' : '+'}${formatGap(said.ahead)}</b></div>` : `<div class="hm-card"><span class="hm-k">이 길</span><b>${mates.length}번째</b></div>`}
               </div>
-              <div class="hm-gap">
-                <div class="hm-plot" tabindex="0" role="slider" aria-label="달린 거리" aria-valuemin="0" aria-valuemax="100">
-                  ${gapPicture(said, versus.total, days)}
-                  <i class="hm-veil"></i><i class="hm-cut"></i>
-                </div>
-                <div class="hm-splits" style="grid-template-columns:repeat(${versus.splits[0].length}, 1fr)">
-                  ${versus.splits[0]
-                    .map((split, i, list) => {
-                      const other = versus.splits[1][i];
-                      const seconds = other
-                        ? Math.round(
-                            ((split.pace - other.pace) * split.metres) / 1000,
-                          )
-                        : null;
-                      const chip =
-                        seconds === null
-                          ? ''
-                          : seconds === 0
-                            ? '<span class="hm-chip">같음</span>'
-                            : seconds < 0
-                              ? `<span class="hm-chip hm-good">${formatGap(seconds)} 빠름</span>`
-                              : `<span class="hm-chip">${formatGap(seconds)} 느림</span>`;
-                      return `<div class="hm-split"><span class="hm-k">${splitName(split, i, versus.every, i === list.length - 1)} ${chip}</span><b>${formatPace(split.pace)}</b>${other ? `<span class="hm-o">지난번 ${formatPace(other.pace)}</span>` : ''}</div>`;
-                    })
-                    .join('')}
-                </div>
-              </div>
-            </div>`
-          : ''
-      }`;
+              ${
+                versus && said
+                  ? `<div class="hm-card hm-splitcard">
+                      <span class="hm-k">구간 · 지난번(${days[1]})과 비교</span>
+                      ${versus.splits[0]
+                        .map((split, i, list) => {
+                          const other = versus.splits[1][i];
+                          const seconds = other
+                            ? Math.round(
+                                ((split.pace - other.pace) * split.metres) /
+                                  1000,
+                              )
+                            : null;
+                          const note =
+                            seconds === null
+                              ? ''
+                              : seconds === 0
+                                ? '같음'
+                                : `${formatGap(seconds)} ${seconds < 0 ? '빠름' : '느림'}`;
+                          return `<div class="hm-split${seconds !== null && seconds < 0 ? ' hm-fast' : ''}"><span>${splitName(split, i, versus.every, i === list.length - 1)}</span><i style="width:${((fastest / split.pace) * 100).toFixed(0)}%"></i><b>${formatPace(split.pace)}</b><em>${note}</em></div>`;
+                        })
+                        .join('')}
+                    </div>
+                    <div class="hm-card hm-gap">
+                      <span class="hm-k">어디서 벌어졌나 · 끌어서 옮길 수 있어요</span>
+                      <div class="hm-plot" tabindex="0" role="slider" aria-label="달린 거리" aria-valuemin="0" aria-valuemax="100">
+                        ${gapPicture(said, versus.total, days)}
+                        <i class="hm-veil"></i><i class="hm-cut"></i>
+                      </div>
+                    </div>`
+                  : ''
+              }
+            </div>
+          </div>
+        </section>
+      </div>`;
     wire(newest, base, all, versus, mates, said);
   }
 
@@ -371,6 +443,39 @@ export function createHomePage(options: HomeOptions = {}): HTMLElement {
         }),
       );
     on('.hm-battle', () => options.onBattle?.());
+    // Two screens, as in an app: the home cards, and one run on the map. The runners go with the screen.
+    const home = page.querySelector<HTMLElement>('.hm-home');
+    const run = page.querySelector<HTMLElement>('.hm-run');
+    const go = (to: 'home' | 'run'): void => {
+      if (!home || !run) return;
+      home.hidden = to !== 'home';
+      run.hidden = to !== 'run';
+      page
+        .querySelector('.hm-to-home')
+        ?.toggleAttribute('aria-current', to === 'home');
+      page
+        .querySelector('.hm-rail .hm-to-run')
+        ?.toggleAttribute('aria-current', to === 'run');
+      const slot = (to === 'home' ? home : run).querySelector('.hm-slot');
+      const stage = page.querySelector('.hm-stage');
+      if (slot && stage)
+        slot.append(
+          ...[page.querySelector('.hm-ghost'), stage].filter(
+            (part) => part !== null,
+          ),
+        );
+      pair?.resize();
+      if (to === 'run') player?.play();
+      else {
+        player?.pause();
+        player?.seek(pictured);
+      }
+      page.querySelector('.hm-main')?.scrollTo({ top: 0 });
+    };
+    // The home card shows a moment just after the lead changed hands, where the two still fit in one picture.
+    const pictured = Math.min((said?.passed ?? 0.4) + 0.06, 1);
+    on('.hm-to-home', () => go('home'));
+    on('.hm-to-run', () => go('run'));
     on('.hm-pick', () => options.onPick?.());
     if (!newest) return;
     const everyone = all.map(({ record }) => record);
@@ -647,8 +752,8 @@ export function createHomePage(options: HomeOptions = {}): HTMLElement {
       }
     }
     // It opens running: this is something to watch, not a report to read.
-    if (mine === drawn && !still) made.play();
-    else moved();
+    // It waits on the home card at a telling moment; opening the run plays it from where it stands.
+    if (mine === drawn) made.seek(Math.min((said.passed ?? 0.4) + 0.06, 1));
   }
 
   show();
