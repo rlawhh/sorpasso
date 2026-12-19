@@ -2,7 +2,9 @@ import './theme.css';
 import './style.css';
 import { openBattleScreen } from './ui/battle/battleScreen';
 import { createLineupPanel } from './ui/battle/lineupPanel';
+import { openTwinExport } from './ui/battle/twinExport';
 import { openCourseScreen } from './ui/course/courseScreen';
+import { createHomePage } from './ui/home/homePage';
 import { RunStorage } from './store/runStorage';
 import { createUploadPanel } from './ui/upload/uploadPanel';
 import { openGroupScreen } from './ui/versus/groupScreen';
@@ -16,24 +18,28 @@ if (!app) {
 
 const root = app;
 
+/** The page everything starts from; the deeper screens open on top of it and lead back here. */
 function showStartScreen(): void {
-  root.innerHTML = `
-    <main class="start-screen">
-      <h1>Sorpasso</h1>
-      <p class="description">과거의 나를 추월하다.</p>
-      <p class="intro">러닝 기록을 올리면 어디서 어떻게 달렸는지 보여 주고, 지난 나와 나란히 달리게 해요. 친구 기록을 받으면 같이 달려 볼 수도 있어요.</p>
-      <div class="start-actions">
-        <button type="button" class="start-button btn-main">내 기록 올리기</button>
-        <button type="button" class="battle-button btn-line">친구와 대결하기</button>
-      </div>
-    </main>
-  `;
-  root
-    .querySelector('.start-button')
-    ?.addEventListener('click', () => showUploadScreen(root));
-  root
-    .querySelector('.battle-button')
-    ?.addEventListener('click', () => showLineupScreen(root));
+  const home = createHomePage({
+    storage: new RunStorage(),
+    onReplay: (pair) => openPairScreen(root, pair, { backTo: '처음으로' }),
+    onCourse: (record, records) => {
+      const course = openCourseScreen(root, record, {
+        records,
+        onCompare: ([one, other]) =>
+          openPairScreen(course.element, [one, other], { backTo: '코스' }),
+      });
+    },
+    onBattle: () => showLineupScreen(root),
+    onPick: () => showUploadScreen(root),
+    onTwin: (run) =>
+      openTwinExport(
+        root,
+        run,
+        new Date(run.record.startMs).toISOString().slice(0, 10),
+      ),
+  });
+  root.replaceChildren(home);
 }
 showStartScreen();
 
