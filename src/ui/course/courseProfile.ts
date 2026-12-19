@@ -11,7 +11,7 @@ const PACE_SMOOTH = 6;
 const HEIGHT_SMOOTH = 8;
 const KM_POINTS = 1000 / STEP_M;
 
-/** A rest shorter than this (metres) would show as 0.00 km. */
+/** What is left after the last whole kilometre is left out when it is shorter than this (metres): it would show as 0.00 km. */
 const SHORTEST_SPLIT_M = 5;
 
 /** One spot on the course, every STEP_M metres of GPS distance, and the finish. */
@@ -31,10 +31,15 @@ export interface CoursePoint {
 
 /**
  * Cuts a played-back run into evenly spaced points. Only the last one, the finish, can be closer than STEP_M.
- * A run that stays on one spot gives a single point.
+ * A run that stays on one spot gives a single point. `durationSeconds` is how long the run really took: the last
+ * sample stands for the end of the run, which is rarely a whole second after the one before it.
  */
-export function coursePoints(samples: readonly RunPoint[]): CoursePoint[] {
+export function coursePoints(
+  samples: readonly RunPoint[],
+  durationSeconds = samples.length - 1,
+): CoursePoint[] {
   const points: CoursePoint[] = [];
+  const timeOf = (second: number) => Math.min(second, durationSeconds);
   let part = 0;
   let covered = 0;
   let wasGap = false;
@@ -46,8 +51,9 @@ export function coursePoints(samples: readonly RunPoint[]): CoursePoint[] {
     const broken = wasGap || sample.breakBefore === true || second === 0;
     wasGap = false;
     const previous = samples[second - 1];
+    const took = broken ? 0 : timeOf(second) - timeOf(second - 1);
     if (broken && second > 0) part++;
-    if (!broken) covered++;
+    covered += took;
     const finish = second === samples.length - 1;
     while (
       points.length * STEP_M <= sample.distance ||
@@ -62,8 +68,8 @@ export function coursePoints(samples: readonly RunPoint[]): CoursePoint[] {
       points.push({
         at: [mix(from.lng, sample.lng), mix(from.lat, sample.lat)],
         distance,
-        seconds: broken ? second : second - 1 + f,
-        covered: broken ? covered : covered - 1 + f,
+        seconds: timeOf(second) - took * (1 - f),
+        covered: covered - took * (1 - f),
         part,
         elevation:
           from.elevation === null || sample.elevation === null
@@ -187,7 +193,8 @@ export function kmSplits(
   for (let from = 0; from < points.length - 1; from += KM_POINTS) {
     const to = Math.min(from + KM_POINTS, points.length - 1);
     const metres = points[to].distance - points[from].distance;
-    if (metres < SHORTEST_SPLIT_M) break;
+    // A run that is this short in all still has its one stretch.
+    if (metres <= 0 || (metres < SHORTEST_SPLIT_M && splits.length)) break;
     splits.push({
       from,
       to,
@@ -197,6 +204,26 @@ export function kmSplits(
     });
   }
   return splits;
+}
+
+/**
+ * The kilometres of a whole run with the length and pace 김재환's summary gives them. Those come from the GPS
+ * times as recorded; the course points come from the one-second replay, which rounds a gap to whole seconds.
+ */
+export function summarySplits(
+  points: readonly CoursePoint[],
+  heights: readonly number[] | null,
+  exact: readonly { distanceMeters: number; paceSecondsPerKm: number }[],
+): Split[] {
+  return kmSplits(points, heights).map((split, k) =>
+    exact[k]
+      ? {
+          ...split,
+          metres: exact[k].distanceMeters,
+          pace: exact[k].paceSecondsPerKm,
+        }
+      : split,
+  );
 }
 
 /** GPS distances rarely end on a round number: 999.97 m is a whole kilometre too. */
