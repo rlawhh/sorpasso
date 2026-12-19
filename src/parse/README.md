@@ -47,3 +47,25 @@ try {
 
 1초 보간 간격·허용 공백·정지 판정·거리 기준과 공통 함수 입출력을 고강혁과 합의한 후,
 이 입력 데이터를 공통 기록과 분신 입력으로 변환합니다. 현재 화면·분신에는 연결하지 않습니다.
+
+## FIT 활동 파일 읽기
+
+```ts
+import { FitParseError, parseFit } from './fit';
+
+try {
+  const { tracks } = await parseFit(await file.arrayBuffer());
+  // tracks[0]은 normalizeGpx에 그대로 전달할 수 있습니다.
+} catch (error) {
+  if (error instanceof FitParseError) {
+    // error.code와 error.message를 파일 오류로 표시합니다.
+  }
+}
+```
+
+- `fit-file-parser` 7.0.0(MIT)을 사용하고 파일의 구조와 CRC를 엄격히 검사합니다.
+- 라이브러리에서 도 단위로 변환한 위도·경도와 UTC 밀리초 시각을 GPX와 같은 구조에 담습니다. 고도는 향상된 고도(`enhanced_altitude`)를 우선 사용하며, 없으면 일반 고도 또는 `null`을 사용합니다.
+- GPS가 없는 앞·뒤 지점은 제외하고 중간의 GPS 누락은 별도 구간으로 분리합니다. 같은 구간의 연속 중복 시각은 첫 지점을 보존하고 구간 경계 중복·시각 역전은 거부합니다.
+- 단일 활동을 지원합니다. 여러 세션을 담은 FIT(예: 멀티스포츠)는 합쳐 버리지 않고 오류로 안내합니다. 원시 심박수·기기 속도는 현재 공통 기록에 사용하지 않습니다.
+- `tests/fit.html`은 개인 위치가 없는 인공 FIT 바이너리로 정상 파일·오류·정규화 동작을 검사합니다. 실제 달리기 파일의 업로드 UI 연결은 별도 검증이 필요합니다.
+- 배포 시 라이선스 고지는 `public/licenses/fit-parser.txt`에 포함합니다.
