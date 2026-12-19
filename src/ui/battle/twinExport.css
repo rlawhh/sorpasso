@@ -1,0 +1,55 @@
+/* The small sheet that asks who my twin is before its file is saved. */
+.twin-export {
+  width: min(100% - 32px, 440px);
+  padding: 28px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--ground);
+  color: var(--ink);
+}
+
+.twin-export::backdrop {
+  background: rgb(31 36 38 / 0.4);
+}
+
+.twin-export h2 {
+  margin: 0 0 8px;
+  font-size: 22px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.twin-export p {
+  margin: 0 0 20px;
+  color: var(--sub);
+}
+
+.twin-export label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 52px;
+  border-top: 1px solid var(--line);
+  font-weight: 500;
+}
+
+.twin-export select,
+.twin-export input[type='color'] {
+  min-width: 120px;
+  height: 36px;
+  font: inherit;
+}
+
+.twin-export .twin-warning {
+  margin: 0;
+  padding: 16px 0 20px;
+  border-top: 1px solid var(--line);
+  font-size: 14px;
+}
+
+.twin-actions {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 20px;
+}

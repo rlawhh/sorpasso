@@ -1,9 +1,14 @@
 import {
   cleanName,
+  lookOf,
   openBattleScreen,
   ranks,
 } from '../src/ui/battle/battleScreen';
+import { normalizeGpx } from '../src/align/normalizeGpx';
+import { parseTwinFile, serializeTwinFile } from '../src/parse/twinFile';
 import { createLineupPanel } from '../src/ui/battle/lineupPanel';
+import { twinFileOf } from '../src/ui/battle/twinExport';
+import { readRun } from '../src/ui/course/run';
 import type { Entrant } from '../src/ui/battle/battleScreen';
 import type { UploadedRecord } from '../src/ui/upload/records';
 
@@ -307,6 +312,109 @@ await test('the line-up takes four people and says so for a fifth', async () => 
     text(panel.querySelector('.up-problems')).includes('이미 올린'),
     true,
     'the same run twice',
+  );
+});
+
+/** A made-up friend's twin file: 2 km in 640 s, as a girl in a green top with glasses. */
+const FRIEND_TWIN = serializeTwinFile({
+  record: normalizeGpx({ name: null, segments: JIHO.record.segments }),
+  characterId: 'female-c',
+  outfit: { top: '#2f7d5b', bottom: '#222222', shoes: '#eeeeee' },
+  accessory: 'aid-glasses',
+});
+
+await test('a twin file from a friend joins the line-up and runs in the race', async () => {
+  let started: Entrant[] = [];
+  const panel = createLineupPanel({
+    onStart: (entrants) => (started = entrants),
+  });
+  await choose(panel, [
+    gpxFile('mine.gpx', 1),
+    new File([FRIEND_TWIN], 'friend.json'),
+  ]);
+  const rows = [...panel.querySelectorAll('.lu-row')].map(text);
+  equal(rows.length, 2, 'rows');
+  equal(rows[1].includes('분신 파일'), true, 'said to be a twin file');
+  equal(rows[1].includes('2.00 km'), true, 'its distance');
+  panel.querySelector<HTMLButtonElement>('.up-start')!.click();
+  equal('twin' in started[1], true, 'the twin goes on to the race');
+
+  const root = document.createElement('div');
+  document.body.append(root);
+  const screen = openBattleScreen(root, [ME, started[1]]);
+  try {
+    await screen.ready;
+    equal(
+      text(screen.element.querySelector('.vs-title')),
+      '친구 1, 1등으로 들어왔어요',
+      'the twin is 20 s faster than me',
+    );
+    equal(
+      [...screen.element.querySelectorAll('.vs-lane')].map(text),
+      ['나2등 · 20초 뒤', '친구 11등'],
+      'places',
+    );
+    equal(
+      [
+        ...screen.element.querySelectorAll<HTMLElement>('.vs-table tbody th i'),
+      ].map((dot) => dot.style.background),
+      ['rgb(164, 81, 63)', 'rgb(47, 125, 91)'],
+      "my lane colour, and the colour of the twin's own shirt",
+    );
+  } finally {
+    screen.close();
+    root.remove();
+  }
+});
+
+await test('a twin wears what its file says, anyone else the colour of their lane', () => {
+  equal(
+    lookOf(
+      { name: '', twin: parseTwinFile(FRIEND_TWIN), fileName: 'f.json' },
+      2,
+    ),
+    {
+      character: 'female-c',
+      shirt: '#2f7d5b',
+      bottom: '#222222',
+      shoes: '#eeeeee',
+      accessory: 'aid-glasses',
+    },
+    'from the file',
+  );
+  equal(
+    lookOf(MINSU, 1),
+    { character: 'female-a', shirt: '#7190a6' },
+    'by the lane',
+  );
+});
+
+await test('a file that is not a twin file says what is wrong', async () => {
+  const panel = createLineupPanel();
+  await choose(panel, [new File(['{"version":2}'], 'old.json')]);
+  equal(panel.querySelectorAll('.lu-row').length, 0, 'rows');
+  equal(
+    text(panel.querySelector('.up-problems')).startsWith('old.json: '),
+    true,
+    'why',
+  );
+});
+
+await test('my run becomes a twin file a friend can read: the run, a character and colours, nothing else', () => {
+  const run = readRun(ME.record);
+  const file = parseTwinFile(
+    twinFileOf(run, { character: 'male-b', shirt: '#123456' }),
+  );
+  equal(
+    [file.characterId, file.outfit.top, file.record.durationSeconds],
+    ['male-b', '#123456', 660],
+    'what was chosen, and the run',
+  );
+  equal(file.record.samples.length, run.track.samples.length, 'every second');
+  equal(
+    Object.keys(file).sort(),
+    ['characterId', 'outfit', 'record', 'version'],
+    'no name, no date',
   );
 });
 

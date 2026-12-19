@@ -129,9 +129,17 @@
   font-size: 14px;
 }
 
-.cs-compare {
+/* What can be done with this run: compare it, or send it to a friend. */
+.cs-foot {
+  display: flex;
   flex: none;
+  flex-direction: column;
+  gap: 4px;
   margin-top: auto;
+}
+
+.cs-twin {
+  justify-content: center;
 }
 
 .cs-map {

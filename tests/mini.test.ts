@@ -85,5 +85,33 @@ await test('two mini runners move on their own and wear their own shirts', async
   b.dispose();
 });
 
+await test('a mini runner can wear a whole outfit and glasses', async () => {
+  const { root, dispose } = await loadMini({
+    character: 'female-c',
+    shirt: '#2f7d5b',
+    bottom: '#222222',
+    shoes: '#eeeeee',
+    accessory: 'aid-glasses',
+  });
+  const colours = (
+    root.getObjectByName('body-mesh') as THREE.Mesh
+  ).geometry.getAttribute('color');
+  const seen = new Set<string>();
+  for (let i = 0; i < colours.count; i++) {
+    seen.add(
+      `#${new THREE.Color().fromBufferAttribute(colours, i).getHexString()}`,
+    );
+  }
+  assert(
+    ['#2f7d5b', '#222222', '#eeeeee'].every((colour) => seen.has(colour)),
+    [...seen].join(' '),
+  );
+  assert(
+    root.getObjectByName('outfit-accessory') !== undefined,
+    'glasses on the head',
+  );
+  dispose();
+});
+
 document.querySelector('#results')!.textContent =
   `${failed ? 'FAIL' : 'PASS'}\n${results.join('\n')}`;
