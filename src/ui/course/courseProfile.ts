@@ -78,10 +78,9 @@ export function coursePoints(
       });
     }
     if (finish) {
-      // The finish is where the run ended, also when the runner stood there for a while first: a stop counts.
-      const last = points[points.length - 1];
-      last.seconds = timeOf(second);
-      last.covered = covered;
+      // A runner who stood at the finish for a while got there when they got there (`seconds`), but the stop still
+      // counts in the pace (`covered`), as it does anywhere else on the course.
+      points[points.length - 1].covered = covered;
     }
   });
   return points;
