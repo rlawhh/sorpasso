@@ -1,5 +1,5 @@
-import { createHomePage } from '../src/ui/home/homePage';
-import { matesOf, verdictOf } from '../src/ui/home/homeData';
+import { createHomePage, gapPicture } from '../src/ui/home/homePage';
+import { matesOf, verdictOf, weeksOf } from '../src/ui/home/homeData';
 import { readRun } from '../src/ui/course/run';
 import { setAgainst } from '../src/ui/versus/versusData';
 import type { UploadedRecord } from '../src/ui/upload/records';
@@ -359,6 +359,100 @@ await test('the records tab lists all my records; the replay is not what it open
     '기록',
     'still under records',
   );
+  page.remove();
+});
+
+await test('uploading can be reached with the keyboard, and the rail says which tab is open', async () => {
+  const page = createHomePage({
+    storage: memory([madeUp(NOON, [360, 300])]),
+    battle: () => document.createElement('section'),
+  });
+  document.body.append(page);
+  await settle();
+  const inputs = [
+    ...page.querySelectorAll<HTMLInputElement>('.hm-upload input'),
+  ];
+  equal(inputs.length > 0, true, 'there is a way to upload');
+  equal(
+    inputs.map((input) => input.hidden || input.tabIndex < 0),
+    inputs.map(() => false),
+    'the file input takes the focus',
+  );
+  page.querySelector<HTMLElement>('.hm-rail .hm-to-battle')!.click();
+  equal(
+    text(page.querySelector('.hm-rail [aria-current="page"]')),
+    '대결',
+    'said as the current page, not as an empty attribute',
+  );
+  page.remove();
+});
+
+await test('a file name is shown as text: it cannot bring markup onto the page', async () => {
+  const page = createHomePage({ storage: memory([]) });
+  document.body.append(page);
+  await settle();
+  const input = page.querySelector<HTMLInputElement>('.hm-upload input')!;
+  const files = new DataTransfer();
+  files.items.add(new File(['not a run'], '<b>x</b>.gpx'));
+  input.files = files.files;
+  input.dispatchEvent(new Event('change', { bubbles: true }));
+  await settle();
+  await settle();
+  const problems = page.querySelector('.hm-problems')!;
+  equal(problems.querySelector('b'), null, 'no element came out of the name');
+  equal(text(problems).includes('<b>x</b>.gpx'), true, 'the name as it is');
+  page.remove();
+});
+
+await test('the week bars are calendar weeks counted from today, Monday first', () => {
+  // Saturday 19 December 2026. This week began on Monday the 14th.
+  const today = new Date(2026, 11, 19, 15).getTime();
+  const on = (month: number, day: number, metres: number) => ({
+    startMs: new Date(2026, month, day, 7).getTime(),
+    metres,
+  });
+  equal(
+    weeksOf(
+      [on(11, 14, 1000), on(11, 13, 200), on(11, 7, 30), on(10, 23, 4)],
+      today,
+    ),
+    [4, 0, 230, 1000],
+    'three weeks ago, two weeks ago, last week, this week',
+  );
+});
+
+await test('the gap picture stays inside its frame also when the newest run was behind all the way', () => {
+  const said = against(
+    madeUp(NOON, [420, 420]),
+    madeUp(NOON - 7 * DAY, [300, 300]),
+  );
+  const picture = gapPicture(said, 2000, ['12월 13일', '12월 6일']);
+  const line = /class="hm-line"/.test(picture)
+    ? picture.match(/<path d="([^"]+)" class="hm-line"/)![1]
+    : '';
+  const heights = [...line.matchAll(/[ML][\d.]+ (-?[\d.]+)/g)].map((m) =>
+    Number(m[1]),
+  );
+  equal(heights.length > 10, true, 'there is a line');
+  equal(
+    [Math.min(...heights) >= 0, Math.max(...heights) <= 330],
+    [true, true],
+    'all of it is in the picture',
+  );
+  equal(picture.includes('초 뒤'), true, 'and it says by how much at the end');
+});
+
+await test('running together starts at the start, not after the passing', async () => {
+  const page = createHomePage({
+    storage: memory([
+      madeUp(NOON - 7 * DAY, [330, 360]),
+      madeUp(NOON, [360, 300]),
+    ]),
+  });
+  document.body.append(page);
+  await settle();
+  page.querySelector<HTMLElement>('.hm-home .hm-go')!.click();
+  equal(text(page.querySelector('.hm-now')), '출발선', 'from the start line');
   page.remove();
 });
 

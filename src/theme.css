@@ -9,7 +9,8 @@
   --sub: #6c6c74;
   --line: rgba(23, 23, 26, 0.12);
   --hover: rgba(23, 23, 26, 0.05);
-  --today: #e8470f;
+  /* Deep enough to be read as small text on white and on the ground (5.1:1 and 4.6:1), and under light text. */
+  --today: #c93a06;
   /* What a card stands on the ground with, and the grey of a bar that is not the one meant. */
   --card: #fff;
   --bar: #dedcd5;

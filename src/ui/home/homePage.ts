@@ -22,7 +22,13 @@ import {
   setAgainst,
   type Versus,
 } from '../versus/versusData';
-import { formatGap, matesOf, verdictOf, type Verdict } from './homeData';
+import {
+  formatGap,
+  matesOf,
+  verdictOf,
+  weeksOf,
+  type Verdict,
+} from './homeData';
 import { createPlayer, type Player } from './player';
 import './home.css';
 
@@ -65,16 +71,22 @@ const ICON_PAUSE =
 const ICON_PLAY =
   '<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg>';
 
-/** The gap along the course as a picture: the run before is the level line, above it the newest is ahead. */
-function gapPicture(
+/**
+ * The gap along the course as a picture: the run before is the level line, above it the newest is ahead. The level
+ * line lies where both the highest and the lowest of the curve fit, so a run that was behind all the way is drawn
+ * as fully as one that was ahead.
+ */
+export function gapPicture(
   { leads, passed, ahead }: Verdict,
   total: number,
   names: readonly [string, string],
 ): string {
-  const [W, H, MID] = [1296, 330, 214];
+  const [W, H] = [1296, 330];
   const shape = carried(leads);
-  const reach = Math.max(...shape.map(Math.abs), 5);
-  const scale = Math.min(150 / reach, 30);
+  const up = Math.max(...shape, 5);
+  const down = Math.max(...shape.map((lead) => -lead), 5);
+  const scale = Math.min((H - 70) / (up + down), 30);
+  const MID = 40 + up * scale;
   const x = (k: number) => (k / (shape.length - 1)) * W;
   const line = shape
     .map(
@@ -87,29 +99,39 @@ function gapPicture(
   for (let km = 1; km * 1000 < total; km++) {
     const at = ((km * 1000) / total) * W;
     marks.push(
-      `<path d="M${at.toFixed(1)} 0V${H}" class="hm-grid"/><text x="${(at + 8).toFixed(1)}" y="${H - 4}" class="hm-km">${km} km</text>`,
+      `<path d="M${at.toFixed(1)} 0V${H}" class="hm-rule"/><text x="${(at + 8).toFixed(1)}" y="${H - 4}" class="hm-km">${km} km</text>`,
     );
   }
   const cross = passed === null ? null : passed * W;
   const faster = (ahead ?? 0) > 0;
+  // The words stand over the crossing, on the side of the level line that has room for them.
+  const over = MID >= 170;
+  const [here, where] = over ? [MID - 96, MID - 150] : [MID + 150, MID + 96];
   const passing =
     cross === null
       ? ''
-      : `<circle cx="${cross.toFixed(1)}" cy="${MID}" r="11" class="hm-cross"/>
-         <path d="M${cross.toFixed(1)} ${MID - 16}V${MID - 84}" class="hm-stem"/>
-         <text x="${(cross + 4).toFixed(1)}" y="${MID - 96}" text-anchor="${cross > W / 2 ? 'end' : 'start'}" class="hm-here">${faster ? '여기서 앞질렀어요' : '여기서 따라잡혔어요'}</text>
-         <text x="${(cross + 4).toFixed(1)}" y="${MID - 150}" text-anchor="${cross > W / 2 ? 'end' : 'start'}" class="hm-where">${formatKm(passed! * total, 1)}</text>`;
+      : `<circle cx="${cross.toFixed(1)}" cy="${MID.toFixed(1)}" r="11" class="hm-cross"/>
+         <path d="M${cross.toFixed(1)} ${(MID + (over ? -16 : 16)).toFixed(1)}V${(MID + (over ? -84 : 84)).toFixed(1)}" class="hm-stem"/>
+         <text x="${(cross + 4).toFixed(1)}" y="${here.toFixed(1)}" text-anchor="${cross > W / 2 ? 'end' : 'start'}" class="hm-here">${faster ? '여기서 앞질렀어요' : '여기서 따라잡혔어요'}</text>
+         <text x="${(cross + 4).toFixed(1)}" y="${where.toFixed(1)}" text-anchor="${cross > W / 2 ? 'end' : 'start'}" class="hm-where">${formatKm(passed! * total, 1)}</text>`;
+  // How it ended, written at the end of the line: the picture alone must say which way and by how much.
+  const last = shape[shape.length - 1];
+  const ending =
+    ahead === null || Math.round(Math.abs(ahead)) === 0
+      ? ''
+      : `<text x="${W - 10}" y="${Math.min(Math.max(MID - last * scale + (last > 0 ? -18 : 40), 30), H - 34).toFixed(1)}" text-anchor="end" class="hm-end">${formatGap(ahead)} ${ahead > 0 ? '앞' : '뒤'}</text>`;
   return `<svg viewBox="0 -10 ${W} ${H + 20}" role="img" aria-label="${names[1]}과 비교한 차이">
     <defs>
-      <clipPath id="hm-up"><rect x="0" y="-10" width="${W}" height="${MID + 10}"/></clipPath>
-      <clipPath id="hm-down"><rect x="0" y="${MID}" width="${W}" height="${H - MID + 10}"/></clipPath>
+      <clipPath id="hm-up"><rect x="0" y="-10" width="${W}" height="${(MID + 10).toFixed(1)}"/></clipPath>
+      <clipPath id="hm-down"><rect x="0" y="${MID.toFixed(1)}" width="${W}" height="${(H - MID + 10).toFixed(1)}"/></clipPath>
     </defs>
     ${marks.join('')}
     <path d="${area}" class="hm-ahead" clip-path="url(#hm-up)"/>
     <path d="${area}" class="hm-behind" clip-path="url(#hm-down)"/>
-    <path d="M0 ${MID}H${W}" class="hm-level"/>
+    <path d="M0 ${MID.toFixed(1)}H${W}" class="hm-level"/>
     <path d="${line}" class="hm-line"/>
     ${passing}
+    ${ending}
   </svg>`;
 }
 
@@ -127,19 +149,6 @@ function outline({ points }: RecordRun): string {
     )
     .join('');
   return `<svg class="hm-outline" viewBox="-6 -6 112 112" aria-hidden="true"><path d="${d}" class="hm-glow"/><path d="${d}"/></svg>`;
-}
-
-/** Metres run in each of the four weeks up to the newest run (the last entry is its own week). */
-function weeksOf(all: readonly RecordRun[], newestMs: number): number[] {
-  const WEEK = 7 * 86_400_000;
-  return [3, 2, 1, 0].map((ago) =>
-    all
-      .filter(({ record }) => {
-        const age = newestMs - record.startMs;
-        return age >= ago * WEEK && age < (ago + 1) * WEEK;
-      })
-      .reduce((sum, { metres }) => sum + metres, 0),
-  );
 }
 
 /** "3 km", or what is left at the end: "마지막 0.62 km". */
@@ -160,6 +169,8 @@ export function createHomePage(options: HomeOptions = {}): HTMLElement {
   let records: UploadedRecord[] = [];
   let baseId: string | null = null;
   let problems: UploadProblem[] = [];
+  /** What the last upload brought in, said once. */
+  let notice = '';
   /** Which screen is shown; kept while the page is drawn again. */
   let view: 'home' | 'run' | 'battle' | 'records' | 'me' = 'home';
   /** The battle line-up, made once so the people entered stay while other screens are looked at. */
@@ -200,6 +211,7 @@ export function createHomePage(options: HomeOptions = {}): HTMLElement {
       new Set(records.map(({ id }) => id)),
     );
     problems = read.problems;
+    notice = read.added.length ? `기록 ${read.added.length}개를 올렸어요.` : '';
     for (const record of read.added) {
       records.push(record);
       try {
@@ -238,14 +250,29 @@ export function createHomePage(options: HomeOptions = {}): HTMLElement {
       <button type="button" class="hm-tab hm-battle hm-to-battle">${icon('M5 21V4 M5 4h11l-2 4 2 4H5')}대결</button>
       ${some ? `<button type="button" class="hm-tab hm-twin hm-to-me">${icon('M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8z M4 21c1-4 4.5-6 8-6s7 2 8 6')}내 분신</button>` : ''}
       <label class="hm-upload hm-add" aria-label="기록 올리기">${icon('M12 5v14M5 12h14')}
-        <input type="file" multiple accept=".gpx,.fit" hidden />
+        <input type="file" class="hm-file" multiple accept=".gpx,.fit" />
       </label>
       <span class="hm-add-name" aria-hidden="true">올리기</span>
     </nav>`;
+  /** A file's name is whatever its owner called it: shown as text, never read as markup. */
+  const plain = (words: string) =>
+    words.replace(
+      /[&<>"']/g,
+      (sign) =>
+        ({
+          '&': '&amp;',
+          '<': '&lt;',
+          '>': '&gt;',
+          '"': '&quot;',
+          "'": '&#39;',
+        })[sign]!,
+    );
   const trouble = () =>
-    problems.length
-      ? `<ul class="hm-problems" aria-live="polite">${problems.map(({ fileName, message }) => `<li>${fileName}: ${message}</li>`).join('')}</ul>`
-      : '';
+    `${
+      problems.length
+        ? `<ul class="hm-problems" aria-live="polite">${problems.map(({ fileName, message }) => `<li>${plain(fileName)}: ${plain(message)}</li>`).join('')}</ul>`
+        : ''
+    }${notice ? `<p class="hm-note" role="status">${notice}</p>` : ''}`;
   const battleCard = () => `
     <div class="hm-card hm-invite">
       <span class="hm-k">대결</span>
@@ -270,7 +297,7 @@ export function createHomePage(options: HomeOptions = {}): HTMLElement {
               <h1>과거의 나를 추월하다</h1>
               <p class="hm-say">시계나 러닝 앱에서 내보낸 GPX·FIT 파일을 올리면, 지난 나와 나란히 달리게 해 줘요.</p>
               <label class="hm-upload hm-pill hm-accent">${ICON_UP}첫 기록 올리기
-                <input type="file" multiple accept=".gpx,.fit" hidden />
+                <input type="file" class="hm-file" multiple accept=".gpx,.fit" />
               </label>
             </div>
             ${battleCard()}
@@ -297,12 +324,20 @@ export function createHomePage(options: HomeOptions = {}): HTMLElement {
     const said = versus ? verdictOf(versus, days) : null;
     const slowest = Math.max(...mates.map(({ seconds }) => seconds));
     const [km, unit] = formatKm(newest.metres).split(' ');
-    const weeks = weeksOf(all, newest.record.startMs);
-    const most = Math.max(...weeks, 1);
-    const month = new Date(newest.record.startMs).getMonth();
-    const inMonth = all.filter(
-      ({ record }) => new Date(record.startMs).getMonth() === month,
+    const today = new Date();
+    const weeks = weeksOf(
+      all.map(({ record, metres }) => ({ startMs: record.startMs, metres })),
+      today.getTime(),
     );
+    const most = Math.max(...weeks, 1);
+    const month = today.getMonth();
+    const inMonth = all.filter(({ record }) => {
+      const day = new Date(record.startMs);
+      return (
+        day.getMonth() === month && day.getFullYear() === today.getFullYear()
+      );
+    });
+    const fastestDay = Math.min(...mates.map(({ seconds }) => seconds));
     const fastest = versus
       ? Math.min(...versus.splits[0].map(({ pace }) => pace))
       : 1;
@@ -312,7 +347,7 @@ export function createHomePage(options: HomeOptions = {}): HTMLElement {
       <div class="hm-main">
         ${trouble()}
         <section class="hm-view hm-home">
-          <header class="hm-head"><h2>홈</h2><span>${formatLongDay(newest.record.startMs)}에 달린 기록이 가장 최근이에요</span></header>
+          <header class="hm-head"><p class="hm-title">홈</p></header>
           <div class="hm-grid">
             <div class="hm-card hm-latest">
               ${outline(newest)}
@@ -323,13 +358,13 @@ export function createHomePage(options: HomeOptions = {}): HTMLElement {
                 <div><dd>${formatPace(newest.pace)}</dd><dt>1 km 페이스</dt></div>
                 <div><dd>${mates.length}번</dd><dt>이 길을 달린 횟수</dt></div>
               </dl>
-              <button type="button" class="hm-pill hm-outline hm-course">지도에서 자세히</button>
+              <button type="button" class="hm-pill hm-outline hm-course">코스 보기</button>
             </div>
             <div class="hm-card hm-versus">
               <span class="hm-k">지난 나와 비교</span>
               <div class="hm-slot">${
                 versus
-                  ? `${said?.ahead ? `<div class="hm-ghost" aria-hidden="true">${Math.round(Math.abs(said.ahead))}</div>` : ''}<div class="hm-stage"><canvas aria-hidden="true"></canvas><span class="hm-tag"></span><span class="hm-tag"></span><b class="hm-apart"></b><b class="hm-flash" aria-hidden="true"></b></div>`
+                  ? `<div class="hm-stage"><canvas aria-hidden="true"></canvas><span class="hm-tag"></span><span class="hm-tag"></span><b class="hm-apart"></b><b class="hm-flash" aria-hidden="true"></b></div>`
                   : ''
               }</div>
               <p class="hm-lead" aria-live="off">${said ? said.lead : days[0]}</p>
@@ -348,7 +383,7 @@ export function createHomePage(options: HomeOptions = {}): HTMLElement {
               <div class="hm-weeks">${weeks.map((metres, i) => `<div><i style="height:${Math.max((metres / most) * 100, 4).toFixed(0)}%"${i === 3 ? ' class="hm-this"' : ''}></i><small>${['3주 전', '2주 전', '지난주', '이번 주'][i]}</small></div>`).join('')}</div>
             </div>
             <div class="hm-card hm-days">
-              <span class="hm-k">이 길을 달린 날들 · 고른 날의 내가 같이 달려요</span>
+              <span class="hm-k">이 길을 달린 날 · 빠를수록 막대가 길어요</span>
               <ol>
                 ${mates
                   .map((run) => {
@@ -356,21 +391,21 @@ export function createHomePage(options: HomeOptions = {}): HTMLElement {
                       run === newest ? 'new' : run === base ? 'base' : '';
                     return `<li class="hm-day${state ? ` hm-${state}` : ''}">
                       <b>${formatDay(run.record.startMs)}</b>
-                      <span class="hm-bar"><span style="width:${((run.seconds / slowest) * 100).toFixed(1)}%"></span></span>
+                      <span class="hm-bar"><span style="width:${(slowest > fastestDay ? 40 + ((slowest - run.seconds) / (slowest - fastestDay)) * 60 : 100).toFixed(1)}%"></span></span>
                       <span class="hm-time">${formatDuration(run.seconds * 1000)}</span>
-                      ${state === 'new' ? '<span class="hm-chip hm-good">가장 최근</span>' : state === 'base' ? '<span class="hm-chip hm-ink">같이 달리는 중</span>' : '<button type="button" class="hm-chip hm-with">같이 달리게</button>'}
+                      ${state === 'new' ? '<span class="hm-chip hm-good">가장 최근</span>' : state === 'base' ? '<span class="hm-chip hm-ink">비교 중</span>' : '<button type="button" class="hm-chip hm-with">이 날과 비교</button>'}
                       <button type="button" class="hm-forget" aria-label="${formatDay(run.record.startMs)} 기록 지우기">지우기</button>
                     </li>`;
                   })
                   .join('')}
               </ol>
-              <p class="hm-more">${all.length > mates.length ? `다른 길 기록 ${all.length - mates.length}개.` : '기록은 이 브라우저에만 저장돼요.'} <button type="button" class="hm-pick">골라서 서너 개 비교</button></p>
+              <p class="hm-more">${all.length > mates.length ? `다른 길 기록 ${all.length - mates.length}개.` : '기록은 이 브라우저에만 저장돼요.'} <button type="button" class="hm-pick">여러 기록 비교하기</button></p>
             </div>
             ${battleCard()}
           </div>
         </section>
         <section class="hm-view hm-run" hidden>
-          <header class="hm-head"><h2>${formatLongDay(newest.record.startMs)} 달리기</h2><button type="button" class="hm-pill hm-outline hm-twin">내 분신 내보내기</button></header>
+          <header class="hm-head"><h2>${formatLongDay(newest.record.startMs)} 달리기</h2><button type="button" class="hm-pill hm-outline hm-twin">분신 파일 내보내기</button></header>
           <div class="hm-grid">
             <div class="hm-card hm-mapcard">
               <div class="hm-mapbox"></div>
@@ -399,7 +434,7 @@ export function createHomePage(options: HomeOptions = {}): HTMLElement {
               ${
                 versus && said
                   ? `<div class="hm-card hm-splitcard">
-                      <span class="hm-k">구간 · 지난번(${days[1]})과 비교</span>
+                      <span class="hm-k">구간별 페이스 · ${days[1]}과 비교</span>
                       ${versus.splits[0]
                         .map((split, i, list) => {
                           const other = versus.splits[1][i];
@@ -420,7 +455,7 @@ export function createHomePage(options: HomeOptions = {}): HTMLElement {
                         .join('')}
                     </div>
                     <div class="hm-card hm-gap">
-                      <span class="hm-k">어디서 벌어졌나 · 끌어서 옮길 수 있어요</span>
+                      <span class="hm-k">차이가 벌어진 곳 · 위가 앞, 아래가 뒤 (초) · 끌어서 옮길 수 있어요</span>
                       <div class="hm-plot" tabindex="0" role="slider" aria-label="달린 거리" aria-valuemin="0" aria-valuemax="100">
                         ${gapPicture(said, versus.total, days)}
                         <i class="hm-veil"></i><i class="hm-cut"></i>
@@ -436,6 +471,9 @@ export function createHomePage(options: HomeOptions = {}): HTMLElement {
         <section class="hm-view hm-me" hidden></section>
       </div>`;
     wire(newest, base, all, versus, mates, said);
+    // The cards come in once. After that a tab coming back, or one row changing, does not play it all again.
+    if (!page.classList.contains('hm-seen'))
+      window.setTimeout(() => page.classList.add('hm-seen'), 1000);
   }
 
   function wire(
@@ -480,13 +518,19 @@ export function createHomePage(options: HomeOptions = {}): HTMLElement {
       view = to;
       for (const screen of Object.values(views))
         if (screen) screen.hidden = screen !== shown;
-      page.querySelectorAll('.hm-rail .hm-tab').forEach((tab) =>
-        tab.toggleAttribute(
-          'aria-current',
-          // One run played against another is still a matter of records.
-          tab.classList.contains(`hm-to-${to === 'run' ? 'records' : to}`),
-        ),
-      );
+      page.querySelectorAll('.hm-rail .hm-tab').forEach((tab) => {
+        // One run played against another is still a matter of records.
+        if (tab.classList.contains(`hm-to-${to === 'run' ? 'records' : to}`))
+          tab.setAttribute('aria-current', 'page');
+        else tab.removeAttribute('aria-current');
+      });
+      // What an upload said belongs to the screen it was said on.
+      if (problems.length || notice) {
+        problems = [];
+        notice = '';
+        page.querySelector('.hm-problems')?.remove();
+        page.querySelector('.hm-note')?.remove();
+      }
       if (to === 'battle') {
         lineup ??= options.battle?.() ?? null;
         if (lineup && lineup.parentElement !== shown) shown.append(lineup);
@@ -498,16 +542,14 @@ export function createHomePage(options: HomeOptions = {}): HTMLElement {
       } else {
         const slot = shown.querySelector('.hm-slot');
         const stage = page.querySelector('.hm-stage');
-        if (slot && stage)
-          slot.append(
-            ...[page.querySelector('.hm-ghost'), stage].filter(
-              (part) => part !== null,
-            ),
-          );
+        if (slot && stage) slot.append(stage);
         pair?.resize();
       }
-      if (to === 'run') player?.play();
-      else {
+      if (to === 'run') {
+        // The whole run, from the start line: the passing is what there is to see.
+        player?.seek(0);
+        player?.play();
+      } else {
         player?.pause();
         if (to === 'home') player?.seek(pictured);
       }

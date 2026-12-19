@@ -124,6 +124,17 @@
   font-weight: 600;
 }
 
+.hm-file {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+
+.hm-upload {
+  position: relative;
+}
+
 .hm-upload:focus-within {
   outline: 2px solid var(--ink);
   outline-offset: 3px;
@@ -139,14 +150,21 @@
 .hm-view {
   max-width: 1400px;
   margin: 0 auto;
-  animation: hm-in 0.45s var(--ease) both;
+  animation: hm-in 0.2s var(--ease) both;
 }
 
 @keyframes hm-in {
   from {
     opacity: 0;
-    transform: translateY(14px);
   }
+}
+
+/* Seen once: coming back to a tab, or a row changing, does not play the entrance again. */
+.hm-seen .hm-view,
+.hm-seen .hm-weeks i,
+.hm-seen .hm-bar > span,
+.hm-seen .hm-split i {
+  animation: none;
 }
 
 .hm-head {
@@ -157,13 +175,22 @@
   margin-bottom: 18px;
 }
 
-.hm-head h2 {
+.hm-title {
+  margin: 0;
+}
+
+.hm-head h2,
+.hm-title {
   font-size: 30px;
   font-weight: 850;
 }
 
-.hm-head span {
-  color: var(--mist);
+.hm-note {
+  margin: 0 0 16px;
+  padding: 12px 16px;
+  border-radius: 16px;
+  background: var(--card);
+  font-weight: 600;
 }
 
 .hm-problems {
@@ -214,12 +241,6 @@
 
 .hm-pill:active {
   transform: scale(0.97);
-}
-
-@media (hover: hover) {
-  .hm-pill:hover {
-    transform: translateY(-2px);
-  }
 }
 
 .hm-accent {
@@ -316,25 +337,15 @@ svg.hm-outline .hm-glow {
   min-height: 372px;
 }
 
+.hm-slot:empty {
+  display: none;
+}
+
 .hm-slot {
   position: relative;
   flex: 1;
   min-height: 170px;
   margin: 4px -24px 0;
-}
-
-.hm-ghost {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  font-size: 190px;
-  font-weight: 900;
-  font-stretch: 125%;
-  line-height: 1;
-  color: transparent;
-  -webkit-text-stroke: 2px color-mix(in srgb, var(--ink) 7%, transparent);
-  pointer-events: none;
 }
 
 .hm-stage {
@@ -528,7 +539,7 @@ svg.hm-outline .hm-glow {
 
 .hm-day {
   display: grid;
-  grid-template-columns: 84px 1fr 62px auto;
+  grid-template-columns: 84px 1fr 62px auto auto;
   align-items: center;
   gap: 10px;
   padding: 9px 0;
@@ -596,25 +607,29 @@ svg.hm-outline .hm-glow {
 }
 
 button.hm-chip {
+  min-height: 32px;
+  padding: 0 12px;
+  align-items: center;
   background: none;
   color: var(--ink);
   box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--ink) 45%, transparent);
   cursor: pointer;
 }
 
+/* Always in its place, so showing it moves nothing; seen when the row is pointed at or holds the focus. */
 .hm-forget {
-  display: none;
-  grid-column: 1 / -1;
-  justify-self: start;
+  opacity: 0;
+  transition: opacity 0.15s;
 }
 
 .hm-day:hover .hm-forget,
-.hm-day:focus-within .hm-forget {
-  display: block;
+.hm-forget:focus-visible {
+  opacity: 1;
 }
 
 .hm-forget,
 .hm-pick {
+  min-height: 32px;
   color: var(--mist);
   font-size: 12.5px;
   text-decoration: underline;
@@ -653,7 +668,8 @@ button.hm-chip {
   bottom: 62px;
   aspect-ratio: 3750 / 780;
   background: url('/art/minis.png') center / 118% auto no-repeat;
-  animation: hm-jog 0.5s ease-in-out infinite alternate;
+  /* A few steps to say what the card is, then it stands still: this is not the game. */
+  animation: hm-jog 0.5s ease-in-out 6 alternate;
 }
 
 @keyframes hm-jog {
@@ -666,7 +682,6 @@ button.hm-chip {
   position: absolute;
   left: 24px;
   bottom: 18px;
-  height: 40px;
 }
 
 .hm-first {
@@ -804,7 +819,7 @@ button.hm-chip {
 .hm-scrub {
   position: relative;
   flex: 1;
-  height: 28px;
+  height: 44px;
   cursor: ew-resize;
   touch-action: none;
 }
@@ -815,7 +830,7 @@ button.hm-chip {
   position: absolute;
   left: 0;
   right: 0;
-  top: 12px;
+  top: 20px;
   height: 4px;
   border-radius: 2px;
   background: color-mix(in srgb, var(--ink) 22%, transparent);
@@ -829,7 +844,7 @@ button.hm-chip {
 
 .hm-tick {
   position: absolute;
-  top: 6px;
+  top: 14px;
   width: 3px;
   height: 16px;
   margin-left: -1.5px;
@@ -839,7 +854,7 @@ button.hm-chip {
 
 .hm-knob {
   position: absolute;
-  top: 5px;
+  top: 13px;
   width: 18px;
   height: 18px;
   margin-left: -9px;
@@ -859,9 +874,9 @@ button.hm-chip {
 
 .hm-speed {
   flex: none;
-  height: 32px;
-  padding: 0 12px;
-  border-radius: 16px;
+  height: 40px;
+  padding: 0 14px;
+  border-radius: 20px;
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 30%, transparent);
   font-size: 13px;
   font-weight: 600;
@@ -904,7 +919,7 @@ button.hm-chip {
 .hm-tiles b {
   display: block;
   margin-top: 8px;
-  font-size: clamp(22px, 2.1vw, 32px);
+  font-size: clamp(18px, 1.5vw, 24px);
   font-weight: 850;
   line-height: 1;
   white-space: nowrap;
@@ -932,7 +947,7 @@ button.hm-chip {
 .hm-split.hm-on {
   margin: 0 -10px;
   padding: 8px 10px;
-  background: color-mix(in srgb, var(--ink) 10%, transparent);
+  background: var(--hover);
 }
 
 .hm-split i {
@@ -978,8 +993,7 @@ button.hm-chip {
   overflow: visible;
 }
 
-.hm-grid path,
-path.hm-grid {
+.hm-rule {
   stroke: color-mix(in srgb, var(--ink) 12%, transparent);
 }
 
@@ -1023,6 +1037,13 @@ path.hm-grid {
   font-size: 50px;
   font-weight: 900;
   letter-spacing: -0.04em;
+}
+
+.hm-end {
+  fill: var(--ink);
+  font-family: 'Archivo', 'Pretendard Variable', sans-serif;
+  font-size: 34px;
+  font-weight: 800;
 }
 
 .hm-where {
