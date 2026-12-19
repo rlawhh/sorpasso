@@ -67,5 +67,11 @@ export function openBattleScreen(
         tall: window.innerWidth <= PHONE_PX ? PHONE_TALL_M : undefined,
       }),
   };
-  return openRace(root, versus, voice, { backTo: '참가자', ...options });
+  const screen = openRace(root, versus, voice, {
+    backTo: '참가자',
+    ...options,
+  });
+  // The dark look of a battle (theme.css); the podium opens inside it and takes it over.
+  screen.element.classList.add('vs-battle');
+  return screen;
 }
