@@ -207,5 +207,43 @@ await test('picking another day changes who I run against', async () => {
   page.remove();
 });
 
+await test('one bar moves everything: the start, a spot on the way and the finish each say where the two are', async () => {
+  const page = createHomePage({
+    storage: memory([
+      madeUp(NOON - 7 * DAY, [330, 360]),
+      madeUp(NOON, [360, 300]),
+    ]),
+  });
+  document.body.append(page);
+  await settle();
+  const scrub = page.querySelector<HTMLElement>('.hm-scrub')!;
+  const key = (name: string) =>
+    scrub.dispatchEvent(new KeyboardEvent('keydown', { key: name }));
+  const now = () => text(page.querySelector('.hm-now'));
+  key('Home');
+  equal(now(), '출발선', 'at the start');
+  // Half way is the end of the first kilometre: 6:00 against 5:30.
+  for (let k = 0; k < 50; k++) key('ArrowRight');
+  equal(now(), '12월 6일이 30초 앞', 'after 1 km');
+  equal(
+    text(page.querySelector('.hm-lead')).startsWith('1.00 km'),
+    true,
+    'the line above the headline follows',
+  );
+  equal(
+    page.querySelectorAll('.hm-split.hm-on').length,
+    1,
+    'the kilometre it is in is marked',
+  );
+  key('End');
+  equal(now(), '30초 차이로 도착', 'at the finish');
+  equal(
+    /km 지점에서$/.test(text(page.querySelector('.hm-lead'))),
+    true,
+    'the verdict is back',
+  );
+  page.remove();
+});
+
 document.querySelector('#results')!.textContent =
   `${failed ? 'FAIL' : 'PASS'}\n${results.join('\n')}`;

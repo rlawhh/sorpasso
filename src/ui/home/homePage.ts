@@ -1,5 +1,9 @@
-import { readRun, type RecordRun } from '../course/run';
-import { isWholeKm, type Split } from '../course/courseProfile';
+import { createCourseMap, type CourseMap } from '../course/courseMap';
+import { readRun, type RecordRun, type Run } from '../course/run';
+import { colourOf, paceTint } from '../course/tints';
+import type { LngLat } from '../../map/routeMap';
+import { Marker } from 'maplibre-gl';
+import { isWholeKm, STEP_M, type Split } from '../course/courseProfile';
 import {
   formatDay,
   formatDuration,
@@ -8,6 +12,7 @@ import {
   type UploadProblem,
 } from '../upload/records';
 import { formatKm, formatPace } from '../upload/totals';
+import { slideAlong } from '../plot';
 import { carried } from '../versus/pairScreen';
 import { createPair, type Pair } from '../versus/stage';
 import {
@@ -17,6 +22,7 @@ import {
   type Versus,
 } from '../versus/versusData';
 import { formatGap, matesOf, verdictOf, type Verdict } from './homeData';
+import { createPlayer, type Player } from './player';
 import './home.css';
 
 /** What the page needs of the browser's store of my runs. */
@@ -45,6 +51,8 @@ const NOT_KEPT =
 const NOT_FORGOTTEN = '지우지 못했어요. 아직 이 브라우저에 남아 있어요.';
 const ICON_UP =
   '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M5 20h14"/></svg>';
+const ICON_PAUSE =
+  '<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg>';
 const ICON_PLAY =
   '<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg>';
 
@@ -96,31 +104,6 @@ function gapPicture(
   </svg>`;
 }
 
-/** The picture shows the two this far apart (metres) when it can: close enough to stand in one frame. */
-const NEAR_M = 12;
-
-/**
- * The moment the first screen shows: after the lead changed hands (or from the start), the first spot where the two
- * are NEAR_M apart; when they never are, the end. Always a real moment of both runs, never a made-up gap.
- */
-function momentOf(
-  versus: Versus,
-  passed: number | null,
-): { metres: number; gap: number } {
-  const { runs, total } = versus;
-  const from = (passed ?? 0) * total;
-  const gapAt = (metres: number) => {
-    const clock = clockAt(versus, metres);
-    return metresAt(runs[0], clock) - metresAt(runs[1], clock);
-  };
-  for (let k = 0; k <= 60; k++) {
-    const metres = from + ((total - from) * k) / 60;
-    if (Math.abs(gapAt(metres)) >= NEAR_M)
-      return { metres, gap: gapAt(metres) };
-  }
-  return { metres: total, gap: gapAt(total) };
-}
-
 /** "3 km", or what is left at the end: "마지막 0.62 km". */
 const splitName = (split: Split, i: number, every: number, last: boolean) =>
   isWholeKm(split) || !last
@@ -147,13 +130,22 @@ export function createHomePage(options: HomeOptions = {}): HTMLElement {
 
   /** The runners of the first screen; taken away before the page is drawn again. */
   let pair: Pair | null = null;
-  let frame = 0;
+  let player: Player | null = null;
+  let course: CourseMap | null = null;
+  let watching: IntersectionObserver | null = null;
   let drawn = 0;
   function closeStage(): void {
     drawn++;
-    cancelAnimationFrame(frame);
+    player?.close();
+    player = null;
     pair?.close();
     pair = null;
+    course?.map.remove();
+    course = null;
+    dots = [];
+    moved = null;
+    watching?.disconnect();
+    watching = null;
   }
 
   async function take(files: File[]): Promise<void> {
@@ -262,9 +254,9 @@ export function createHomePage(options: HomeOptions = {}): HTMLElement {
       <section class="hm-hero">
         ${nav()}
         ${said?.ahead ? `<div class="hm-ghost" aria-hidden="true">${Math.round(Math.abs(said.ahead))}</div>` : ''}
-        ${versus ? '<div class="hm-stage"><canvas aria-hidden="true"></canvas><span class="hm-tag"></span><span class="hm-tag"></span><b class="hm-apart"></b></div>' : ''}
+        ${versus ? '<div class="hm-stage"><canvas aria-hidden="true"></canvas><span class="hm-tag"></span><span class="hm-tag"></span><b class="hm-apart"></b><b class="hm-flash" aria-hidden="true"></b></div>' : ''}
         <div class="hm-wrap hm-copy">
-          <p class="hm-lead">${said ? said.lead : days[0]}</p>
+          <p class="hm-lead" aria-live="off">${said ? said.lead : days[0]}</p>
           <h1>${said ? said.head : `${formatKm(newest.metres)}를 달렸어요`}</h1>
           <p class="hm-say">${said ? said.say : '같은 길을 한 번 더 달리면 지난 나와 나란히 달리게 할 수 있어요.'}</p>
           <div class="hm-actions">
@@ -283,12 +275,23 @@ export function createHomePage(options: HomeOptions = {}): HTMLElement {
           }
         </dl>
       </section>
+      <section class="hm-map" id="hm-map">
+        <div class="hm-mapbox"></div>
+        <div class="hm-mapcopy">
+          <h2>달린 길</h2>
+          <p>선이 진할수록 빨리 달린 구간이에요.${versus ? ' 재생하면 두 점이 같이 움직여요.' : ''}</p>
+          <div class="hm-legend">느림<i></i>빠름</div>
+        </div>
+      </section>
       ${
         versus && said
           ? `<section class="hm-gap hm-white">
               <div class="hm-wrap">
                 <header><h2>어디서 벌어졌나</h2><p>가운데 줄이 ${days[1]}의 나.<br>그 위로 올라가면 ${days[0]}의 내가 앞이에요.</p></header>
-                ${gapPicture(said, versus.total, days)}
+                <div class="hm-plot" tabindex="0" role="slider" aria-label="달린 거리" aria-valuemin="0" aria-valuemax="100">
+                  ${gapPicture(said, versus.total, days)}
+                  <i class="hm-veil"></i><i class="hm-cut"></i>
+                </div>
                 <div class="hm-splits" style="grid-template-columns:${versus.splits[0].map(({ metres }) => `${metres}fr`).join(' ')}">
                   ${versus.splits[0]
                     .map((split, i, list) => {
@@ -336,8 +339,20 @@ export function createHomePage(options: HomeOptions = {}): HTMLElement {
           <p class="hm-more">${all.length > mates.length ? `다른 길을 달린 기록이 ${all.length - mates.length}개 더 있어요.` : '기록은 이 브라우저에만 저장돼요.'} <button type="button" class="hm-pick">기록을 골라서 서너 개 비교하기</button></p>
         </div>
       </section>
-      ${invite(newest)}`;
-    wire(newest, base, all, versus, mates, said?.passed ?? null);
+      ${invite(newest)}
+      ${
+        versus
+          ? `<div class="hm-player" role="group" aria-label="다시 보기">
+              <button type="button" class="hm-play" aria-label="달리기"></button>
+              <b class="hm-clock">0:00</b>
+              <div class="hm-scrub" tabindex="0" role="slider" aria-label="달린 거리" aria-valuemin="0" aria-valuemax="100"><i class="hm-fill"></i>${said?.passed ? `<i class="hm-tick" style="left:${(said.passed * 100).toFixed(1)}%"></i>` : ''}<i class="hm-knob"></i></div>
+              <span class="hm-at"></span>
+              <span class="hm-now"></span>
+              <button type="button" class="hm-speed">천천히 보기</button>
+            </div>`
+          : ''
+      }`;
+    wire(newest, base, all, versus, mates, said);
   }
 
   function wire(
@@ -346,8 +361,9 @@ export function createHomePage(options: HomeOptions = {}): HTMLElement {
     all: RecordRun[],
     versus: Versus | null = null,
     mates: RecordRun[] = [],
-    passed: number | null = null,
+    said: Verdict | null = null,
   ): void {
+    reveal();
     const on = (selector: string, act: (index: number) => void) =>
       page
         .querySelectorAll<HTMLElement>(selector)
@@ -379,56 +395,292 @@ export function createHomePage(options: HomeOptions = {}): HTMLElement {
         show();
       }),
     );
-    if (versus) void bringRunners(versus, passed);
+    bringMap(newest, versus);
+    if (versus && said) void replay(versus, said);
   }
 
-  /** Both runners at one real moment of the two runs, as far apart as they were then. */
-  async function bringRunners(
-    versus: Versus,
-    passed: number | null,
-  ): Promise<void> {
-    const canvas = page.querySelector<HTMLCanvasElement>('.hm-stage canvas');
-    if (!canvas) return;
+  /** Sections come in as they are scrolled to; once. */
+  function reveal(): void {
+    const sections = page.querySelectorAll('section');
+    if (!('IntersectionObserver' in window)) {
+      sections.forEach((section) => section.classList.add('hm-seen'));
+      return;
+    }
+    const seen = new IntersectionObserver(
+      (entries) =>
+        entries.forEach(({ isIntersecting, target }) => {
+          if (isIntersecting) target.classList.add('hm-seen');
+        }),
+      { threshold: 0.18 },
+    );
+    sections.forEach((section) => seen.observe(section));
+    const before = watching;
+    watching = {
+      disconnect() {
+        seen.disconnect();
+        before?.disconnect();
+      },
+    } as IntersectionObserver;
+  }
+
+  /** Where a run is on the earth after some seconds. */
+  const spotOf = (run: Run, seconds: number): LngLat => {
+    const metres = metresAt(run, seconds);
+    const points = run.points;
+    const i = Math.min(Math.floor(metres / STEP_M), points.length - 2);
+    const [a, b] = [
+      points[Math.max(i, 0)],
+      points[Math.max(i, 0) + 1] ?? points[points.length - 1],
+    ];
+    const f =
+      b.distance > a.distance
+        ? (metres - a.distance) / (b.distance - a.distance)
+        : 0;
+    const t = Math.min(Math.max(f, 0), 1);
+    return [
+      a.at[0] + (b.at[0] - a.at[0]) * t,
+      a.at[1] + (b.at[1] - a.at[1]) * t,
+    ];
+  };
+  let dots: Marker[] = [];
+
+  /** The course on the real map, made when its screen is first scrolled to: a map costs too much to make unseen. */
+  function bringMap(newest: RecordRun, versus: Versus | null): void {
+    const box = page.querySelector<HTMLElement>('.hm-mapbox');
+    if (!box || !('IntersectionObserver' in window)) return;
     const mine = drawn;
-    const { metres, gap } = momentOf(versus, passed);
-    const apart = page.querySelector<HTMLElement>('.hm-apart')!;
-    apart.textContent =
-      Math.abs(gap) < 1
-        ? '나란히'
-        : `${formatKm(metres, 1)} 지점 · ${Math.round(Math.abs(gap))} m 차이`;
-    let made: Pair;
-    try {
-      made = await createPair(canvas, Math.max(Math.abs(gap), 6));
-    } catch (error) {
-      // Without 3D the page still says everything in words and numbers.
-      console.error(error);
-      return;
-    }
-    if (mine !== drawn) {
-      made.close();
-      return;
-    }
-    pair = made;
-    page.querySelector('.hm-stage')!.classList.add('hm-ready');
-    const tags = page.querySelectorAll<HTMLElement>('.hm-tag');
-    tags.forEach((tag, i) => (tag.textContent = versus.names[i]));
-    const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const size = new ResizeObserver(() => pair?.resize());
-    size.observe(canvas);
-    const draw = (now: number) => {
-      if (mine !== drawn || !pair) {
-        size.disconnect();
-        return;
-      }
-      pair
-        .draw(gap, still ? 0.3 : (now / 1000) * 2.7)
-        .forEach(({ x, head }, i) => {
-          tags[i].style.transform =
-            `translate(${x}px, ${head}px) translate(-50%, -160%)`;
+    const near = new IntersectionObserver(
+      (entries) => {
+        if (!entries.some(({ isIntersecting }) => isIntersecting)) return;
+        near.disconnect();
+        if (mine !== drawn) return;
+        try {
+          course = createCourseMap(
+            box,
+            newest.record.segments
+              .flat()
+              .map(({ lng, lat }): LngLat => [lng, lat]),
+            newest.points,
+            { onPoint: () => {}, onNoPhoto: () => {} },
+          );
+        } catch (error) {
+          // No map (no WebGL): the page still says everything in words and numbers.
+          console.error(error);
+          return;
+        }
+        // The page scrolls; the map must not swallow the wheel.
+        course.map.scrollZoom.disable();
+        const tint = paceTint(newest.paces);
+        const made = course;
+        made.map.once('load', () => {
+          if (mine !== drawn) return;
+          made.setColours(tint.values.map((value) => colourOf(tint, value)));
+          dots = (versus ? [1, 0] : []).map((lane) => {
+            const dot = document.createElement('i');
+            dot.className = `hm-dot${lane ? '' : ' hm-mine'}`;
+            return new Marker({ element: dot })
+              .setLngLat(spotOf(versus!.runs[lane], 0))
+              .addTo(made.map);
+          });
+          moved?.();
         });
-      if (!still) frame = requestAnimationFrame(draw);
+      },
+      { rootMargin: '200px' },
+    );
+    near.observe(box);
+    const before = watching;
+    watching = {
+      disconnect() {
+        near.disconnect();
+        before?.disconnect();
+      },
+    } as IntersectionObserver;
+  }
+
+  /** Whatever follows the player: set once it exists. */
+  let moved: (() => void) | null = null;
+
+  /**
+   * The replay that the whole page follows: the two runners in the first screen, the dots on the map, the graph and
+   * the numbers all stand at the same moment, and one bar at the bottom (or a drag along the graph) moves them.
+   */
+  async function replay(versus: Versus, said: Verdict): Promise<void> {
+    const mine = drawn;
+    const { runs, total, names } = versus;
+    const find = <T extends HTMLElement>(selector: string) =>
+      page.querySelector<T>(selector)!;
+    const [
+      lead,
+      apart,
+      flash,
+      clock,
+      at,
+      now,
+      fill,
+      knob,
+      veil,
+      cut,
+      play,
+      speed,
+    ] = [
+      '.hm-lead',
+      '.hm-apart',
+      '.hm-flash',
+      '.hm-clock',
+      '.hm-at',
+      '.hm-now',
+      '.hm-fill',
+      '.hm-knob',
+      '.hm-veil',
+      '.hm-cut',
+      '.hm-play',
+      '.hm-speed',
+    ].map((selector) => find(selector));
+    const tags = page.querySelectorAll<HTMLElement>('.hm-tag');
+    const splits = page.querySelectorAll<HTMLElement>('.hm-split');
+    const ends = versus.splits[0].map(
+      ({ to }) => runs[0].points[to]?.distance ?? total,
+    );
+    const gapAt = (metres: number) => {
+      const time = clockAt(versus, metres);
+      return metresAt(runs[0], time) - metresAt(runs[1], time);
     };
-    frame = requestAnimationFrame(draw);
+    const shape = carried(said.leads);
+    const widest = Math.max(
+      ...shape.map((_, k) => Math.abs(gapAt((k / (shape.length - 1)) * total))),
+      6,
+    );
+    const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let side = 0;
+    let flashing = 0;
+
+    const made = createPlayer(total, () => moved?.());
+    player = made;
+    moved = () => {
+      if (mine !== drawn) return;
+      const metres = made.metres;
+      const share = total > 0 ? metres / total : 0;
+      const time = clockAt(versus, metres);
+      const gap = gapAt(metres);
+      const ahead = said.leads[Math.round(share * (said.leads.length - 1))];
+      const done = metres >= total;
+
+      // The first screen: the runners, and one line that says what is going on right now.
+      const spots = pair?.draw(gap, still ? 0.3 : made.strides);
+      spots?.forEach(({ x, head }, i) => {
+        tags[i].style.transform =
+          `translate(${x}px, ${head}px) translate(-50%, -160%)`;
+      });
+      const who = (seconds: number) =>
+        `${names[seconds > 0 ? 0 : 1]}이 ${formatGap(seconds)} 앞`;
+      const live =
+        metres <= 0
+          ? '출발선'
+          : done
+            ? said.ahead === null
+              ? '도착'
+              : Math.abs(said.ahead) < 0.5
+                ? '같이 도착'
+                : `${formatGap(said.ahead)} 차이로 도착`
+            : ahead === null || ahead === undefined
+              ? 'GPS가 끊긴 곳'
+              : Math.abs(ahead) < 0.5
+                ? '나란히'
+                : who(ahead);
+      lead.textContent = done ? said.lead : `${formatKm(metres)} · ${live}`;
+      lead.classList.toggle('hm-behind-now', !done && (ahead ?? 0) < -0.5);
+      apart.textContent =
+        Math.abs(gap) < 1 ? '나란히' : `${Math.round(Math.abs(gap))} m 차이`;
+      now.textContent = live;
+
+      // The lead changing hands is the moment the whole app is about: say it once, loudly.
+      const sign = Math.sign(
+        shape[Math.round(share * (shape.length - 1))] ?? 0,
+      );
+      if (made.playing && side !== 0 && sign !== 0 && sign !== side) {
+        flash.textContent = sign > 0 ? '앞질렀어요' : '따라잡혔어요';
+        flash.classList.remove('hm-go');
+        void flash.offsetWidth;
+        flash.classList.add('hm-go');
+        clearTimeout(flashing);
+        flashing = window.setTimeout(
+          () => flash.classList.remove('hm-go'),
+          1800,
+        );
+      }
+      if (sign !== 0) side = sign;
+
+      // The bar, the graph and the kilometres.
+      clock.textContent = formatDuration(time * 1000);
+      at.textContent = `${formatKm(metres)} / ${formatKm(total)}`;
+      fill.style.transform = `scaleX(${share})`;
+      knob.style.left = cut.style.left = `${share * 100}%`;
+      veil.style.left = `${share * 100}%`;
+      veil.hidden = done;
+      const current = done ? -1 : ends.findIndex((end) => metres < end);
+      splits.forEach((split, i) =>
+        split.classList.toggle('hm-on', i === current),
+      );
+      play.innerHTML = made.playing ? ICON_PAUSE : ICON_PLAY;
+      play.setAttribute(
+        'aria-label',
+        made.playing ? '멈추기' : done ? '처음부터 달리기' : '이어서 달리기',
+      );
+      for (const slider of [find('.hm-scrub'), find('.hm-plot')]) {
+        slider.setAttribute('aria-valuenow', String(Math.round(share * 100)));
+        slider.setAttribute('aria-valuetext', `${formatKm(metres)}, ${live}`);
+      }
+
+      // The map: both where they were at this moment.
+      dots.forEach((dot, i) => dot.setLngLat(spotOf(runs[i ? 0 : 1], time)));
+    };
+
+    play.addEventListener('click', () =>
+      made.playing ? made.pause() : made.play(),
+    );
+    speed.addEventListener('click', () => {
+      made.pace = made.pace > 30 ? 24 : 72;
+      speed.textContent = made.pace > 30 ? '빠르게 보기' : '천천히 보기';
+    });
+    for (const slider of [find('.hm-scrub'), find('.hm-plot')]) {
+      slideAlong(slider, {
+        onSlide: (share) => made.seek(share),
+        now: () => (total > 0 ? made.metres / total : 0),
+      });
+    }
+    moved();
+
+    const canvas = page.querySelector<HTMLCanvasElement>('.hm-stage canvas');
+    if (canvas) {
+      try {
+        const runners = await createPair(canvas, widest);
+        if (mine !== drawn) {
+          runners.close();
+          return;
+        }
+        pair = runners;
+        tags.forEach((tag, i) => (tag.textContent = names[i]));
+        page.querySelector('.hm-stage')!.classList.add('hm-ready');
+        const size = new ResizeObserver(() => {
+          pair?.resize();
+          moved?.();
+        });
+        size.observe(canvas);
+        const before = watching;
+        watching = {
+          disconnect() {
+            size.disconnect();
+            before?.disconnect();
+          },
+        } as IntersectionObserver;
+      } catch (error) {
+        // Without 3D the page still says everything in words and numbers.
+        console.error(error);
+      }
+    }
+    // It opens running: this is something to watch, not a report to read.
+    if (mine === drawn && !still) made.play();
+    else moved();
   }
 
   show();
