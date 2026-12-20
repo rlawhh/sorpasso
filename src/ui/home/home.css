@@ -107,7 +107,7 @@
 }
 
 .hm-add:active {
-  transform: scale(0.95);
+  transform: scale(0.97);
 }
 
 .hm-add-name {
@@ -313,7 +313,7 @@
 }
 
 .hm-play:active {
-  transform: scale(0.95);
+  transform: scale(0.97);
 }
 
 .hm-clock {

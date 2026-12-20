@@ -33,7 +33,7 @@
   color: var(--sub);
 }
 
-/* The small map is a card in the corner: a light map would not fade into a dark page. */
+/* The small map is a panel in the corner, with a fine line round it like the others. */
 .vs-map {
   position: absolute;
   top: 26px;
