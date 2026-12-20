@@ -38,7 +38,7 @@ export const LIGHTS: Record<Hour, Light> = {
     trees: '#7d9388',
     lamps: '#f4f1e6',
     lane: '#b9604a',
-    grass: '#86a05c',
+    grass: '#7c9460',
     air: ['#d6e6f4', '#b58a70', 2.3],
     sun: ['#ffe7bf', 3.6, [-8, 5, -4.5]],
     front: ['#fff1dc', 1.6],
@@ -51,7 +51,7 @@ export const LIGHTS: Record<Hour, Light> = {
     trees: '#5f8a66',
     lamps: '#ffffff',
     lane: '#c25a43',
-    grass: '#7fa650',
+    grass: '#6d8f4e',
     air: ['#dcecfb', '#b98a72', 2.5],
     sun: ['#fffaf0', 3.4, [-3, 9, 4]],
     front: ['#ffffff', 1],
@@ -85,20 +85,17 @@ export const LIGHTS: Record<Hour, Light> = {
   },
 };
 
-/** Metres between two lanes, and of track that one tile of the ground covers along them. */
+/** Metres between two lanes. */
 export const LANE_M = 1.22;
-export const TILE_M = 0.61;
+/** Metres of track that one tile of its rubber covers. */
+const TILE_M = 0.61;
 
-/**
- * Rubber and one white line: a tile of one lane, to be repeated along x (every TILE_M) and across (every LANE_M). Its
- * rubber is a light grey grain, so the material's own colour gives it the hour's. Made here, nothing is loaded.
- */
-export function laneTexture(): THREE.CanvasTexture {
+/** Grain of the rubber, light grey: the material's own colour gives it the hour's. Made here, nothing is loaded. */
+function rubber(): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
-  canvas.width = 512;
-  canvas.height = 1024;
+  canvas.width = canvas.height = 512;
   const pen = canvas.getContext('2d')!;
-  pen.fillStyle = '#e4e4e4';
+  pen.fillStyle = '#e8e8e8';
   pen.fillRect(0, 0, canvas.width, canvas.height);
   const picture = pen.getImageData(0, 0, canvas.width, canvas.height);
   for (let i = 0; i < picture.data.length; i += 4) {
@@ -113,13 +110,87 @@ export function laneTexture(): THREE.CanvasTexture {
   return texture;
 }
 
+export interface Ground {
+  /** Put this into the scene. The lanes run along x; lane 0 is centred on z = 0, the next ones lie at -LANE_M each. */
+  root: THREE.Group;
+  /** Takes the colours of an hour, or of a mix of two (`share` of the second). */
+  light(one: Light, other?: Light, share?: number): void;
+  /** Lets the ground pass under runners who stand still in the picture: metres run so far. */
+  pass(metres: number): void;
+  dispose(): void;
+}
+
+const LONG_M = 160;
+
+/** Track, its white lines, the grass around it, and shadows on all of it. `lanes` lie beyond lane 0, `before` on this side. */
+export function createGround(lanes: number, before = 3): Ground {
+  const root = new THREE.Group();
+  const grain = rubber();
+  grain.repeat.set(LONG_M / TILE_M, (lanes + before) * 2);
+  // The ground has its light painted in: only the shadows on it are cast.
+  const track = new THREE.MeshBasicMaterial({ map: grain });
+  const grass = new THREE.MeshBasicMaterial();
+  const white = new THREE.MeshBasicMaterial({
+    transparent: true,
+    opacity: 0.82,
+  });
+  const dark = new THREE.ShadowMaterial();
+  const lay = (
+    long: number,
+    across: number,
+    material: THREE.Material,
+    y: number,
+    z: number,
+  ) => {
+    const mesh = new THREE.Mesh(
+      new THREE.PlaneGeometry(long, across),
+      material,
+    );
+    mesh.rotation.x = -Math.PI / 2;
+    mesh.position.set(0, y, z);
+    root.add(mesh);
+    return mesh;
+  };
+  const far = (0.5 - lanes) * LANE_M;
+  const near = (0.5 + before) * LANE_M;
+  lay(400, 400, grass, -0.02, 0);
+  lay(LONG_M, near - far, track, 0, (near + far) / 2);
+  for (let k = 0; k <= lanes + before; k++)
+    lay(LONG_M, 0.05, white, 0.003, far + k * LANE_M);
+  lay(60, 30, dark, 0.006, 0).receiveShadow = true;
+  const mixed = (
+    into: THREE.Color,
+    one: string,
+    other: string,
+    share: number,
+  ) => into.set(one).lerp(new THREE.Color(other), share);
+  return {
+    root,
+    light(one, other = one, share = 0) {
+      mixed(track.color, one.lane, other.lane, share);
+      mixed(grass.color, one.grass, other.grass, share);
+      mixed(white.color, one.lamps, other.lamps, share);
+      dark.opacity = one.shade + (other.shade - one.shade) * share;
+    },
+    pass(metres) {
+      grain.offset.x = (metres / TILE_M) % 1;
+    },
+    dispose() {
+      for (const mesh of root.children)
+        if (mesh instanceof THREE.Mesh) mesh.geometry.dispose();
+      for (const material of [track, grass, white, dark]) material.dispose();
+      grain.dispose();
+    },
+  };
+}
+
 /** The tree line and the floodlights as pictures that repeat sideways, in an hour's colours: CSS `background-image`s. */
 export function skyline({ trees, lamps }: Light): {
   trees: string;
   lamps: string;
 } {
   const url = (wide: number, tall: number, inside: string) =>
-    `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' width='${wide}' height='${tall}' viewBox='0 0 ${wide} ${tall}'>${inside}</svg>`)}")`;
+    `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' width='${wide}' height='${tall}' viewBox='0 0 ${wide} ${tall}'>${inside}</svg>`).replace(/'/g, '%27')}")`;
   // The same trees every time: they are a place, not weather.
   const crowns: string[] = [];
   let x = 0;

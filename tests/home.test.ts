@@ -162,9 +162,14 @@ await test('with nothing uploaded the page says what it is and asks for a record
     'my twin waits for a record, and says so',
   );
   equal(
-    text(page.querySelector('.hm-rail .hm-upload')),
-    '기록 올리기',
+    text(page.querySelector('.hm-home .hm-upload')),
+    '첫 기록 올리기',
     'the upload action is named in words',
+  );
+  equal(
+    page.querySelector('.hm-rail .hm-upload'),
+    null,
+    'and is not said a second time in the bar',
   );
   page.remove();
 });
@@ -365,6 +370,84 @@ await test('my last runs stand on home as pictures, newest first, four at most; 
   page.remove();
 });
 
+await test('home turns from run to run: the numbers, the words and the hour go together, and the race follows', async () => {
+  const page = createHomePage({
+    storage: memory([
+      madeUp(NOON - 14 * DAY, [330, 330]),
+      madeUp(NOON - 7 * DAY, [320, 320]),
+      madeUp(NOON, [360, 300]),
+    ]),
+  });
+  document.body.append(page);
+  await settle();
+  const days = [
+    ...page.querySelectorAll<HTMLButtonElement>(
+      '.hm-turns button:not(.hm-hold)',
+    ),
+  ];
+  const skyNow = () =>
+    [...page.querySelectorAll('.hm-open .hm-sky')].findIndex((sky) =>
+      sky.classList.contains('hm-now-sky'),
+    );
+  equal(days.map(text), ['12월 13일', '12월 6일', '11월 29일'], 'the days');
+  equal(skyNow(), 0, 'it opens in the morning');
+  days[1].click();
+  await new Promise((done) => setTimeout(done, 320));
+  equal(
+    [
+      text(page.querySelector('.hm-sum dd:last-child')),
+      [...page.querySelectorAll('.hm-sum dd')].map(text)[2],
+      text(page.querySelector('.hm-greet')),
+      skyNow(),
+    ],
+    ['2.00 km', '10분 40초', '11월 29일과 같은 길 2.00 km, 20초 더 빠르게.', 1],
+    'the second run, at noon',
+  );
+  // The line under its day has filled: the next one comes by itself, and after the last the first.
+  for (const next of [2, 0]) {
+    page
+      .querySelector('.hm-turns [aria-pressed="true"] i')!
+      .dispatchEvent(new Event('animationend', { bubbles: true }));
+    equal(
+      days.findIndex((day) => day.getAttribute('aria-pressed') === 'true'),
+      next,
+      'the next day',
+    );
+  }
+  days[1].click();
+  page.querySelector<HTMLElement>('.hm-together')!.click();
+  equal(
+    [
+      page.querySelector<HTMLElement>('.hm-race')!.hidden,
+      text(page.querySelector('.hm-race .hm-what')),
+    ],
+    [false, '12월 6일과 11월 29일, 같은 길'],
+    'the race is that of the run that was shown',
+  );
+  page.remove();
+});
+
+await test('the bar lies white over the picture again whenever home comes back', async () => {
+  const page = createHomePage({
+    storage: memory([madeUp(NOON, [360, 300])]),
+    records: () => document.createElement('section'),
+  });
+  document.body.append(page);
+  await settle();
+  page.classList.add('hm-past');
+  page.querySelector<HTMLElement>('.hm-rail .hm-to-records')!.click();
+  equal(page.classList.contains('hm-front'), false, 'a bar of its own there');
+  page.classList.add('hm-past');
+  page.querySelector<HTMLElement>('.hm-to-home')!.click();
+  await settle();
+  equal(
+    [page.classList.contains('hm-front'), page.classList.contains('hm-past')],
+    [true, false],
+    'over the picture',
+  );
+  page.remove();
+});
+
 await test('picking another day changes who I run against', async () => {
   const page = createHomePage({
     storage: memory([
@@ -555,7 +638,7 @@ await test('the records tab lists all my records; the replay is not what it open
 
 await test('uploading can be reached with the keyboard, and the rail says which tab is open', async () => {
   const page = createHomePage({
-    storage: memory([madeUp(NOON, [360, 300])]),
+    storage: memory([]),
     battle: () => document.createElement('section'),
   });
   document.body.append(page);

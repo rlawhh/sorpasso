@@ -19,6 +19,15 @@ export function matesOf(
     .sort((a, b) => b.record.startMs - a.record.startMs);
 }
 
+/** Who a run is set against when nobody was picked: the one before it on the same course, or else any other. */
+export const beforeOf = (
+  run: RecordRun,
+  mates: readonly RecordRun[],
+): RecordRun | null =>
+  mates.find(({ record }) => record.startMs < run.record.startMs) ??
+  mates.find((other) => other !== run) ??
+  null;
+
 /** "22초", "1분 5초": a gap as people say it. */
 export function formatGap(seconds: number): string {
   const whole = Math.round(Math.abs(seconds));
@@ -195,11 +204,15 @@ export function greetingOf(
   metres: number,
   before: string | null,
   ahead: number | null,
+  /** How often the same course was run besides this time. */
+  others = 0,
 ): { head: string; say: string } {
   if (before === null)
     return {
       head: '이 길의 첫 기록',
-      say: '같은 길을 한 번 더 달리면 지난 나와 나란히 달릴 수 있어요.',
+      say: others
+        ? `이 뒤로 같은 길을 ${others}번 더 달렸어요.`
+        : '같은 길을 한 번 더 달리면 지난 나와 나란히 달릴 수 있어요.',
     };
   const same = `${before}과 같은 길 ${formatKm(metres)}`;
   if (ahead === null)

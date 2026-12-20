@@ -5,4 +5,3 @@ run-1.jpg, run-4.jpg  "Winding road (Unsplash)"  https://commons.wikimedia.org/w
 run-2.jpg             "Runner (Unsplash)"        https://commons.wikimedia.org/wiki/File:Runner_(Unsplash).jpg
 run-3.jpg             "Relay runner (Unsplash)"  https://commons.wikimedia.org/wiki/File:Relay_runner_(Unsplash).jpg
 
-battle.jpg and me.jpg are pictures of this app; trees.svg and lamps.svg were drawn for it.
