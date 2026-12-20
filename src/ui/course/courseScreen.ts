@@ -13,7 +13,6 @@ import {
 import { formatKm, formatPace } from '../upload/totals';
 import { createCourseMap, type Base, type CourseMap } from './courseMap';
 import {
-  climbed,
   isWholeKm,
   kmSplits,
   recordedHeights,
@@ -61,8 +60,27 @@ export interface CourseScreen {
   close(): void;
 }
 
-const signed = (metres: number) =>
-  `${metres > 0 ? '+' : metres < 0 ? '−' : ''}${Math.abs(metres)} m`;
+/** A last bit this short (metres) says nothing about the pace. */
+const TELLING_M = 100;
+/** How far a split's pace is off the average of the whole run, in seconds a kilometre; above 0 it was slower. */
+const offAverage = (split: Split, average: number) =>
+  Math.round(split.pace) - Math.round(average);
+function offText(split: Split, average: number | null): string {
+  if (average === null || split.metres < TELLING_M) return NO_VALUE;
+  const seconds = offAverage(split, average);
+  return `${seconds > 0 ? '+' : seconds < 0 ? '−' : ''}${Math.abs(seconds)}초`;
+}
+
+/** How far the whole kilometres were off the average, on average: how evenly it was run. */
+function spread(splits: readonly Split[], average: number | null): string {
+  const full = splits.filter(isWholeKm);
+  if (average === null || full.length < 2) return NO_VALUE;
+  const off = full.reduce(
+    (sum, split) => sum + Math.abs(offAverage(split, average)),
+    0,
+  );
+  return `±${Math.round(off / full.length)}초`;
+}
 
 /** The newest earlier run on the same course. */
 function lastTime(
@@ -124,11 +142,11 @@ export function openCourseScreen(
         <div class="cs-lead"><dt>시간</dt><dd>${formatDuration(run.seconds * 1000)}</dd></div>
         <div><dt>거리</dt><dd>${formatKm(metres)}</dd></div>
         <div><dt>평균</dt><dd>${formatPace(run.pace)}</dd></div>
-        <div><dt>오르막</dt><dd class="cs-up">${NO_VALUE}</dd></div>
+        <div><dt>페이스 편차</dt><dd class="cs-spread">${spread(splits, run.pace)}</dd></div>
       </dl>
       <table class="cs-splits">
         <thead><tr>
-          <th scope="col">구간</th><th scope="col">페이스</th><th scope="col">높이</th>
+          <th scope="col">구간</th><th scope="col">페이스</th><th scope="col">평균보다</th>
           ${before ? `<th scope="col">${beforeDay}보다</th>` : ''}
         </tr></thead>
         <tbody>${splits
@@ -136,13 +154,13 @@ export function openCourseScreen(
             (split, i) => `<tr tabindex="0">
               <th scope="row">${kmName(split, i)}</th>
               <td class="cs-pace">${formatPace(split.pace)}</td>
-              <td class="cs-rise">${NO_VALUE}</td>
+              <td class="cs-off">${offText(split, run.pace)}</td>
               ${before ? `<td>${change(split, before.splits[i])}</td>` : ''}
             </tr>`,
           )
           .join('')}</tbody>
       </table>
-      <p class="cs-note"><span class="cs-why"></span> <span class="cs-height-from">높이를 불러오는 중이에요.</span></p>
+      <p class="cs-note"><span class="cs-why"></span> <span class="cs-no-height"></span></p>
       <div class="cs-foot">
         ${
           before && onCompare
@@ -158,7 +176,6 @@ export function openCourseScreen(
         <button type="button" data-tint="pace" aria-pressed="true">페이스</button>
         <button type="button" data-tint="slope" aria-pressed="false" disabled>경사</button>
       </div>
-      <p class="cs-key" aria-hidden="true"><span></span><i></i><span></span></p>
       <div class="tabs cs-base" role="group" aria-label="지도 종류">
         <button type="button" data-base="plain" aria-pressed="true">지도</button>
         ${VWORLD_KEY ? '<button type="button" data-base="photo" aria-pressed="false">위성</button>' : ''}
@@ -167,6 +184,7 @@ export function openCourseScreen(
     </div>
     <div class="cs-graph">
       <p class="cs-what" aria-hidden="true"></p>
+      <p class="cs-key" aria-hidden="true">지도 색 <span></span><i></i><span></span></p>
       <p class="cs-now" aria-live="polite"></p>
       <div class="plot" tabindex="0" role="slider" aria-label="코스 위 위치"
         aria-valuemin="0" aria-valuemax="${Math.round(metres)}" aria-valuenow="0">
@@ -230,7 +248,7 @@ export function openCourseScreen(
     course.setColours(
       values.map((value) => colourOf({ values, ...colours }, value)),
     );
-    // What the colours on the map mean, said beside the map: its two ends and the colours between them.
+    // What the colours on the map mean, said under the map: its two ends and the colours between them.
     const key = find('.cs-key');
     const [from, to] = key.querySelectorAll('span');
     [from.textContent, to.textContent] = tint
@@ -273,8 +291,7 @@ export function openCourseScreen(
 
   /** The watch's own heights when it has them; otherwise the ground under the course. */
   async function loadHeights(): Promise<void> {
-    const recorded = recordedHeights(points);
-    let found = recorded;
+    let found = recordedHeights(points);
     try {
       found ??= await groundHeights(points.map(({ at }) => at));
     } catch (error) {
@@ -282,27 +299,19 @@ export function openCourseScreen(
     }
     if (closed) return;
     if (!found) {
-      find('.cs-height-from').textContent =
+      find('.cs-no-height').textContent =
         '높이 자료를 불러오지 못해서 경사는 볼 수 없어요.';
       return;
     }
     heights = smoothHeights(points, found);
     slope = slopeAlong(points, heights);
-    // The table's own stretches (paces from the summary), with the rise the heights give each of them.
+    // Was the slowest kilometre a climb? The table's own stretches, with the rise the heights give each of them.
     const rises = kmSplits(points, heights);
     const withHeights = splits.map((split, i) => ({
       ...split,
       rise: rises[i]?.rise ?? null,
     }));
-    const cells = element.querySelectorAll('.cs-rise');
-    withHeights.forEach(({ rise }, i) => {
-      cells[i].textContent = signed(rise ?? 0);
-    });
-    find('.cs-up').textContent = `${Math.round(climbed(points, heights))} m`;
     find('.cs-why').textContent = slowestKm(withHeights);
-    find('.cs-height-from').textContent = recorded
-      ? '높이는 기록 파일에 있는 값이에요.'
-      : '높이는 지도의 땅 높이로 계산했어요.';
     find<HTMLButtonElement>('[data-tint="slope"]').disabled = false;
   }
 

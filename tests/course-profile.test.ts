@@ -2,7 +2,6 @@ import { normalizeGpx } from '../src/align/normalizeGpx';
 import { summarizeGpx } from '../src/align/summarizeGpx';
 import type { RunPoint } from '../src/types';
 import {
-  climbed,
   coursePoints,
   isWholeKm,
   kmSplits,
@@ -118,7 +117,6 @@ test('a steady 5% climb reads as 5%', () => {
   const points = coursePoints(made(360, steady, (metres) => metres * 0.05));
   const heights = smoothHeights(points, recordedHeights(points)!);
   near(slopeAlong(points, heights)[50], 5, 0.01, 'slope');
-  near(climbed(points, heights), 50, 5, 'climb');
   equal(kmSplits(points, heights)[0].rise! > 40, true, 'rise');
 });
 

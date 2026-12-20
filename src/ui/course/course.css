@@ -71,7 +71,6 @@
   line-height: 1;
 }
 
-/* The columns are set before the heights come in, so they stay where they are when they do. */
 .cs-splits {
   width: 100%;
   margin-top: 32px;
@@ -170,35 +169,15 @@
 }
 
 /*
- * What lies on the map: the choice of what the course is coloured by, what those colours mean, and the kind of map.
- * Each floats on the map with a soft shadow, like a tool laid on it.
+ * What lies on the map: the choice of what the course is coloured by, and the kind of map. Each floats
+ * on the map with a soft shadow, like a tool laid on it.
  */
-.cs-key,
 .cs-map .tabs {
   position: absolute;
   top: 16px;
   border-radius: var(--r-ctl);
   background: var(--paper);
   box-shadow: 0 1px 4px color-mix(in oklab, var(--ink) 18%, transparent);
-}
-
-.cs-key {
-  z-index: 2;
-  left: 50%;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  width: 220px;
-  height: 44px;
-  margin: 0 0 0 -110px;
-  padding: 0 14px;
-  font-size: 13px;
-}
-
-.cs-key i {
-  flex: 1;
-  height: 6px;
-  border-radius: 3px;
 }
 
 .cs-map .tabs {
@@ -269,7 +248,7 @@
   white-space: nowrap;
 }
 
-/* The graph: a scale on its left, the kilometres under it, and what it shows said above both. */
+/* The graph: a scale on its left, the kilometres under it, and over both what it shows and what the map's colours mean. */
 .cs-graph {
   --scale: 76px;
   position: relative;
@@ -288,6 +267,28 @@
 
 .cs-what {
   left: var(--scale);
+}
+
+/* Beside it, in words and colours without a box. */
+.cs-key {
+  position: absolute;
+  top: 10px;
+  left: calc(var(--scale) + 64px);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding-left: 16px;
+  border-left: 1px solid var(--line);
+  color: var(--sub);
+  font-size: 14px;
+  white-space: nowrap;
+}
+
+.cs-key i {
+  width: 96px;
+  height: 6px;
+  border-radius: 3px;
 }
 
 .cs-now {
@@ -371,11 +372,6 @@
   .cs-tint {
     top: 64px;
     left: 12px;
-  }
-
-  .cs-key {
-    top: auto;
-    bottom: 36px;
   }
 
   .cs-graph {

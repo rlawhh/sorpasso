@@ -185,19 +185,6 @@ export function slopeAlong(
   });
 }
 
-/** Metres climbed in all. Height gained while GPS was lost isn't known, so it isn't counted. */
-export function climbed(
-  points: readonly CoursePoint[],
-  heights: readonly number[],
-): number {
-  let up = 0;
-  for (let i = 1; i < points.length; i++) {
-    if (points[i].part === points[i - 1].part)
-      up += Math.max(0, heights[i] - heights[i - 1]);
-  }
-  return up;
-}
-
 export interface Split {
   /** First and last index into the course points. */
   from: number;

@@ -96,28 +96,23 @@ async function withScreen(
 const text = (element: Element | null) =>
   (element?.textContent ?? '(none)').replace(/\s+/g, ' ').trim();
 
-await test('numbers: time, distance, pace, climb, km table and the slowest km', () =>
+await test('numbers: time, distance, pace and how even it was, km table and the slowest km', () =>
   withScreen(madeUpRecord(hill), async ({ element, ready }) => {
     await ready;
     const facts = [...element.querySelectorAll('.cs-facts dd')].map(text);
     equal(facts.slice(0, 3), ['13:30', '2.50 km', `5'24"`], 'facts');
-    const climb = parseInt(facts[3]);
-    if (climb < 38 || climb > 40) throw new Error(`climb ${facts[3]}`);
+    // 24 seconds faster than the average and 36 slower: 30 on average.
+    equal(facts[3], '±30초', 'spread of the pace');
     const column = (selector: string) =>
       [...element.querySelectorAll(`.cs-splits tbody ${selector}`)].map(text);
     equal(column('th'), ['1 km', '2 km', '0.50 km'], 'km names');
     equal(column('.cs-pace'), [`5'00"`, `6'00"`, `5'00"`], 'km paces');
-    equal(/^\+\d+ m$/.test(column('.cs-rise')[1]), true, 'height');
+    equal(column('.cs-off'), ['−24초', '+36초', '−24초'], 'off the average');
     const why = text(element.querySelector('.cs-why'));
     equal(
       /^2 km가 제일 느렸는데, \d+ m를 올라간 구간이에요\.$/.test(why),
       true,
       why,
-    );
-    equal(
-      text(element.querySelector('.cs-height-from')),
-      '높이는 기록 파일에 있는 값이에요.',
-      'where heights come from',
     );
     equal(element.querySelector('.cs-compare'), null, 'nothing to compare');
   }));
@@ -182,15 +177,6 @@ await test('slope: off until heights are in, then the graph is the hill', () =>
         '[data-tint="slope"]',
       )!;
       equal(slope.disabled, true, 'off at first');
-      // Until the heights are in, their places say so; nothing is left blank to jump later.
-      equal(
-        [
-          text(element.querySelector('.cs-rise')),
-          text(element.querySelector('.cs-height-from')),
-        ],
-        ['–', '높이를 불러오는 중이에요.'],
-        'waiting is said',
-      );
       const scale = () => [...element.querySelectorAll('.plot-y')].map(text);
       equal(
         scale().map((words) => /^\d+'\d\d"( 이상)?$/.test(words)),
@@ -200,11 +186,6 @@ await test('slope: off until heights are in, then the graph is the hill', () =>
       equal(scale()[1].endsWith('이상'), true, 'the slowest are cut off there');
       await ready;
       equal(slope.disabled, false, 'on after');
-      equal(
-        text(element.querySelector('.cs-height-from')),
-        '높이는 지도의 땅 높이로 계산했어요.',
-        'where heights come from',
-      );
       const line = element.querySelector('.plot-line')!;
       const before = line.getAttribute('d');
       slope.click();
