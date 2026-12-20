@@ -188,12 +188,12 @@ function slim(bones: ReadonlyMap<string, THREE.Object3D>): void {
   }
 }
 
-/** The body again, pushed out along its normals, showing only where `inside` is above 0. */
+/** The body again, pushed out along its normals by `stand`, showing only where `inside` is above 0. */
 function garmentMaterial(
   garment: Garment,
   color: string,
 ): THREE.MeshStandardMaterial {
-  const { push, roughness } = GARMENTS[garment];
+  const { roughness } = GARMENTS[garment];
   const material = new THREE.MeshStandardMaterial({
     color,
     roughness,
@@ -203,12 +203,12 @@ function garmentMaterial(
     shader.vertexShader = shader.vertexShader
       .replace(
         '#include <common>',
-        '#include <common>\nattribute float inside;\nvarying float vInside;',
+        '#include <common>\nattribute float inside;\nattribute float stand;\nvarying float vInside;',
       )
       .replace(
         '#include <begin_vertex>',
         `vInside = inside;
-        vec3 transformed = position + normal * ${push.toFixed(4)} * (0.45 + 0.55 * smoothstep(0.16, 0.0, inside));`,
+        vec3 transformed = position + normal * stand;`,
       );
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', '#include <common>\nvarying float vInside;')
@@ -225,18 +225,40 @@ function garmentMaterial(
 
 const cut = new Map<Garment, THREE.BufferGeometry>();
 
+/** The waistband lies on the shirt (m off the body); the trousers get their width from there down. */
+const WAISTBAND = 0.0125;
+
+/** How far the cloth stands off the body (m): the whole of it at the edge of the garment, where it hangs loose. */
+function standOf(garment: Garment, inside: number, underWaist: number): number {
+  const edge = 1 - THREE.MathUtils.smoothstep(inside, 0, 0.16);
+  const loose = GARMENTS[garment].push * (0.45 + 0.55 * edge);
+  // Tucked in, the shirt lies flat: loose, its hem would come through the trousers.
+  if (garment === 'top' && underWaist > 0)
+    return Math.min(loose, WAISTBAND - 0.003);
+  if (garment !== 'bottom') return loose;
+  const down = THREE.MathUtils.smoothstep(underWaist, 0, 0.12);
+  return THREE.MathUtils.lerp(WAISTBAND, loose, down);
+}
+
 /** The body's geometry with "how far inside this garment" for every vertex (metres, below 0 = bare). */
 function garmentGeometry(
   body: THREE.SkinnedMesh,
   garment: Garment,
 ): THREE.BufferGeometry {
   if (cut.size === 0) {
-    const inside = measureGarments(body);
+    const { inside, underWaist } = measureGarments(body);
     for (const name of Object.keys(GARMENTS) as Garment[]) {
       const geometry = body.geometry.clone();
       geometry.setAttribute(
         'inside',
         new THREE.BufferAttribute(inside[name], 1),
+      );
+      geometry.setAttribute(
+        'stand',
+        new THREE.BufferAttribute(
+          inside[name].map((deep, i) => standOf(name, deep, underWaist[i])),
+          1,
+        ),
       );
       cut.set(name, geometry);
     }
@@ -245,9 +267,11 @@ function garmentGeometry(
 }
 
 /** Cuts the clothes by distances from the joints in the rest pose: sleeves to mid-arm, shorts to mid-thigh. */
-function measureGarments(
-  body: THREE.SkinnedMesh,
-): Record<Garment, Float32Array> {
+function measureGarments(body: THREE.SkinnedMesh): {
+  inside: Record<Garment, Float32Array>;
+  /** How far below the top of the trousers (m). */
+  underWaist: Float32Array;
+} {
   const { skeleton, bindMatrix, geometry } = body;
   const position = geometry.getAttribute('position');
   const joint = geometry.getAttribute('skinIndex');
@@ -276,6 +300,7 @@ function measureGarments(
     shoes: new Float32Array(count),
     sole: new Float32Array(count),
   };
+  const underWaist = new Float32Array(count);
   const BARE = -0.1;
   const v = new THREE.Vector3();
   for (let i = 0; i < count; i++) {
@@ -311,14 +336,15 @@ function measureGarments(
             neck.y + 0.06 - v.y,
             (0.62 - downArm) * length,
           );
+    underWaist[i] = hip + 0.11 - v.y;
     inside.bottom[i] =
       downArm > 0.8 && arm > 0.3
         ? BARE
-        : Math.min(hip + 0.11 - v.y, v.y - (hip - (hip - knee) * 0.52));
+        : Math.min(underWaist[i], v.y - (hip - (hip - knee) * 0.52));
     const foot = leg > 0.4;
     inside.shoes[i] = foot ? ankle - 0.018 - v.y : BARE;
     inside.sole[i] = foot ? 0.026 - v.y : BARE;
     inside.sock[i] = foot ? ankle + 0.075 - v.y : BARE;
   }
-  return inside;
+  return { inside, underWaist };
 }

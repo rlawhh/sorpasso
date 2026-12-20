@@ -19,8 +19,6 @@ export type Base = 'plain' | 'photo' | 'solid';
 const INK = '#08080a';
 /** Start and finish closer than this (metres) share one label. */
 const LOOP_M = 40;
-/** Longer courses than this (km) get a dot every 5 km: more would cover the line. */
-const EVERY_KM_UP_TO = 12;
 const PHONE_PX = 820;
 const SOLID_PITCH = 55;
 const SOLID_BEARING = 25;
@@ -149,17 +147,17 @@ export function createCourseMap(
     });
     paint();
 
-    const long = points[points.length - 1].distance > EVERY_KM_UP_TO * 1000;
+    // A small dot at every kilometre. Which one it is, the graph under the map says.
     const dots = points.filter(
-      ({ distance }) => distance > 0 && distance % (long ? 5000 : 1000) === 0,
+      ({ distance }) => distance > 0 && distance % 1000 === 0,
     );
     map.addSource('course-km', {
       type: 'geojson',
       data: {
         type: 'FeatureCollection',
-        features: dots.map(({ at, distance }) => ({
+        features: dots.map(({ at }) => ({
           type: 'Feature',
-          properties: { km: String(distance / 1000) },
+          properties: {},
           geometry: { type: 'Point', coordinates: at },
         })),
       },
@@ -187,27 +185,12 @@ export function createCourseMap(
       type: 'circle',
       source: 'course-km',
       paint: {
-        'circle-radius': 12,
+        'circle-radius': 3.5,
         'circle-color': INK,
         'circle-stroke-color': '#fff',
-        'circle-stroke-width': 2,
+        'circle-stroke-width': 1.5,
       },
     });
-    if (words) {
-      map.addLayer({
-        id: 'course-km-number',
-        type: 'symbol',
-        source: 'course-km',
-        layout: {
-          'text-field': ['get', 'km'],
-          'text-font': ['Noto Sans Bold'],
-          'text-size': 13,
-          'text-allow-overlap': true,
-        },
-        paint: { 'text-color': '#fff' },
-      });
-    }
-
     const [start, end] = [route[0], route[route.length - 1]];
     const loop = metresBetween(start, end) < LOOP_M;
     const put = (text: string, at: LngLat) =>

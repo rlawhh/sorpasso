@@ -133,6 +133,10 @@ const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
 
 const twoDigits = (value: number): string => String(value).padStart(2, '0');
 
+/** "2026년" in the browser's local time: for the list of all records, where one day can come up in several years. */
+export const formatYear = (ms: number): string =>
+  `${new Date(ms).getFullYear()}년`;
+
 /** "12월 6일" in the browser's local time. */
 export function formatDay(ms: number): string {
   const date = new Date(ms);

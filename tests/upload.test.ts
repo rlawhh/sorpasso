@@ -375,7 +375,7 @@ await test('a row shows the day, distance, pace and time', async () => {
   choose(panel, [seaRun('a.gpx', 720, 2)]);
   await whenRead(panel);
   const cell = (name: string) => panel.querySelector(name)?.textContent;
-  equal(cell('.up-main b'), '1월 2일 금요일', 'day');
+  equal(cell('.up-main b'), '2026년 1월 2일 금요일', 'day');
   equal(cell('.up-distance'), '2.00 km', 'distance');
   equal(cell('.up-pace'), `6'00"`, 'pace');
   equal(cell('.up-time'), '12:00', 'time');

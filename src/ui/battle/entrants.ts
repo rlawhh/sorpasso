@@ -5,6 +5,7 @@ import type { MiniLook } from '../../twin/miniRunner';
 import { readRun, trackRun, type Run } from '../course/run';
 import type { UploadedRecord } from '../upload/records';
 import { tableColumns } from '../versus/splitTable';
+import { gapText } from '../versus/gapText';
 import { SHIRTS } from '../versus/stage';
 import { arrivalAt, setAgainst, type Versus } from '../versus/versusData';
 
@@ -78,15 +79,6 @@ export function ranks(score: readonly (number | null)[]): number[] {
       ? 0
       : 1 + score.filter((other) => other !== null && other > own).length,
   );
-}
-
-/** Seconds between two, as they are shown: whole ones, but tenths under a second, so two who are apart never show as level. */
-export function gapText(seconds: number): string {
-  if (seconds < 1) return `${seconds.toFixed(1)}초`;
-  const whole = Math.round(seconds);
-  return whole < 60
-    ? `${whole}초`
-    : `${Math.floor(whole / 60)}분${whole % 60 ? ` ${whole % 60}초` : ''}`;
 }
 
 /** How far behind, as it is shown. */

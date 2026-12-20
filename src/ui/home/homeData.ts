@@ -1,7 +1,7 @@
 import type { RecordRun } from '../course/run';
 import { sameCourse } from '../course/run';
 import { formatKm } from '../upload/totals';
-import { carried, lastPassing } from '../versus/pairScreen';
+import { seenPassing } from '../versus/pairScreen';
 import { leadCurve, type Versus } from '../versus/versusData';
 
 /** How finely the course is asked who led. */
@@ -63,11 +63,9 @@ export function verdictOf(
   const leads = leadCurve(versus, 1, STEPS).map((seconds) =>
     seconds === null ? null : -seconds,
   );
-  const known = leads.filter((lead) => lead !== null);
-  const ahead = same
-    ? runs[1].seconds - runs[0].seconds
-    : (known[known.length - 1] ?? null);
-  const passed = lastPassing(carried(leads));
+  // Not known at the end is not known: a number from further back would be another answer.
+  const ahead = same ? runs[1].seconds - runs[0].seconds : leads[STEPS];
+  const passed = seenPassing(leads);
   const where = same ? '끝에서' : `같이 달린 ${formatKm(total)}에서`;
 
   if (ahead === null) {
@@ -93,7 +91,9 @@ export function verdictOf(
   const at = passed === null ? null : `${formatKm(passed * total, 1)} 지점에서`;
   const faster = ahead > 0;
   return {
-    lead: at ?? (faster ? '처음부터 끝까지' : '이번에는'),
+    // "All the way" is only said when all of the way was seen.
+    lead:
+      at ?? (faster && !leads.includes(null) ? '처음부터 끝까지' : '이번에는'),
     head: faster
       ? at
         ? '지난 나를 앞질렀어요'

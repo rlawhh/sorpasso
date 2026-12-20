@@ -14,6 +14,8 @@ import {
   metresAt,
   readVersus,
 } from '../src/ui/versus/versusData';
+import { createMiniMap } from '../src/ui/versus/miniMap';
+import { readRun } from '../src/ui/course/run';
 import { gapTable } from '../src/ui/versus/splitTable';
 import type { UploadedRecord } from '../src/ui/upload/records';
 
@@ -180,6 +182,33 @@ await test('the table asks at the kilometre itself, not at the nearest point of 
   equal(cells(), ['GPS 끊김', '같음', '같음'], '1 km was not seen');
 });
 
+await test('the course on the comparison has a hole where GPS was lost, also in one colour', () => {
+  const lines = (record: UploadedRecord) => {
+    const run = readRun(record);
+    const box = document.createElement('div');
+    createMiniMap(
+      box,
+      run,
+      run.points.map(() => '#888888'),
+      [],
+    );
+    return [...box.querySelectorAll('path')]
+      .map((path) => path.getAttribute('d')!)
+      .join('');
+  };
+  equal(lines(whole).split('M').length - 1, 1, 'one line without a gap');
+  // 100 m northwards drawn from 100 (the start) to 0: seen up to 20 m, and again from 80 m on.
+  const seen = lines(broken)
+    .split('M')
+    .slice(1)
+    .map((line) =>
+      line.split('L').map((spot) => Math.round(Number(spot.split(' ')[1]))),
+    );
+  equal(seen.length, 2, 'two lines');
+  equal(Math.min(...seen[0]) >= 70, true, `the first ends at 20 m: ${seen[0]}`);
+  equal(Math.max(...seen[1]) <= 30, true, `then on from 80 m: ${seen[1]}`);
+});
+
 await test('a graph line stops where the lead is not known', () => {
   equal(
     brokenLine([[0, 0], [1, 1], null, [3, 3], [4, 4]]),
@@ -334,7 +363,16 @@ await test('the screen opens with the result, and the graph goes back along the 
   withScreen([lastWeek, today], async ({ element, ready }) => {
     await ready;
     const title = () => text(element.querySelector('.vs-title'));
+    equal(title(), '나란히 달리고 있어요', 'at the start');
+    press(element.querySelector('.plot')!, 'End');
     equal(title(), '1월 20일이 30초 먼저 들어왔어요', 'result');
+    equal(element.classList.contains('vs-done'), true, 'over');
+    // Level after the first kilometre's loss: the second one made up for it and won the race.
+    equal(
+      text(element.querySelector('.vs-sub')),
+      '2 km 구간에서 가장 크게 벌렸어요, 1분',
+      'where it was won',
+    );
     equal(
       text(element.querySelector('.plot em')),
       '1.5 km에서 앞질렀어요',
@@ -386,7 +424,7 @@ await test('different courses: the finishing times are not set against each othe
     const { element } = screen;
     equal(
       text(element.querySelector('.vs-title')),
-      '1월 20일이 140초 앞서요',
+      '1월 20일이 2분 20초 앞서요',
       'title',
     );
     equal(text(element).includes('같은 거리끼리 비교했어요'), true, 'note');
@@ -464,6 +502,7 @@ await test('three runs: a lane each, set against the newest', async () => {
   ]);
   try {
     await ready;
+    press(element.querySelector('.plot')!, 'End');
     const title = () => text(element.querySelector('.vs-title'));
     const lanes = () => [...element.querySelectorAll('.vs-lane')].map(text);
     equal(title(), '1월 6일이 제일 빨랐어요', 'result');

@@ -7,15 +7,10 @@ import {
 import { MINI_BOTTOM, MINI_SHOES, type MiniLook } from '../../twin/miniRunner';
 import { formatDay, formatDuration } from '../upload/records';
 import { formatKm } from '../upload/totals';
-import { carried, lastPassing } from '../versus/pairScreen';
+import { seenPassing } from '../versus/pairScreen';
 import { leadCurve, type Versus } from '../versus/versusData';
-import {
-  cleanName,
-  gapText,
-  lookOf,
-  standingsOf,
-  type Entrant,
-} from './entrants';
+import { cleanName, lookOf, standingsOf, type Entrant } from './entrants';
+import { gapText } from '../versus/gapText';
 
 /** One person in a battle that is over. */
 export interface BattleRunner {
@@ -62,12 +57,8 @@ function digest(words: string): string {
 function lastPassed(versus: Versus): Battle['passed'] | null {
   let found: Battle['passed'] | null = null;
   versus.runs.slice(1).forEach((_, k) => {
-    const curve = leadCurve(versus, k + 1, STEPS);
-    const share = lastPassing(carried(curve));
+    const share = seenPassing(leadCurve(versus, k + 1, STEPS));
     if (share === null) return;
-    const spot = Math.round(share * STEPS);
-    // Passed while GPS was lost, or lost from sight after it: then it is not known where it was.
-    if (curve.slice(spot - 1).includes(null)) return;
     const metres = share * versus.total;
     if (!found || metres > found.metres)
       found = { name: versus.names[k + 1], metres };

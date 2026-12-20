@@ -55,9 +55,11 @@ export function hostStage<T extends Stage>(
         callOff = launch(() => playback.start());
         return;
       }
+      // Not when the person has already taken the graph in hand.
+      if (!playback.atEnd) return;
+      playback.seek(0);
       starting = window.setTimeout(() => {
-        // Not when the person has already taken the graph in hand.
-        if (playback.atEnd) playback.start();
+        if (playback.metres === 0) playback.start();
       }, START_AFTER_MS);
     },
     (error: unknown) => {

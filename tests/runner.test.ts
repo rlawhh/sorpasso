@@ -57,6 +57,36 @@ await test('the legs swap over half a stride, and whole strides change nothing',
   dispose();
 });
 
+await test('the trousers close around the waist: they do not stand off the shirt', async () => {
+  const { root, dispose } = await loadRunner({ shirt: '#a4513f' });
+  const values = (garment: string, name: string) =>
+    (root.getObjectByName(garment) as THREE.Mesh).geometry.getAttribute(name);
+  const height = values('bottom', 'position');
+  const inside = values('bottom', 'inside');
+  const shirt = values('top', 'stand');
+  const trousers = values('bottom', 'stand');
+  let top = -Infinity;
+  for (let i = 0; i < height.count; i++)
+    if (inside.getX(i) >= 0) top = Math.max(top, height.getY(i));
+  let widest = 0;
+  let seen = 0;
+  for (let i = 0; i < height.count; i++) {
+    if (inside.getX(i) < 0 || height.getY(i) < top - 0.02) continue;
+    seen++;
+    widest = Math.max(widest, Math.abs(trousers.getX(i) - shirt.getX(i)));
+  }
+  // Lower down the shirt goes on under the trousers: it must never come through them.
+  const shirtInside = values('top', 'inside');
+  let closest = Infinity;
+  for (let i = 0; i < height.count; i++)
+    if (inside.getX(i) >= -0.01 && shirtInside.getX(i) >= -0.02)
+      closest = Math.min(closest, trousers.getX(i) - shirt.getX(i));
+  assert(closest > 0.002, `shirt ${(closest * 1000).toFixed(1)} mm under`);
+  assert(seen > 10, `${seen} points on the waistband`);
+  assert(widest < 0.006, `${(widest * 1000).toFixed(1)} mm open`);
+  dispose();
+});
+
 await test('two runners move on their own', async () => {
   const [a, b] = await Promise.all([
     loadRunner({ shirt: '#a4513f' }),

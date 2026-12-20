@@ -6,8 +6,9 @@ import { STEP_M } from '../course/courseProfile';
 import type { Run } from '../course/run';
 import { readPerson } from '../battle/looks';
 import { hostStage } from './hostStage';
+import { gapText } from './gapText';
 import { createMiniMap, type MiniMap } from './miniMap';
-import { createPlayback } from './playback';
+import { createPlayback, STRIDES_PER_SECOND } from './playback';
 import {
   DIFFERENT_COURSE,
   gapTable,
@@ -46,6 +47,13 @@ const NARROW_GAP_PX = 110;
 /** Room the ruler and its number need above the stage's lower edge; more when the number stands below the ruler. */
 const RULER_PX = 34;
 const RULER_TIGHT_PX = 58;
+/** Room on the stage for the words on the left and the course on the right, as in versus.css; on a phone neither lies there. */
+const PHONE_PX = 820;
+const WORDS_PX = 380;
+const COURSE_PX = 290;
+/** After the finish they run on in slow motion, at this share of their steps, and get there in so many seconds. */
+const SLOW = 0.3;
+const SLOWING_S = 1.2;
 const NO_GPS = 'GPS가 끊긴 곳이라 비교할 수 없어요';
 const NO_VALUE = '—';
 
@@ -70,7 +78,7 @@ export function openPairScreen(
   { backTo = '기록 고르기', onClose }: VersusOptions = {},
 ): VersusScreen {
   const versus = readVersus(records, tableColumns());
-  const { runs, names, total, same } = versus;
+  const { runs, names, total, same, every } = versus;
   const newest = records[records[0].startMs < records[1].startMs ? 1 : 0];
   // Seconds the newest run is ahead, along the course; null where one of them had no GPS.
   const leads = leadCurve(versus, 1, STEPS).map((seconds) =>
@@ -85,19 +93,21 @@ export function openPairScreen(
   const widest = Math.max(
     ...leads.map((_, k) => Math.abs(gapAt((k / STEPS) * total))),
   );
-  // Who led is only asked where it is known; a hole in between changes nothing about who passed whom.
-  const passed = lastPassing(carried(leads));
+  const passed = seenPassing(leads);
 
   const element = document.createElement('section');
-  element.className = 'versus-screen';
+  element.className = 'versus-screen vs-pair';
   element.setAttribute('aria-label', '기록 비교');
   element.innerHTML = `
     <header class="vs-head">
       <button type="button" class="vs-back btn-plain btn-back">${backTo}</button>
+    </header>
+    <div class="vs-say">
       <h1 class="vs-title"></h1>
       <p class="vs-sub"></p>
       ${same ? '' : `<p class="vs-sub">${DIFFERENT_COURSE}</p>`}
-    </header>
+      <button type="button" class="vs-again btn-line">다시 보기</button>
+    </div>
     ${same ? '<div class="vs-map" aria-hidden="true" inert></div>' : ''}
     <div class="vs-stage">
       <canvas aria-hidden="true"></canvas>
@@ -139,14 +149,15 @@ export function openPairScreen(
   /** Names who leads in a half of the graph, on the empty side of the zero line; at the line's end, by how much. */
   function nameLeader(label: Element, lead: number | null, by = false): void {
     if (lead === null || Math.abs(lead) < 1) return;
-    label.textContent = `${names[lead > 0 ? 0 : 1]}이 ${by ? `${Math.round(Math.abs(lead))}초 ` : ''}앞`;
+    label.textContent = `${names[lead > 0 ? 0 : 1]}이 ${by ? `${gapText(Math.abs(lead))} ` : ''}앞`;
     label.classList.toggle('vs-below', lead > 0);
   }
   const [early, late] = element.querySelectorAll('.vs-ahead');
   if (passed !== null) {
     nameLeader(early, leads[Math.round((passed * STEPS) / 2)]);
   }
-  nameLeader(late, known[known.length - 1] ?? null, true);
+  // On one course by the finishing times, as the result and the table say it.
+  nameLeader(late, same ? -finishedBefore(versus, 1) : leads[STEPS], true);
 
   const map: MiniMap | null = same
     ? createMiniMap(
@@ -171,7 +182,30 @@ export function openPairScreen(
   const ruler = find('.vs-gap');
   const labels = element.querySelectorAll<HTMLElement>('.vs-who');
 
-  const playback = createPlayback(find('.vs-play'), plot, total, show);
+  const playback = createPlayback(find('.vs-play'), plot, total, show, {
+    onEnd: runOn,
+  });
+  const best = bestStretch(leads, total, every);
+
+  /** Strides made since a finish, on top of those of the race. */
+  let further = 0;
+  let frame = 0;
+  /** The race is over, but nobody freezes in the middle of a step: both go on in slow motion beside the result. */
+  function runOn(): void {
+    let last = performance.now();
+    let since = 0;
+    const tick = (now: number) => {
+      if (closed || !playback.atEnd) return;
+      const seconds = Math.min(Math.max(now - last, 0) / 1000, 0.05);
+      last = now;
+      since += seconds;
+      const share = 1 - (1 - SLOW) * Math.min(since / SLOWING_S, 1);
+      further += seconds * STRIDES_PER_SECOND * share;
+      drawRunners();
+      frame = requestAnimationFrame(tick);
+    };
+    frame = requestAnimationFrame(tick);
+  }
   // Pointing at the graph reads it there; only pressing or dragging moves the runners.
   probeAlong(
     plot,
@@ -185,7 +219,7 @@ export function openPairScreen(
               ? 'GPS 끊김'
               : level
                 ? '나란히'
-                : `${Math.abs(Math.round(lead))}초`,
+                : gapText(Math.abs(lead)),
           label: `${level ? '' : `${names[lead > 0 ? 0 : 1]}이 앞, `}${formatKm(share * total)}`,
         },
       ];
@@ -193,21 +227,19 @@ export function openPairScreen(
     () => playback.metres / total,
   );
 
+  /** One sentence, with how much it is about as the largest thing on the screen. */
   function title(finished: boolean, lead: number | null): string {
-    if (finished && same) {
-      const seconds = -finishedBefore(versus, 1);
-      return seconds
-        ? `${names[seconds > 0 ? 0 : 1]}이 ${Math.abs(seconds)}초 먼저 들어왔어요`
-        : '똑같이 들어왔어요';
-    }
-    if (lead === null) return NO_GPS;
-    const seconds = Math.round(lead);
-    const leader = names[seconds > 0 ? 0 : 1];
-    return seconds
-      ? `${leader}이 ${Math.abs(seconds)}초 앞서요`
-      : '나란히 달리고 있어요';
+    const ended = finished && same;
+    if (!ended && lead === null) return NO_GPS;
+    const seconds = ended ? -finishedBefore(versus, 1) : Math.round(lead ?? 0);
+    if (!seconds) return ended ? '똑같이 들어왔어요' : '나란히 달리고 있어요';
+    const ahead = seconds > 0;
+    return `${plain(names[ahead ? 0 : 1])}이 <b${ahead ? ' class="vs-first"' : ''}>${gapText(Math.abs(seconds))}</b> ${ended ? '먼저 들어왔어요' : '앞서요'}`;
   }
 
+  let said = '';
+  /** Metres between the two: in the picture, and as it may be said. */
+  let apart: [number, number | null] = [0, null];
   function show(): void {
     const { metres } = playback;
     const clock = clockAt(versus, metres);
@@ -215,9 +247,15 @@ export function openPairScreen(
     const gap = gapAt(metres);
     // What may be said in metres: nothing while GPS is lost for one of them.
     const measured = metresAhead(versus, 1, clock);
-    const text = title(metres >= total, lead);
-    titleEl.textContent = text;
-    subEl.textContent = `${formatKm(metres)}, ${formatDuration(clock * 1000)}`;
+    const ended = metres >= total;
+    const words = title(ended, lead);
+    if (words !== said) titleEl.innerHTML = said = words;
+    const text = titleEl.textContent;
+    subEl.textContent =
+      ended && best
+        ? `${best.name} 구간에서 가장 크게 벌렸어요, ${gapText(best.seconds)}`
+        : `${formatKm(metres)}, ${formatDuration(clock * 1000)}`;
+    element.classList.toggle('vs-done', ended);
     const left = `${(metres / total) * 100}%`;
     cut.style.left = left;
     knob.style.left = left;
@@ -234,8 +272,12 @@ export function openPairScreen(
           ? '기록 끝'
           : 'GPS 끊김';
     });
-    const spots = host.stage?.draw(gap, playback.strides);
-    if (spots) placeLabels(spots, measured);
+    apart = [gap, measured];
+    drawRunners();
+  }
+  function drawRunners(): void {
+    const spots = host.stage?.draw(apart[0], playback.strides + further);
+    if (spots) placeLabels(spots, apart[1]);
   }
 
   /** Puts the names over the runners and the ruler with the gap under them. */
@@ -254,7 +296,7 @@ export function openPairScreen(
         apart < CLOSE_PX ? onLeft : x > wide - NAME_PX,
       );
       labels[i].style.transform =
-        `translate(${x}px, ${Math.max(head - 64, 0)}px)`;
+        `translate(${x}px, ${Math.max(head - 64, 12)}px)`;
     });
     const tight = apart < NARROW_GAP_PX;
     ruler.hidden = measured !== null && Math.abs(measured) < 1;
@@ -273,6 +315,7 @@ export function openPairScreen(
       find<HTMLCanvasElement>('.vs-stage canvas'),
       widest,
       readPerson(newest.id),
+      () => (stageEl.clientWidth > PHONE_PX ? [WORDS_PX, COURSE_PX] : [0, 0]),
     ),
     playback,
     show,
@@ -281,12 +324,17 @@ export function openPairScreen(
   function close(): void {
     if (closed) return;
     closed = true;
+    cancelAnimationFrame(frame);
     host.close();
-    map?.close();
     closeOverlay();
     onClose?.();
   }
   find('.vs-back').addEventListener('click', close);
+  find('.vs-again').addEventListener('click', () => {
+    playback.start();
+    // The button goes away now, and the keyboard must not be left nowhere.
+    find('.vs-play').focus({ preventScroll: true });
+  });
   show();
   find('.vs-back').focus({ preventScroll: true });
   return { element, ready: host.ready, close };
@@ -296,6 +344,38 @@ function paceAt({ paces }: Run, metres: number): number {
   return paces[
     Math.min(Math.max(Math.round(metres / STEP_M), 0), paces.length - 1)
   ];
+}
+
+/**
+ * The stretch in which the one in front at the end got the most out of the other, in seconds; null when nobody won
+ * any, or when it isn't known. The last bit of a course counts only when it is a whole stretch.
+ */
+export function bestStretch(
+  leads: readonly (number | null)[],
+  total: number,
+  every: number,
+): { name: string; seconds: number } | null {
+  const end = leads[leads.length - 1];
+  if (end === null || Math.round(end) === 0) return null;
+  const at = (metres: number) =>
+    leads[
+      Math.min(
+        Math.round((metres / total) * (leads.length - 1)),
+        leads.length - 1,
+      )
+    ];
+  let best: { name: string; seconds: number } | null = null;
+  for (let km = every; km * 1000 <= total + 5; km += every) {
+    const [from, to] = [at((km - every) * 1000), at(km * 1000)];
+    if (from === null || to === null) continue;
+    const seconds = (to - from) * Math.sign(end);
+    if (Math.round(seconds) > (best?.seconds ?? 0))
+      best = {
+        name: every === 1 ? `${km} km` : `${km - every}~${km} km`,
+        seconds,
+      };
+  }
+  return best;
 }
 
 /** An SVG path through the spots that are there; where one is missing the line stops and starts again after it. */
@@ -316,6 +396,17 @@ export function carried(leads: readonly (number | null)[]): number[] {
   const filled: number[] = [];
   leads.forEach((lead, k) => filled.push(lead ?? filled[k - 1] ?? 0));
   return filled;
+}
+
+/**
+ * The same for a curve with holes. Null too when GPS was lost just before the passing or after it: then nobody saw
+ * where the lead changed hands for good.
+ */
+export function seenPassing(leads: readonly (number | null)[]): number | null {
+  const share = lastPassing(carried(leads));
+  if (share === null) return null;
+  const spot = Math.round(share * (leads.length - 1));
+  return leads.slice(spot - 1).includes(null) ? null : share;
 }
 
 /** Where (share of the course) the one leading at the end took the lead for good; null when they led all along. */

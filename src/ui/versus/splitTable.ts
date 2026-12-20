@@ -1,6 +1,7 @@
 import { formatDuration } from '../upload/records';
 import { formatKm, formatPace } from '../upload/totals';
 import { plain } from '../plot';
+import { gapText } from './gapText';
 import type { Versus } from './versusData';
 
 export const DIFFERENT_COURSE =
@@ -88,7 +89,7 @@ export function gapTable(
       ? 'GPS 끊김'
       : Math.round(lead) === 0
         ? '같음'
-        : `${Math.abs(Math.round(lead))}초 ${lead > 0 ? '앞' : '뒤'}`;
+        : `${gapText(Math.abs(lead))} ${lead > 0 ? '앞' : '뒤'}`;
   return `<details class="plot-table"><summary>표로 보기</summary><table>
     <thead><tr><th scope="col">지점</th>${headers.map((name) => `<th scope="col">${plain(name)}</th>`).join('')}</tr></thead>
     <tbody>${stops
