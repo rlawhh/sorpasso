@@ -21,7 +21,10 @@ const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
 /** `page` is what is on the screen; the gate is drawn over it. */
-export function createPassage(page: HTMLElement): Passage {
+export function createPassage(
+  page: HTMLElement,
+  build: typeof createGate = createGate,
+): Passage {
   let who = '';
   let coming: Promise<Gate> | null = null;
   let gate: Gate | null = null;
@@ -75,20 +78,20 @@ export function createPassage(page: HTMLElement): Passage {
       const wanted = JSON.stringify(next);
       if (wanted === who || still() || walking) return;
       who = wanted;
-      const old = gate;
+      // Closed here and not when the next one is there: that one may be given up as well.
+      gate?.close();
       gate = null;
-      const made = createGate(next);
+      const made = build(next);
       coming = made;
       made.then(
         (now) => {
           if (coming !== made) return now.close();
           gate = now;
-          old?.close();
         },
         (error) => {
           // Without 3D the screens still change.
           console.error(error);
-          who = '';
+          if (coming === made) who = '';
         },
       );
     },
