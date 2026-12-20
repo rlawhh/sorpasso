@@ -16,8 +16,8 @@ const HINT =
   '하나를 고르면 코스를, 두 개에서 네 개를 고르면 비교해요. GPX 파일은 여기에 끌어다 놓아도 돼요.';
 
 export interface UploadPanelOptions {
-  /** The main button was pressed with one to four records picked. Gets them newest first. */
-  onStart?: (records: UploadedRecord[]) => void;
+  /** The main button was pressed with one to four records picked. Gets those and all records, newest first. */
+  onStart?: (picked: UploadedRecord[], all: UploadedRecord[]) => void;
 }
 
 interface RecordRow {
@@ -151,7 +151,10 @@ export function createUploadPanel(
   });
 
   startButton.addEventListener('click', () =>
-    options.onStart?.(records.filter((record) => picked.includes(record.id))),
+    options.onStart?.(
+      records.filter((record) => picked.includes(record.id)),
+      records,
+    ),
   );
 
   showRecords();

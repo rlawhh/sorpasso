@@ -81,6 +81,26 @@ export function coursePoints(
   return points;
 }
 
+/** Index pairs [from, to] of stretches with no gap inside, each at most `most` steps long. */
+export function stretches(
+  points: readonly CoursePoint[],
+  most = Infinity,
+): [number, number][] {
+  const found: [number, number][] = [];
+  let from = 0;
+  for (let i = 1; i <= points.length; i++) {
+    const broken = i === points.length || points[i].part !== points[from].part;
+    if (broken) {
+      if (i - 1 > from) found.push([from, i - 1]);
+      from = i;
+    } else if (i - from === most) {
+      found.push([from, i]);
+      from = i;
+    }
+  }
+  return found;
+}
+
 /** First and last index within `reach` points of `i` that lie on the same unbroken stretch. */
 function around(
   points: readonly CoursePoint[],
