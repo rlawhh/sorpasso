@@ -24,7 +24,10 @@ function distanceAt(run: ComparisonRun, seconds: number): number | null {
   return left.distance + fraction * (right.distance - left.distance);
 }
 
-function firstArrivalAt(
+/** Seconds from the start to the first arrival at a distance in metres.
+ * Returns null if the distance was not reached or its arrival is unknown across a GPS gap or break.
+ */
+export function firstArrivalAt(
   run: ComparisonRun,
   distanceMeters: number,
 ): number | null {
