@@ -1,4 +1,5 @@
 import { createHomePage, gapPicture } from '../src/ui/home/homePage';
+import { hourAt } from '../src/ui/daylight';
 import {
   greetingOf,
   matesOf,
@@ -370,12 +371,37 @@ await test('my last runs stand on home as pictures, newest first, four at most; 
   page.remove();
 });
 
-await test('home turns from run to run: the numbers, the words and the hour go together, and the race follows', async () => {
+await test('the light of a run is that of its own time and place', () => {
+  const on = (time: string, lng = 126.5, lat = 33.5) =>
+    hourAt(Date.parse(time), lng, lat);
+  equal(
+    [
+      on('2026-12-13T07:40:00+09:00'),
+      on('2026-12-13T12:00:00+09:00'),
+      on('2026-12-13T17:10:00+09:00'),
+      on('2026-12-13T21:00:00+09:00'),
+    ],
+    ['morning', 'noon', 'sunset', 'night'],
+    'a winter day on Jeju',
+  );
+  // At the same time of the clock it is dark in December and bright in June.
+  equal(
+    [on('2026-12-13T06:30:00+09:00'), on('2026-06-21T07:00:00+09:00')],
+    ['night', 'noon'],
+    'by the season',
+  );
+  // Ten in the morning on Jeju is the middle of the night in London.
+  equal(on('2026-12-13T10:00:00+09:00', -0.1, 51.5), 'night', 'by the place');
+});
+
+await test('home turns from run to run: the numbers, the words and the light go together, and the race follows', async () => {
+  const at = (daysAgo: number, hour: number) =>
+    new Date(2026, 11, 13 - daysAgo, hour).getTime();
   const page = createHomePage({
     storage: memory([
-      madeUp(NOON - 14 * DAY, [330, 330]),
-      madeUp(NOON - 7 * DAY, [320, 320]),
-      madeUp(NOON, [360, 300]),
+      madeUp(at(14, 12), [330, 330]),
+      madeUp(at(7, 21), [320, 320]),
+      madeUp(at(0, 12), [360, 300]),
     ]),
   });
   document.body.append(page);
@@ -386,22 +412,23 @@ await test('home turns from run to run: the numbers, the words and the hour go t
     ),
   ];
   const skyNow = () =>
-    [...page.querySelectorAll('.hm-open .hm-sky')].findIndex((sky) =>
-      sky.classList.contains('hm-now-sky'),
-    );
+    ['morning', 'noon', 'sunset', 'night'][
+      [...page.querySelectorAll('.hm-open .hm-sky')].findIndex((sky) =>
+        sky.classList.contains('hm-now-sky'),
+      )
+    ];
   equal(days.map(text), ['12월 13일', '12월 6일', '11월 29일'], 'the days');
-  equal(skyNow(), 0, 'it opens in the morning');
+  equal(skyNow(), 'noon', 'the newest was run at noon');
   days[1].click();
   await new Promise((done) => setTimeout(done, 320));
   equal(
     [
-      text(page.querySelector('.hm-sum dd:last-child')),
       [...page.querySelectorAll('.hm-sum dd')].map(text)[2],
       text(page.querySelector('.hm-greet')),
       skyNow(),
     ],
-    ['2.00 km', '10분 40초', '11월 29일과 같은 길 2.00 km, 20초 더 빠르게.', 1],
-    'the second run, at noon',
+    ['10분 40초', '11월 29일과 같은 길 2.00 km, 20초 더 빠르게.', 'night'],
+    'the second run, in the evening',
   );
   // The line under its day has filled: the next one comes by itself, and after the last the first.
   for (const next of [2, 0]) {

@@ -1,38 +1,128 @@
 /*
- * A battle is the one part of the app that is a game, and it looks like one: the track under an open sky fills the
- * screen, and everything else is written over it (my place, the way to the finish, the standings, the shouts).
- * The colours of a battle are the runners' shirts; the game's own are the sky, a deep blue for its panels and a
- * yellow for what matters most.
+ * A battle is run in the app's own stadium (stadium.ts): the picture fills the screen and the race is written over it
+ * in white, as home writes over its picture. What has to be read in small type lies on white paper like everywhere
+ * else in the app. What makes it a game is the size of my place, the shouts and the runners' own colours; there is
+ * one gold, and only the first place has it.
  */
-.vs-battle {
-  --ground: #0c1a44;
-  --ink: #fff;
-  --sub: rgba(255, 255, 255, 0.78);
-  --line: rgba(255, 255, 255, 0.22);
-  --hover: rgba(255, 255, 255, 0.12);
-  --panel: rgba(12, 26, 68, 0.72);
-  --gold: #ffd43b;
-  --gold-deep: #c79a00;
-  --dark: #14171f;
-  --edge: 0 3px 0 rgba(8, 16, 44, 0.55);
-  color: var(--ink);
+.vs-battle,
+.podium-screen {
+  --gold: #e0b23c;
+  --dim: rgb(28 42 51 / 0.42);
+  --lift: 0 1px 14px rgb(28 42 51 / 0.38);
 }
 
 .versus-screen.vs-battle {
   display: block;
   padding: 0;
   overflow: hidden;
-  background: linear-gradient(#2f93ff 0%, #86cbff 40%, #cfeaff 58%);
+  background: none;
+  color: #fff;
 }
 
 .vs-battle > .vs-stage {
   position: absolute;
   inset: 0;
   margin: 0;
+  border-radius: 0;
+  overflow: hidden;
+  opacity: 0;
+  transition: opacity 0.35s var(--ease);
 }
 
-.vs-battle .vs-stage canvas {
+.vs-battle.vs-ready > .vs-stage {
+  opacity: 1;
+}
+
+/* The line-up stays in sight until the race has its picture: it opens on the same one, so nothing is cut. */
+.vs-battle:not(.vs-ready, .vs-alone) > :not(.vs-stage) {
+  opacity: 0;
+}
+
+/* No characters (no 3D, no network): the sky alone, with everything that is written over it. */
+.versus-screen.vs-battle.vs-alone {
+  background: linear-gradient(#2f7fc4, #6fb0e0 48%, #cfe6f3 100%);
+}
+
+.vs-battle.vs-alone > .vs-stage {
+  opacity: 1;
+}
+
+.vs-battle .vs-stage canvas,
+.lu-stage canvas {
+  border-radius: 0;
   filter: none;
+  opacity: 1;
+}
+
+/* Sky, floodlights and trees behind the ground that is drawn on the canvas. Out of focus, as far things are. */
+.bt-sky {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  will-change: transform;
+}
+
+.bt-sky b {
+  position: absolute;
+  inset: 0;
+}
+
+.bt-sky::before {
+  position: absolute;
+  right: 0;
+  bottom: 100%;
+  left: 0;
+  height: 100vh;
+  background: var(--high);
+  content: '';
+}
+
+/* Under the horizon lies the canvas; where the far ground on it ends in haze, this is the haze. */
+.bt-sky::after {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  left: 0;
+  height: 100vh;
+  background: var(--far);
+  content: '';
+}
+
+.bt-sky i {
+  position: absolute;
+  left: 0;
+  width: calc(100% + 1600px);
+  background: repeat-x 0 100%;
+}
+
+.bt-lamps {
+  bottom: 0;
+  height: 300px;
+  opacity: 0.8;
+  filter: blur(4px);
+}
+
+.bt-trees {
+  bottom: -2px;
+  height: 90px;
+  filter: blur(3px);
+}
+
+/* Darker at the top and on the left, so that white can be read there. It comes with the writing. */
+.vs-battle > .vs-stage::after {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(rgb(28 42 51 / 0.6), transparent 34%),
+    linear-gradient(90deg, rgb(28 42 51 / 0.34), transparent 34%);
+  content: '';
+  pointer-events: none;
+  transition: opacity 0.6s var(--ease);
+}
+
+.vs-battle.bt-opening > .vs-stage::after {
+  opacity: 0;
 }
 
 /* The places are on the board and over the heads; the lanes' own words stay for a screen reader. */
@@ -45,92 +135,111 @@
   clip-path: inset(50%);
 }
 
-/* On the sky itself: the game's dark, which can be read there. */
+/* Said only when the picture takes its time. */
 .vs-battle .vs-wait {
-  color: #0c1a44;
-  font-size: 20px;
-  font-weight: 800;
+  color: #fff;
+  font-size: 18px;
+  text-shadow: var(--lift);
 }
 
-/* The ring of the focus: dark with a gold edge, so it shows on grass, on sky and on the panels alike. */
 .vs-battle :focus-visible {
-  outline: 3px solid var(--dark);
+  outline: 2px solid var(--ink);
   outline-offset: 2px;
-  box-shadow: 0 0 0 7px var(--gold);
+  box-shadow: 0 0 0 5px #fff;
 }
 
-/* What is said about the race, as a commentator would: under the way to the finish. */
+/* Its parts stand in the corners of the screen, not in the head itself. */
 .vs-battle > .vs-head {
+  position: static;
+}
+
+.vs-battle .vs-back,
+.podium-screen .pd-back {
   position: absolute;
-  z-index: 3;
-  top: 70px;
-  right: 330px;
-  left: 330px;
-  text-align: center;
-  pointer-events: none;
-}
-
-.vs-battle .vs-head > * {
-  pointer-events: auto;
-}
-
-.vs-battle .vs-back {
-  position: fixed;
+  z-index: 4;
   top: 20px;
-  left: 22px;
+  left: 40px;
   justify-content: center;
-  width: 48px;
-  height: 48px;
+  width: 44px;
+  height: 44px;
   margin: 0;
   border-radius: 50%;
-  background: var(--panel);
+  background: var(--dim);
   color: #fff;
   font-size: 0;
   gap: 0;
 }
 
-.vs-battle .vs-title {
-  display: inline-block;
-  margin: 0;
-  padding: 6px 20px;
-  border-radius: 12px;
-  background: var(--panel);
-  font-size: 22px;
-  font-weight: 900;
-  letter-spacing: -0.04em;
-  transform: skewX(-6deg);
-}
-
-/* On a light chip of its own: the finish gate passes behind it, and dark words on its squares cannot be read. */
+/* What is said about the race, as a commentator would: under the way to the finish. */
+.vs-battle .vs-title,
 .vs-battle .vs-sub {
-  display: table;
-  margin: 6px auto 0;
-  padding: 1px 12px;
-  border-radius: 10px;
-  background: rgba(255, 255, 255, 0.88);
-  color: #0c1a44;
-  font-size: 14px;
-  font-weight: 800;
+  position: absolute;
+  z-index: 3;
+  right: 400px;
+  left: 400px;
+  margin: 0;
+  color: #fff;
+  text-align: center;
+  text-shadow: var(--lift);
+  pointer-events: none;
 }
 
-/* The way back into the ceremony, once the race is over. */
+.vs-battle .vs-title {
+  top: 62px;
+  font-size: 22px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+}
+
+.vs-battle .vs-sub {
+  top: 92px;
+  font-size: 15px;
+  font-weight: 500;
+}
+
+.vs-battle .vs-sub + .vs-sub {
+  top: 114px;
+}
+
+/* Straight to the result, beside what else moves the race. */
 .vs-battle .vs-after {
-  display: none;
-  min-height: 48px;
-  margin-top: 14px;
-  background: var(--gold);
-  box-shadow: 0 4px 0 var(--gold-deep);
-  color: var(--dark);
-  font-weight: 900;
+  position: absolute;
+  z-index: 3;
+  bottom: 108px;
+  left: 306px;
+  margin: 0;
+  border: 0;
+  color: var(--ink);
 }
 
-.vs-battle:has(.bt-over) .vs-after {
-  display: inline-block;
+/* What a race has to say comes in from its edges while the count runs. */
+.vs-battle :is(.vs-title, .vs-sub, .vs-after, .bt-me, .bt-way, .bt-board),
+.vs-battle > :is(.vs-race, .vs-map) {
+  transition:
+    opacity 0.45s var(--ease),
+    translate 0.6s var(--ease);
 }
 
-/* While a word is shouted in the middle (the finish), nothing else asks to be pressed there. */
-.vs-battle:has(.bt-count.bt-pop) .vs-after {
-  visibility: hidden;
+.vs-battle.bt-opening
+  :is(.vs-title, .vs-sub, .vs-after, .bt-me, .bt-way, .bt-board),
+.vs-battle.bt-opening > :is(.vs-race, .vs-map) {
+  opacity: 0;
+}
+
+.vs-battle.bt-opening :is(.vs-title, .vs-sub, .bt-way) {
+  translate: 0 -20px;
+}
+
+.vs-battle.bt-opening .bt-me {
+  translate: -32px 0;
+}
+
+.vs-battle.bt-opening .bt-board {
+  translate: 32px 0;
+}
+
+.vs-battle.bt-opening :is(.vs-race, .vs-map, .vs-after) {
+  translate: 0 28px;
 }
 
 /* The game's writing. */
@@ -141,18 +250,37 @@
   pointer-events: none;
 }
 
-/* My place, the largest thing on the screen after the runners. */
+/* My place, the largest thing on the screen after the runners: written as home writes its numbers. */
 .bt-me {
   position: absolute;
-  top: 82px;
-  left: 22px;
-  display: flex;
+  top: 84px;
+  left: 40px;
+  display: grid;
+  grid-template-columns: auto auto;
   align-items: baseline;
-  gap: 6px;
-  padding: 10px 20px 12px 16px;
-  border-radius: 20px;
-  background: var(--panel);
-  transform: skewX(-8deg);
+  justify-content: start;
+  gap: 0 4px;
+  color: #fff;
+  text-shadow: var(--lift);
+}
+
+.bt-me small {
+  grid-column: 1 / 3;
+  font-size: 15px;
+  font-weight: 500;
+}
+
+.bt-me b {
+  font-size: 128px;
+  font-variant-numeric: normal;
+  font-weight: 650;
+  letter-spacing: -0.04em;
+  line-height: 0.98;
+}
+
+.bt-me span {
+  font-size: 40px;
+  font-weight: 600;
 }
 
 /* Before the start nobody has a place. */
@@ -160,206 +288,162 @@
   opacity: 0;
 }
 
-.bt-me b {
-  font-family: 'Archivo', 'Pretendard Variable', sans-serif;
-  font-size: 96px;
-  font-stretch: 112%;
-  font-weight: 900;
-  letter-spacing: -0.04em;
-  line-height: 0.9;
-}
-
-.bt-me span {
-  color: var(--gold);
-  font-size: 30px;
-  font-weight: 900;
-}
-
 /* The way from the start to the finish, with everyone on it. */
 .bt-way {
   position: absolute;
-  top: 34px;
+  top: 28px;
   left: 50%;
-  width: min(46vw, 620px);
-  height: 12px;
-  border-radius: 6px;
-  background: rgba(255, 255, 255, 0.55);
-  box-shadow: 0 0 0 3px var(--panel);
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  width: min(40vw, 640px);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 500;
+  text-shadow: var(--lift);
   transform: translateX(-50%);
 }
 
-.bt-way::after {
-  position: absolute;
-  top: -11px;
-  right: -30px;
-  width: 22px;
-  height: 22px;
-  border: 2px solid var(--dark);
-  border-radius: 4px;
-  background: repeating-conic-gradient(var(--dark) 0 25%, #fff 0 50%) 0 0 / 11px
-    11px;
-  content: '';
+.bt-way small {
+  flex: none;
+  font-size: inherit;
+}
+
+.bt-way div {
+  position: relative;
+  flex: 1;
+  height: 3px;
+  border-radius: 2px;
+  background: rgb(255 255 255 / 0.7);
 }
 
 .bt-pin {
   position: absolute;
   top: 50%;
-  width: 22px;
-  height: 22px;
-  margin: -11px;
-  border: 3px solid #fff;
+  width: 14px;
+  height: 14px;
+  margin: -7px;
+  border: 2px solid #fff;
   border-radius: 50%;
-  box-shadow: 0 2px 0 rgba(8, 16, 44, 0.45);
 }
 
 .bt-pin.bt-mine {
-  width: 30px;
-  height: 30px;
-  margin: -15px;
+  width: 22px;
+  height: 22px;
+  margin: -11px;
+  border-width: 3px;
 }
 
-.bt-pin.bt-mine::after {
-  position: absolute;
-  top: 34px;
-  left: 50%;
-  padding: 0 8px;
-  border-radius: 9px;
-  background: var(--panel);
-  color: #fff;
-  font-size: 13px;
-  font-style: normal;
-  font-weight: 900;
-  transform: translateX(-50%);
-  content: '나';
-}
-
-.bt-way em {
-  position: absolute;
-  top: 18px;
-  left: 0;
-  display: none;
-}
-
-/* A name over every head. */
+/* A name over every head; mine the other way round. */
 .bt-tag {
   position: absolute;
   top: 0;
   left: 0;
-  padding: 2px 10px;
-  border-radius: 12px;
-  background: var(--panel);
-  color: #fff;
-  /* A long name ends in an ellipsis instead of lying over its neighbours. */
-  max-width: 7.5em;
-  overflow: hidden;
-  font-size: 13px;
-  font-weight: 800;
-  text-overflow: ellipsis;
+  padding: 3px 11px;
+  border-radius: var(--r-chip);
+  background: rgb(255 255 255 / 0.94);
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 550;
+  line-height: 1.5;
   white-space: nowrap;
-  opacity: 0;
-  transition: opacity 0.25s var(--ease);
+}
+
+/* Until the picture has said where its head is, a name has no place to be. */
+.bt-tag:not([style]) {
+  visibility: hidden;
 }
 
 .bt-tag.bt-mine {
-  background: var(--gold);
-  color: var(--dark);
-}
-
-.vs-ready .bt-tag {
-  opacity: 1;
+  background: var(--ink);
+  color: #fff;
 }
 
 /* The standings: one row a runner, and a row slides to its place when the order changes. */
 .bt-board {
   position: absolute;
   top: 20px;
-  right: 22px;
-  width: 290px;
-  padding: 12px 10px 4px;
-  border-radius: 20px;
-  background: var(--panel);
+  right: 40px;
+  width: 330px;
+  padding: 14px 18px 8px;
+  border-radius: var(--r-panel);
+  background: var(--paper);
+  color: var(--ink);
 }
 
 .bt-board h2 {
-  margin: 0 0 8px 8px;
-  color: var(--gold);
-  font-size: 13px;
-  font-weight: 900;
-  letter-spacing: 0.02em;
+  margin: 0 0 6px;
+  font-size: 15px;
+  font-weight: 600;
 }
 
 .bt-board ol {
   position: relative;
-  height: calc(var(--n) * 50px);
+  height: calc(var(--n) * 44px);
   margin: 0;
   padding: 0;
   list-style: none;
+}
+
+/* The lines between the places stay where they are; only the people move. */
+.bt-board ol::before {
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(
+    var(--line) 0 1px,
+    transparent 1px 44px
+  );
+  content: '';
 }
 
 .bt-board li {
   position: absolute;
   inset: 0 0 auto;
   display: grid;
-  grid-template-columns: 30px 10px minmax(0, 1fr) auto;
+  grid-template-columns: 26px 10px minmax(0, 1fr) auto;
   align-items: center;
-  gap: 8px;
+  gap: 9px;
   height: 44px;
-  padding: 0 12px 0 4px;
-  border-radius: 12px;
-  background: rgba(255, 255, 255, 0.1);
-  /* Each row is moved down to its place by the script: a thing already on the screen, changing places. */
-  transition:
-    transform 0.25s var(--ease-move),
-    background-color 0.25s,
-    color 0.25s;
+  transition: transform 0.3s var(--ease-move);
 }
 
 .bt-board b {
-  font-family: 'Archivo', 'Pretendard Variable', sans-serif;
-  font-size: 24px;
-  font-stretch: 112%;
-  font-weight: 900;
+  display: grid;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  font-size: 16px;
+  font-weight: 650;
   line-height: 1;
-  text-align: center;
+  place-items: center;
+}
+
+.bt-board .bt-first b {
+  background: var(--gold);
 }
 
 .bt-board i {
   width: 10px;
   height: 10px;
-  border: 1.5px solid #fff;
   border-radius: 50%;
+  box-shadow: 0 0 0 1px var(--line-strong);
 }
 
 .bt-board span {
   overflow: hidden;
   font-size: 15px;
-  font-weight: 800;
+  font-weight: 550;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .bt-board small {
-  color: rgba(255, 255, 255, 0.92);
+  color: var(--sub);
   font-size: 13px;
-  font-variant-numeric: tabular-nums;
-  font-weight: 700;
   white-space: nowrap;
 }
 
-.bt-board .bt-first {
-  background: var(--gold);
-  color: var(--dark);
-}
-
-.bt-board .bt-first small {
-  color: #4a3d00;
-}
-
-.bt-board .bt-first i {
-  border-color: var(--dark);
-}
-
-/* What is shouted in the middle: the count and the finish, large; an overtaking, as a banner. */
+/* What is shouted: the count and the first one in, large; an overtaking and everyone else who comes in, as a line. */
 .bt-count,
 .bt-shout {
   position: absolute;
@@ -368,39 +452,50 @@
   opacity: 0;
 }
 
+/* The count stands where the line-up had its words. */
 .bt-count {
-  top: 30%;
-  color: var(--gold);
-  font-family: 'Archivo', 'Pretendard Variable', sans-serif;
-  font-size: min(24vh, 200px);
-  font-stretch: 112%;
-  font-weight: 900;
+  top: 34%;
+  left: 22%;
+  color: #fff;
+  font-size: min(30vh, 260px);
+  font-weight: 650;
   letter-spacing: -0.04em;
   line-height: 1;
-  -webkit-text-stroke: 6px var(--dark);
-  paint-order: stroke fill;
-  text-shadow: 0 10px 0 rgba(8, 16, 44, 0.45);
-  transform: translate(-50%, -50%) skewX(-8deg);
+  text-align: center;
+  text-shadow: 0 2px 36px rgb(28 42 51 / 0.45);
+  transform: translate(-50%, -50%);
 }
 
-/* "출발!" and "도착!" are words, wider than a digit: smaller, so the line they announce stays in sight. */
 .bt-count.bt-word {
-  top: 27%;
-  font-size: min(15vh, 124px);
+  top: 32%;
+  left: 50%;
+  font-size: min(13vh, 120px);
+}
+
+/* Someone has just come in: the gate is in the picture, and the words stand over its sign or under it. */
+.bt-count.bt-word:has(small) {
+  top: var(--clear, 39%);
+  transition: top 0.3s var(--ease);
+}
+
+.bt-count small {
+  display: block;
+  margin-bottom: 6px;
+  font-size: min(5vh, 40px);
+  letter-spacing: -0.02em;
 }
 
 .bt-shout {
-  top: 150px;
-  padding: 8px 26px;
-  border-radius: 10px;
-  background: var(--gold);
-  box-shadow: 0 5px 0 var(--gold-deep);
-  color: var(--dark);
-  font-size: 30px;
-  font-weight: 900;
-  letter-spacing: -0.04em;
+  top: 156px;
+  padding: 8px 24px;
+  border-radius: var(--r-chip);
+  background: var(--ink);
+  color: #fff;
+  font-size: 24px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
   /* Places can change again while the banner is up: it moves between two states, so it never jumps back to its start. */
-  transform: translateX(-50%) skewX(-8deg) scale(0.9);
+  transform: translateX(-50%) scale(0.94);
   transition:
     opacity 0.15s var(--ease),
     transform 0.15s var(--ease);
@@ -410,67 +505,102 @@
   animation: bt-count 0.8s var(--ease) both;
 }
 
+.bt-count.bt-word.bt-pop {
+  animation-duration: 1.5s;
+}
+
 .bt-shout.bt-pop {
   opacity: 1;
-  transform: translateX(-50%) skewX(-8deg) scale(1);
+  transform: translateX(-50%) scale(1);
   transition-duration: 0.2s;
 }
 
 @keyframes bt-count {
   0% {
     opacity: 0;
-    transform: translate(-50%, -50%) skewX(-8deg) scale(1.7);
+    transform: translate(-50%, -50%) scale(1.35);
   }
 
   22%,
   82% {
     opacity: 1;
-    transform: translate(-50%, -50%) skewX(-8deg) scale(1);
+    transform: translate(-50%, -50%) scale(1);
   }
 
   100% {
     opacity: 0;
-    transform: translate(-50%, -50%) skewX(-8deg) scale(0.94);
+    transform: translate(-50%, -50%) scale(0.97);
   }
 }
 
-/* The hand on the race: stop and go on, and the whole race as a small picture to move along. */
+/* The hand on the race: stop and go on, how fast, and the whole race as a small picture to move along. */
 .vs-battle > .vs-race {
   position: absolute;
   z-index: 3;
-  right: 22px;
-  bottom: 20px;
-  left: 22px;
-  height: 64px;
+  right: 40px;
+  bottom: 32px;
+  left: 40px;
+  height: 120px;
   padding: 0;
+  pointer-events: none;
+}
+
+.vs-battle .vs-race > * {
+  pointer-events: auto;
 }
 
 .vs-battle .vs-play {
-  top: 6px;
+  top: 0;
   left: 0;
-  background: var(--gold);
-  box-shadow: 0 4px 0 var(--gold-deep);
-  color: var(--dark);
+  border-radius: 50%;
+  background: var(--paper);
+  color: var(--ink);
 }
 
-/* A light chip, like the words under the title: every shirt's line can be told on it, a dark one too. */
-.vs-battle .vs-race .plot {
-  height: 64px;
-  margin: 0 0 0 68px;
+.bt-rates {
+  position: absolute;
+  top: 0;
+  left: 56px;
+  display: flex;
+  height: 44px;
+  padding: 4px;
+  border-radius: 22px;
+  background: var(--paper);
+  color: var(--ink);
+}
+
+.bt-rates button {
+  width: 64px;
+  padding: 0;
   border-radius: 18px;
-  background: rgba(255, 255, 255, 0.88);
+  font-size: 15px;
+  transition: background-color 0.15s ease;
+}
+
+.bt-rates button[aria-pressed='true'] {
+  background: var(--ink);
+  color: #fff;
+}
+
+.vs-battle .vs-race .plot {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 64px;
+  margin: 0;
+  border-radius: var(--r-panel);
+  background: var(--paper);
 }
 
 .vs-battle:has(> .vs-map) .vs-race .plot {
-  margin-right: 306px;
-}
-
-.vs-battle .plot svg {
-  border-radius: 18px;
+  right: 346px;
 }
 
 .vs-battle .plot-cut {
-  background: var(--dark);
+  top: 0;
+  bottom: 0;
+  width: 2px;
 }
 
 .vs-battle .vs-ahead,
@@ -479,317 +609,39 @@
   display: none;
 }
 
-/* The course in the corner, as a game keeps its map. */
+/* The course in the corner, under the standings. */
 .vs-battle > .vs-map {
   top: auto;
-  right: 22px;
-  bottom: 20px;
+  right: 40px;
+  bottom: 32px;
   z-index: 3;
-  width: 290px;
-  height: 190px;
-  border: 3px solid #fff;
-  border-radius: 20px;
-  box-shadow: 0 4px 0 rgba(8, 16, 44, 0.35);
+  width: 330px;
+  height: 196px;
+  border-radius: var(--r-panel);
 }
 
-/* The ceremony. */
-.vs-battle .podium-screen {
-  display: grid;
-  grid-template:
-    'head head' auto
-    'stage list' auto
-    'stage acts' auto
-    'stage .' minmax(0, 1fr) / minmax(0, 1fr) 440px;
-  gap: 14px 18px;
-  padding: 22px 26px 24px;
-  background:
-    repeating-conic-gradient(
-      from 0deg at 36% 62%,
-      rgba(255, 255, 255, 0.1) 0 7deg,
-      transparent 7deg 14deg
-    ),
-    linear-gradient(#2f6bff 0%, #55a9ff 55%, #9bd6ff 100%);
-}
-
-.vs-battle .pd-head {
-  grid-area: head;
-  text-align: center;
-}
-
-.vs-battle .pd-back {
-  position: absolute;
-  /* Over the wide headline, which would otherwise take every click meant for it. */
-  z-index: 2;
-  top: 20px;
-  left: 22px;
-  justify-content: center;
-  width: 48px;
-  height: 48px;
-  margin: 0;
-  border-radius: 50%;
-  background: var(--panel);
-  color: #fff;
-  font-size: 0;
-  gap: 0;
-}
-
-.vs-battle .pd-head h1 {
-  margin: 0;
-  color: var(--gold);
-  font-size: clamp(44px, 6vw, 76px);
-  font-weight: 900;
-  letter-spacing: -0.04em;
-  line-height: 1.05;
-  -webkit-text-stroke: 5px var(--dark);
-  paint-order: stroke fill;
-  text-shadow: 0 7px 0 rgba(8, 16, 44, 0.45);
-  transform: skewX(-6deg);
-  animation: pd-arrive 0.6s var(--ease) both;
-}
-
-@keyframes pd-arrive {
-  from {
-    opacity: 0;
-    transform: skewX(-6deg) scale(1.5);
-  }
-}
-
-.vs-battle .pd-sub {
-  display: inline-block;
-  margin: 8px 0 0;
-  padding: 2px 14px;
-  border-radius: 12px;
-  background: var(--panel);
-  color: #fff;
-  font-weight: 700;
-}
-
-/* The ceremony comes in; it does not cut. */
-.vs-battle .podium-screen {
-  animation: pd-in 0.28s var(--ease) both;
-}
-
-@keyframes pd-in {
-  from {
-    opacity: 0;
-    transform: scale(1.03);
-  }
-}
-
-/* The race under it is "ready" already: the podium's own waiting and failing words still have to show. */
-.podium-screen:not(.vs-ready) .vs-wait {
-  display: grid;
-}
-
-.vs-battle .pd-stage {
-  grid-area: stage;
-  margin: 0;
-  overflow: visible;
-}
-
-.vs-battle .pd-stage canvas {
-  filter: none;
-}
-
-.vs-battle .pd-step {
-  color: #7a8696;
-}
-
-.vs-battle .pd-name {
-  padding: 2px 10px;
-  border-radius: 12px;
-  background: var(--panel);
-  font-weight: 800;
-}
-
-.vs-battle .pd-list {
-  display: grid;
-  grid-area: list;
-  align-content: start;
-  gap: 8px;
-  width: auto;
-  margin: 0;
-  padding: 14px;
-  border: 0;
-  border-radius: 22px;
-  background: var(--panel);
-}
-
-.vs-battle .pd-list li {
-  grid-template-columns: 62px minmax(0, 1fr) auto;
-  gap: 0 12px;
-  min-height: 74px;
-  padding: 0 18px 0 6px;
-  border: 0;
-  border-radius: 14px;
-  background: rgba(255, 255, 255, 0.1);
-  animation: pd-row 0.5s var(--ease) both;
-}
-
-/*
- * The last comes first, the winner last, as results are read out. The steps between them get shorter, and the winner
- * comes from furthest away, so the rows read as one wave and not as a drum beat.
- */
-.vs-battle .pd-list li:nth-last-child(1) {
-  animation-delay: 0.5s;
-}
-
-.vs-battle .pd-list li:nth-last-child(2) {
-  animation-delay: 0.65s;
-}
-
-.vs-battle .pd-list li:nth-last-child(3) {
-  animation-delay: 0.77s;
-}
-
-.vs-battle .pd-list li:nth-last-child(4) {
-  animation-delay: 0.87s;
-}
-
-@keyframes pd-row {
-  from {
-    opacity: 0;
-    transform: translateX(var(--from, 16px));
-  }
-}
-
-.vs-battle .pd-list .pd-first {
-  --from: 40px;
-}
-
-.vs-battle .pd-place {
-  grid-column: 1;
-  grid-row: 1 / 3;
-  color: inherit;
-  font-family: 'Archivo', 'Pretendard Variable', sans-serif;
-  font-size: 30px;
-  font-stretch: 112%;
-  font-weight: 900;
-  text-align: center;
-  white-space: nowrap;
-}
-
-.vs-battle .pd-list b {
-  grid-column: 2;
-  align-self: end;
-  min-width: 0;
-  font-size: 18px;
-  font-weight: 800;
-}
-
-.pd-list b span {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.vs-battle .pd-list b i {
-  border: 1.5px solid #fff;
-}
-
-.vs-battle .pd-time {
-  grid-column: 3;
-  grid-row: 1 / 3;
-  font-family: 'Archivo', 'Pretendard Variable', sans-serif;
-  font-size: 26px;
-  font-stretch: 112%;
-  font-variant-numeric: tabular-nums;
-  font-weight: 850;
-}
-
-.vs-battle .pd-behind {
-  grid-column: 2;
-  grid-row: 2;
-  align-self: start;
-  min-height: 1.4em;
-  color: var(--sub);
-  font-size: 13px;
-  text-align: left;
-}
-
-.vs-battle .pd-list .pd-first {
-  min-height: 96px;
-  background: var(--gold);
-  color: var(--dark);
-}
-
-.vs-battle .pd-first .pd-place,
-.vs-battle .pd-first b,
-.vs-battle .pd-first .pd-time {
-  color: inherit;
-}
-
-.vs-battle .pd-first .pd-place {
-  font-size: 40px;
-}
-
-.vs-battle .pd-first .pd-time {
-  font-size: 34px;
-}
-
-.vs-battle .pd-first b {
-  align-self: center;
-  grid-row: 1 / 3;
-  font-size: 20px;
-}
-
-.vs-battle .pd-first b i {
-  border-color: var(--dark);
-}
-
-.pd-actions {
-  display: grid;
-  grid-area: acts;
-  gap: 10px;
-}
-
-.vs-battle .pd-again {
-  background: var(--gold);
-  box-shadow: 0 5px 0 var(--gold-deep);
-  color: var(--dark);
-  font-size: 18px;
-  font-weight: 900;
-}
-
-.vs-battle .pd-leave {
-  background: var(--panel);
-  box-shadow: none;
-  color: #fff;
-}
-
-/* In a battle the type is white, so the app's own hover (darker words) would show nothing: the panels answer instead. */
 @media (hover: hover) and (pointer: fine) {
   .vs-battle .vs-back:hover,
-  .vs-battle .pd-back:hover,
-  .vs-battle .pd-leave:hover {
-    background: rgba(12, 26, 68, 0.9);
+  .podium-screen .pd-back:hover {
+    background: rgb(28 42 51 / 0.66);
+    color: #fff;
   }
 
-  .vs-battle .vs-after:hover,
-  .vs-battle .pd-again:hover,
-  .vs-battle .vs-play:hover {
-    filter: brightness(1.06);
+  .vs-battle .vs-play:hover,
+  .bt-rates button:not([aria-pressed='true']):hover {
+    background: var(--wash);
   }
 }
 
-@media (max-width: 900px) {
-  .bt-me b {
-    font-size: 72px;
+@media (max-width: 1000px) {
+  .vs-battle .vs-title,
+  .vs-battle .vs-sub {
+    right: 310px;
+    left: 180px;
   }
 
-  .bt-me span {
-    font-size: 20px;
-  }
-
-  .bt-board {
-    top: 150px;
-    right: 12px;
-    width: 200px;
-  }
-
-  .vs-battle > .vs-head {
-    right: 16px;
-    left: 16px;
+  .bt-way {
+    display: none;
   }
 
   .vs-battle > .vs-map {
@@ -797,25 +649,14 @@
   }
 
   .vs-battle:has(> .vs-map) .vs-race .plot {
-    margin-right: 0;
-  }
-
-  .vs-battle .podium-screen {
-    display: block;
-    overflow: auto;
-  }
-
-  .vs-battle .pd-stage {
-    height: 320px;
+    right: 0;
   }
 }
 
 /* Less motion: nothing slides or grows, and what appears fades in where it stands. */
 @media (prefers-reduced-motion: reduce) {
   .bt-board li {
-    transition:
-      background-color 0.25s,
-      color 0.25s;
+    transition: none;
   }
 
   .bt-count.bt-pop {
@@ -825,18 +666,6 @@
 
   .bt-shout,
   .bt-shout.bt-pop {
-    transform: translateX(-50%) skewX(-8deg);
-  }
-
-  .vs-battle .pd-head h1,
-  .vs-battle .pd-list li:nth-last-child(n),
-  .vs-battle .podium-screen {
-    animation: pd-fade 0.2s ease both;
-  }
-
-  @keyframes pd-fade {
-    from {
-      opacity: 0;
-    }
+    transform: translateX(-50%);
   }
 }

@@ -4,22 +4,42 @@ import {
   holdPlaces,
   lookOf,
   openBattleScreen,
+  raceOf,
+  raceSeconds,
   ranks,
+  standings,
+  standingsOf,
 } from '../src/ui/battle/battleScreen';
-import { standings, standingsOf } from '../src/ui/battle/podiumScreen';
 import { normalizeGpx } from '../src/align/normalizeGpx';
 import { parseTwinFile, serializeTwinFile } from '../src/parse/twinFile';
 import { createLineupPanel } from '../src/ui/battle/lineupPanel';
+import {
+  battleOf,
+  forgetBattle,
+  keepBattle,
+  MOST_BATTLES,
+  objectOf,
+  readBattles,
+  resultText,
+  wordsOf,
+} from '../src/ui/battle/battleHistory';
+import { makePicture } from '../src/ui/battle/shareResult';
 import {
   createTwinPanel,
   openTwinExport,
   twinFileOf,
 } from '../src/ui/battle/twinExport';
 import { readRun, trackRun } from '../src/ui/course/run';
+import { LONGEST_WAIT_S, planFinish } from '../src/ui/versus/playback';
 import { secondsAt, setAgainst } from '../src/ui/versus/versusData';
 import type { Entrant } from '../src/ui/battle/battleScreen';
 import type { ReceivedTwin } from '../src/store/runStorage';
 import type { UploadedRecord } from '../src/ui/upload/records';
+
+/** These tests run where the app itself keeps its battles: what was there is put back at the end. */
+const BATTLES_KEY = 'sorpasso.battles';
+const battlesBefore = localStorage.getItem(BATTLES_KEY);
+localStorage.removeItem(BATTLES_KEY);
 
 const results: string[] = [];
 let failed = 0;
@@ -119,7 +139,7 @@ await test('three people: everyone keeps the order they came in, with a place', 
     equal(title(), '지호, 1등으로 들어왔어요', 'result');
     equal(
       lanes(),
-      ['나2등 · 20초 뒤', '민수3등 · 50초 뒤', '지호1등'],
+      ['나2등, 20초 뒤', '민수3등, 50초 뒤', '지호1등'],
       'places at the finish',
     );
     const plot = element.querySelector('.plot')!;
@@ -130,7 +150,7 @@ await test('three people: everyone keeps the order they came in, with a place', 
     equal(title(), '지호, 1등으로 달리고 있어요', 'half way');
     equal(
       lanes(),
-      ['나3등 · 111 m 뒤', '민수2등 · 30 m 뒤', '지호1등'],
+      ['나3등, 111 m 뒤', '민수2등, 30 m 뒤', '지호1등'],
       'places half way',
     );
     equal(text(element.querySelector('.vs-ahead')), '나보다 앞', 'graph');
@@ -150,7 +170,7 @@ await test('the board lists everyone by place, and follows the race', () =>
         .map(text);
     equal(
       board(),
-      ['1지호선두', '2나20초 뒤', '3민수50초 뒤'],
+      ['1지호도착', '2나20초 뒤', '3민수50초 뒤'],
       'at the finish',
     );
     const plot = element.querySelector('.plot')!;
@@ -162,6 +182,11 @@ await test('the board lists everyone by place, and follows the race', () =>
 
 /** Long enough for a battle played at test speed (see `quick`) to do its next thing. */
 const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
+/** Waits for something to be there, and fails when it does not come. */
+async function until(there: () => boolean, what: string): Promise<void> {
+  for (let k = 0; k < 400 && !there(); k++) await wait(20);
+  equal(there(), true, what);
+}
 /** A battle that counts and runs fast, so a test can watch all of it. */
 const quick = { seconds: 0.3, beat: 30 };
 
@@ -179,7 +204,7 @@ await test('a battle is a game: it opens at the start line and counts down', asy
     equal(text(screen.element.querySelector('.bt-count')), '3', 'the count');
     equal(
       text(screen.element.querySelector('.bt-me')),
-      '–등 / 3',
+      '3명 중–등',
       'no place yet',
     );
     equal(
@@ -187,15 +212,24 @@ await test('a battle is a game: it opens at the start line and counts down', asy
       3,
       'everyone has a pin on the way',
     );
+    press(screen.element.querySelector('.plot')!, 'Tab');
+    equal(
+      text(screen.element.querySelector('.bt-count')),
+      '3',
+      'passing the graph with Tab leaves the count alone',
+    );
     // Taking the race in hand calls the count off.
     press(screen.element.querySelector('.plot')!, 'End');
     equal(text(screen.element.querySelector('.bt-count')), '', 'no count');
-    equal(text(screen.element.querySelector('.bt-me')), '2등 / 3', 'my place');
+    equal(
+      text(screen.element.querySelector('.bt-me')),
+      '3명 중2등',
+      'my place',
+    );
     const pins = [
       ...screen.element.querySelectorAll<HTMLElement>('.bt-way .bt-pin'),
     ].map(({ style }) => parseFloat(style.left));
-    equal([pins[0], pins[2]], [100, 100], 'the fastest and I are in');
-    equal(pins[1] > 80 && pins[1] < 100, true, 'the slowest is on the way');
+    equal(pins, [100, 100, 100], 'put at the end by hand, everyone is in');
   } finally {
     screen.close();
     root.remove();
@@ -209,9 +243,11 @@ await test('the race runs after the count, and at the finish the ceremony comes 
   try {
     await screen.ready;
     equal(screen.element.querySelector('.podium-screen'), null, 'not yet');
-    await wait(900);
+    await until(
+      () => screen.element.querySelector('.podium-screen') !== null,
+      'the ceremony opened without being asked',
+    );
     const podium = screen.element.querySelector('.podium-screen');
-    equal(podium !== null, true, 'the ceremony opened without being asked');
     equal(text(podium!.querySelector('h1')), '지호 우승', 'the winner');
     // Another go: the ceremony leaves, and the count starts again at the start line.
     podium!.querySelector<HTMLButtonElement>('.pd-again')!.click();
@@ -237,9 +273,14 @@ await test('asking for the result during the finish brings one ceremony, not two
   });
   try {
     await screen.ready;
-    // Three counts, the race, and into the finish beat.
-    await wait(150 * 3 + 200 + 120);
-    equal(text(screen.element.querySelector('.bt-count')), '도착!', 'finish');
+    const said = () => text(screen.element.querySelector('.bt-count'));
+    await until(() => said() === '지호도착!', 'the first one in is named');
+    equal(
+      screen.element.querySelector('.podium-screen'),
+      null,
+      'the others are still running',
+    );
+    await until(() => said() === '경기 끝', 'over once everyone is in');
     screen.element.querySelector<HTMLButtonElement>('.vs-after')!.click();
     await wait(150 * 2 + 150);
     equal(
@@ -304,11 +345,9 @@ await test('two people on different courses race over the distance both ran', ()
       );
       equal(text(element).includes('같은 거리끼리 비교했어요'), true, 'note');
       equal(
-        /^친구 12등 · \d+ m 뒤$/.test(
-          text(element.querySelectorAll('.vs-lane')[1]),
-        ),
-        true,
-        'the friend without a name',
+        text(element.querySelectorAll('.vs-lane')[1]),
+        '친구 12등, 2분 20초 뒤',
+        'the friend without a name, by the time to that distance',
       );
     },
   ));
@@ -349,7 +388,7 @@ await test('finishing less than a second apart is first and second, not a tie', 
       );
       equal(
         [...element.querySelectorAll('.vs-lane')].map(text),
-        ['느린2등 · 0.8초 뒤', '빠른1등'],
+        ['느린2등, 0.8초 뒤', '빠른1등'],
         'places',
       );
     },
@@ -359,7 +398,7 @@ await test('level runners share the first place', () =>
   withBattle([ME, { name: '쌍둥이', record: ME.record }], ({ element }) => {
     equal(
       text(element.querySelector('.vs-title')),
-      '나·쌍둥이, 나란히 1등이에요',
+      '나, 쌍둥이 나란히 1등이에요',
       'title',
     );
   }));
@@ -518,7 +557,7 @@ await test('a twin file from a friend joins the line-up and runs in the race', a
     );
     equal(
       [...screen.element.querySelectorAll('.vs-lane')].map(text),
-      ['나2등 · 20초 뒤', '친구 11등'],
+      ['나2등, 20초 뒤', '친구 11등'],
       'places',
     );
     equal(
@@ -890,6 +929,11 @@ await test('the twin of a record is kept: the screen shows it again, and it is h
   try {
     const first = createTwinPanel(readRun(ME.record), '2026-01-20', id);
     document.body.append(first);
+    const toGame = (panel: HTMLElement) =>
+      panel
+        .querySelector<HTMLButtonElement>('.twin-kinds [value="game"]')!
+        .click();
+    toGame(first);
     const set = (name: string, value: string) => {
       const input = first.querySelector<HTMLInputElement>(
         name === 'character'
@@ -903,6 +947,7 @@ await test('the twin of a record is kept: the screen shows it again, and it is h
     for (const [name, value] of Object.entries(pick)) set(name, value);
     first.remove();
     const again = createTwinPanel(readRun(ME.record), '2026-01-20', id);
+    toGame(again);
     equal(
       Object.fromEntries(new FormData(again.querySelector('form')!)),
       pick,
@@ -1107,25 +1152,496 @@ await test('two who finish in the same time share the top step', () => {
   );
 });
 
-await test("after the race the podium opens: the winner, everyone's time, and a way back", () =>
+await test("the result can be had at once: the winner, everyone's time, and no race left behind it", () =>
   withBattle([ME, MINSU, JIHO], async ({ element, ready }) => {
     await ready;
-    press(element.querySelector('.plot')!, 'End');
+    const root = element.parentElement!;
     const open = element.querySelector<HTMLButtonElement>('.vs-after')!;
-    equal(text(open), '결과 보기', 'the way in');
-    open.focus();
+    equal(text(open), '결과 바로 보기', 'the way in');
     open.click();
     const podium = element.querySelector<HTMLElement>('.podium-screen')!;
     equal(text(podium.querySelector('h1')), '지호 우승', 'the winner');
     equal(
       [...podium.querySelectorAll('.pd-list li')].map(text),
-      ['1등 지호 10:40', '2등 나 11:00 20초 뒤', '3등 민수 11:30 50초 뒤'],
+      ['1등 지호10:40', '2등 나11:0020초 뒤', '3등 민수11:3050초 뒤'],
       'everyone',
     );
     podium.querySelector<HTMLButtonElement>('.pd-back')!.click();
-    equal(element.querySelector('.podium-screen'), null, 'closed');
-    equal(document.activeElement === open, true, 'focus is back on the button');
+    equal(
+      [root.querySelector('.podium-screen'), root.querySelector('.vs-battle')],
+      [null, null],
+      'back is the line-up, not the race at its finish',
+    );
   }));
 
+await test('every way back from the ceremony leaves the battle, and another go stays in it', async () => {
+  const root = document.createElement('div');
+  document.body.append(root);
+  const open = async () => {
+    let closed = 0;
+    const screen = openBattleScreen(root, [ME, JIHO], {
+      beat: 5000,
+      onClose: () => closed++,
+    });
+    await screen.ready;
+    screen.element.querySelector<HTMLButtonElement>('.vs-after')!.click();
+    return {
+      podium: root.querySelector<HTMLElement>('.podium-screen')!,
+      closed: () => closed,
+    };
+  };
+  try {
+    const ways: ((podium: HTMLElement) => void)[] = [
+      (podium) => podium.querySelector<HTMLElement>('.pd-back')!.click(),
+      (podium) => podium.querySelector<HTMLElement>('.pd-leave')!.click(),
+      (podium) =>
+        podium.dispatchEvent(
+          new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }),
+        ),
+    ];
+    for (const [k, leave] of ways.entries()) {
+      const { podium, closed } = await open();
+      leave(podium);
+      equal([root.children.length, closed()], [0, 1], `way ${k + 1}`);
+    }
+    const { podium, closed } = await open();
+    podium.querySelector<HTMLElement>('.pd-again')!.click();
+    equal(closed(), 0, 'still in the battle');
+    equal(text(root.querySelector('.bt-count')), '3', 'counting again');
+    root.querySelector<HTMLElement>('.vs-back')!.click();
+  } finally {
+    root.remove();
+  }
+});
+
+await test('the end of a race: slow for the first, never long for the last, always in the true order', () => {
+  // 50 race seconds pass in one second of playing.
+  const near = planFinish(1000, [1000, 1010, 1060], 50);
+  equal(near.when[0], 0, 'the first one is in at once');
+  equal(near.when[1] > 10 / 50, true, 'slow motion after that');
+  equal(near.when[2] < LONGEST_WAIT_S, true, 'the rest at its own speed');
+  const far = planFinish(1000, [4000, 1000, 1200, 1199], 50);
+  equal(
+    Math.round(far.when[0] * 1000) / 1000,
+    LONGEST_WAIT_S,
+    'an hour behind is played in the longest wait there is',
+  );
+  equal(
+    far.when[1] < far.when[3] &&
+      far.when[3] < far.when[2] &&
+      far.when[2] < far.when[0],
+    true,
+    'in their order',
+  );
+  let before = 0;
+  for (let after = 0; after <= far.seconds; after += 0.05) {
+    equal(far.clock(after) >= before, true, 'the clock never goes back');
+    before = far.clock(after);
+  }
+  equal(far.clock(far.seconds), 4000, 'and everyone is in at the end');
+  const level = planFinish(600, [600, 600], 40);
+  equal([level.when, level.clock(1)], [[0, 0], 600], 'all in together');
+});
+
+/** Plays a battle to its end and notes down who is said to come in, in that order. */
+async function comingIn(entries: Entrant[]): Promise<{
+  said: string[];
+  board: string[];
+  podium: string[];
+}> {
+  const root = document.createElement('div');
+  document.body.append(root);
+  const screen = openBattleScreen(root, entries, quick);
+  const said: string[] = [];
+  const note = new MutationObserver(() => {
+    for (const where of ['.bt-count', '.bt-shout']) {
+      const words = text(screen.element.querySelector(where));
+      if (words.includes('도착') && !said.includes(words)) said.push(words);
+    }
+  });
+  note.observe(screen.element, { subtree: true, childList: true });
+  try {
+    await screen.ready;
+    await until(
+      () => text(screen.element.querySelector('.bt-count')) === '경기 끝',
+      'it ended',
+    );
+    const board = [...screen.element.querySelectorAll('.vs-lane')].map(text);
+    await until(
+      () => screen.element.querySelector('.podium-screen') !== null,
+      'the ceremony',
+    );
+    const podium = [...screen.element.querySelectorAll('.pd-list b')].map(text);
+    return { said, board, podium };
+  } finally {
+    note.disconnect();
+    screen.close();
+    root.remove();
+  }
+}
+
+await test('everyone comes in, whether I am first, in the middle or last', async () => {
+  const last = { name: '나', record: madeUp(NOON - 21 * DAY, [400, 400]) };
+  const first = { name: '나', record: madeUp(NOON - 28 * DAY, [300, 300]) };
+  equal(
+    (await comingIn([ME, MINSU, JIHO])).said,
+    ['지호도착!', '나, 2등 도착', '민수, 3등 도착'],
+    'in the middle',
+  );
+  equal(
+    (await comingIn([last, JIHO])).said,
+    ['지호도착!', '나, 2등 도착'],
+    'last',
+  );
+  const won = await comingIn([first, MINSU, JIHO, { ...ME, name: '하나' }]);
+  equal(
+    won.said,
+    ['나도착!', '지호, 2등 도착', '하나, 3등 도착', '민수, 4등 도착'],
+    'first of four',
+  );
+  equal(
+    won.board,
+    ['나1등', '민수4등, 1분 30초 뒤', '지호2등, 40초 뒤', '하나3등, 1분 뒤'],
+    'the board at the end',
+  );
+  equal(
+    won.podium,
+    ['1등 나', '2등 지호', '3등 하나', '4등 민수'],
+    'the podium',
+  );
+});
+
+await test('on different courses the race ends at the distance both ran, for both', async () => {
+  const far = {
+    name: '멀리',
+    record: madeUp(NOON - DAY, [400, 400, 400], 125.6),
+  };
+  const { said, board, podium } = await comingIn([far, ME]);
+  equal(said, ['나도착!', '멀리, 2등 도착'], 'both come in');
+  equal(board, ['멀리2등, 2분 20초 뒤', '나1등'], 'by the time to 2 km');
+  equal(podium, ['1등 나', '2등 멀리'], 'as on the podium');
+});
+
+await test('someone who came in while GPS was lost gets no place in the race either', async () => {
+  const twin = (record: Parameters<typeof trackRun>[0], name: string) => ({
+    name,
+    twin: {
+      ...parseTwinFile(FRIEND_TWIN),
+      record: record as Parameters<typeof trackRun>[0],
+    },
+    fileName: '',
+  });
+  const { said, board, podium } = await comingIn([
+    twin(replay(125.5, [0, 5, 6, 6, 6, 11], [2, 3]), 'gap'),
+    twin(replay(126, [0, 1.1, 2.2, 3.3, 4.4, 5.5]), 'short'),
+  ] as Entrant[]);
+  equal(said.length, 2, 'both come in');
+  equal(board, ['gap순위 없음', 'short1등'], 'no place without a time');
+  equal(podium, ['1등 short', '순위 없음 gap'], 'as on the podium');
+});
+
+await test('two watches that measure one course differently still meet at one finish line', () => {
+  // The same road and the same pace, but this watch counted 1% more metres.
+  const metres = Array.from({ length: 601 }, (_, s) => s * 3.333);
+  const versus = raceOf(
+    [
+      replay(125.5, metres),
+      replay(
+        125.5,
+        metres.map((m) => m * 1.01),
+      ),
+    ].map((record, k) => ({
+      name: String(k),
+      twin: { ...parseTwinFile(FRIEND_TWIN), record },
+      fileName: '',
+    })) as Entrant[],
+  );
+  equal(versus.same, true, 'one course');
+  equal(
+    versus.runs.map(({ metres }) => Math.round(metres - versus.total)),
+    [0, 0],
+    'both end at the line',
+  );
+  equal(
+    versus.runs.map((run) => Math.round(secondsAt(run, versus.total / 2))),
+    [300, 300],
+    'and are side by side on the way, as their times say',
+  );
+});
+
+await test('the race takes 18 to 30 seconds and can be watched faster, by name', () =>
+  withBattle([ME, JIHO], async ({ element, ready, playback }) => {
+    equal(
+      [500, 3620, 10_000, 42_195].map((total) =>
+        Math.round(raceSeconds(total)),
+      ),
+      [18, 21, 30, 30],
+      'by the length of the course',
+    );
+    await ready;
+    const rates = [
+      ...element.querySelectorAll<HTMLButtonElement>('.bt-rates button'),
+    ];
+    const pressed = () =>
+      rates.map((button) => button.getAttribute('aria-pressed') === 'true');
+    equal(rates.map(text), ['1배속', '2배속', '4배속'], 'names');
+    equal(pressed(), [true, false, false], 'as it is');
+    rates[2].click();
+    equal([pressed(), playback.rate], [[false, false, true], 4], 'four times');
+    press(element.querySelector('.plot')!, 'Home');
+    playback.start();
+    const from = playback.metres;
+    const at = performance.now();
+    await wait(600);
+    // 2 km in raceSeconds(2000) at the usual speed, four times that here; frames may be dropped, never added.
+    const usual =
+      ((2000 / raceSeconds(2000)) * (performance.now() - at)) / 1000;
+    equal(playback.metres - from > usual * 1.5, true, 'it goes faster');
+    element.querySelector<HTMLButtonElement>('.vs-after')!.click();
+    element.querySelector<HTMLButtonElement>('.pd-again')!.click();
+    equal(playback.rate, 4, 'another go keeps the speed');
+  }));
+
+const entered = (entries: Entrant[], at = NOON) =>
+  battleOf(entries, raceOf(entries), at);
+
+await test('what is said about a result is true: who passed whom and where, or by how much they won', () => {
+  // I ran 6:00 and 5:00, 민수 5:30 and 6:00: he led for the first kilometre, I passed him in the second.
+  const passed = wordsOf(entered([ME, MINSU]));
+  equal(
+    passed.title,
+    'SORPASSO!',
+    'passing someone for good is what the app is named after',
+  );
+  const at = /^(1\.\d\d) km에서 민수를 추월했어요$/.exec(passed.say)?.[1];
+  // 30 s behind after 1 km, and 60 s per km faster from there on: side by side at 1.5 km.
+  equal(Math.abs(Number(at) - 1.5) < 0.02, true, `where: ${passed.say}`);
+  equal(
+    wordsOf(entered([{ ...JIHO, name: '나' }, MINSU])),
+    { title: '나 우승', say: '민수보다 50초 빨랐어요' },
+    'led all the way: nobody was passed',
+  );
+  equal(
+    wordsOf(entered([ME, JIHO])),
+    { title: '지호 우승', say: '나보다 20초 빨랐어요' },
+    'someone else won, however they did it',
+  );
+  equal(
+    wordsOf(entered([ME, { name: '쌍둥이', record: ME.record }, MINSU])),
+    { title: '나, 쌍둥이 공동 우승', say: '같은 시간에 들어왔어요' },
+    'a tie',
+  );
+});
+
+await test('a name takes the ending Korean asks for', () => {
+  equal(
+    ['민수', '지훈', '친구 1', '친구 2', 'Tom'].map(objectOf),
+    ['민수를', '지훈을', '친구 1을', '친구 2를', 'Tom 님을'],
+    'object particles',
+  );
+});
+
+await test('a battle is kept once, however often it is run, and never with places on the map', () => {
+  localStorage.removeItem(BATTLES_KEY);
+  try {
+    keepBattle(entered([ME, MINSU], NOON));
+    keepBattle(entered([ME, JIHO], NOON + 1000));
+    equal(
+      readBattles().map(({ runners }) => runners.map(({ name }) => name)),
+      [
+        ['지호', '나'],
+        ['나', '민수'],
+      ],
+      'newest first, the winner first',
+    );
+    keepBattle(entered([ME, MINSU], NOON + 2000));
+    equal(
+      readBattles().map(({ at }) => at - NOON),
+      [2000, 1000],
+      'the same people with the same runs: the same entry, with its new time',
+    );
+    keepBattle(entered([MINSU, ME], NOON + 3000));
+    equal(readBattles().length, 3, 'somebody else is me: another battle');
+    const kept = localStorage.getItem(BATTLES_KEY)!;
+    equal(/lat|lng|samples|segments|125\.5/.test(kept), false, 'no positions');
+    forgetBattle(readBattles()[0].id);
+    equal(readBattles().length, 2, 'one can be thrown away');
+    const one = readBattles()[0];
+    for (let k = 0; k < MOST_BATTLES + 5; k++)
+      keepBattle({ ...one, id: `more-${k}` });
+    equal(readBattles().length, MOST_BATTLES, 'no more than so many');
+  } finally {
+    localStorage.removeItem(BATTLES_KEY);
+  }
+});
+
+await test('what cannot be read as a battle is left out, and a kept name can never be markup', () => {
+  try {
+    const good = entered([ME, MINSU]);
+    const [first, second] = good.runners;
+    localStorage.setItem(
+      BATTLES_KEY,
+      JSON.stringify([
+        good,
+        null,
+        { ...good, at: 'yesterday' },
+        { ...good, runners: [first] },
+        {
+          ...good,
+          runners: [
+            { ...first, look: { ...first.look, shirt: 'red;x' } },
+            second,
+          ],
+        },
+        {
+          ...good,
+          runners: [
+            { ...first, look: { ...first.look, character: '../x' } },
+            second,
+          ],
+        },
+        {
+          ...good,
+          id: 'b',
+          runners: [{ ...first, name: '<img src=x>' }, second],
+        },
+      ]),
+    );
+    equal(
+      readBattles().map(({ runners }) => runners[0].name),
+      ['나', 'img src=x'],
+      'two can be read',
+    );
+    localStorage.setItem(BATTLES_KEY, '{"not":"a list"}');
+    equal(readBattles(), [], 'something else under this name');
+    localStorage.setItem(BATTLES_KEY, 'nonsense');
+    equal(readBattles(), [], 'or no JSON at all');
+  } finally {
+    localStorage.removeItem(BATTLES_KEY);
+  }
+});
+
+await test('a battle is kept when its result is reached, also by going straight to it', () =>
+  withBattle([ME, MINSU, JIHO], async ({ element, ready }) => {
+    try {
+      await ready;
+      equal(readBattles().length, 0, 'not before that');
+      element.querySelector<HTMLButtonElement>('.vs-after')!.click();
+      equal(readBattles().length, 1, 'kept');
+      element.querySelector<HTMLButtonElement>('.pd-again')!.click();
+      element.querySelector<HTMLButtonElement>('.vs-after')!.click();
+      equal(readBattles().length, 1, 'another go is the same battle');
+    } finally {
+      localStorage.removeItem(BATTLES_KEY);
+    }
+  }));
+
+await test('the line-up lists past battles: they open, and go after a second press', async () => {
+  const panel = createLineupPanel();
+  document.body.append(panel);
+  const past = () => [...panel.querySelectorAll('.lu-past li')];
+  try {
+    equal(
+      panel.querySelector<HTMLElement>('.lu-past')!.hidden,
+      true,
+      'nothing to say about none',
+    );
+    keepBattle(entered([ME, MINSU, JIHO]));
+    keepBattle(entered([ME, MINSU], NOON + DAY));
+    equal(past().length, 2, 'they appear as they are kept');
+    equal(
+      text(past()[1].querySelector('.lu-result')),
+      '1월 20일지호 우승지호 10:40, 나 11:00, 민수 11:302.00 km',
+      'when, who, the times, how far',
+    );
+    past()[1].querySelector<HTMLButtonElement>('.lu-open')!.click();
+    const podium = document.querySelector<HTMLElement>('.podium-screen')!;
+    equal(text(podium.querySelector('h1')), '지호 우승', 'its ceremony');
+    equal(
+      [...podium.querySelectorAll('.pd-actions button')].map(text),
+      ['결과 공유'],
+      'nothing to run again: the runs are not kept',
+    );
+    podium.querySelector<HTMLButtonElement>('.pd-back')!.click();
+    equal(document.querySelector('.podium-screen'), null, 'and back');
+    const forget = past()[0].querySelector<HTMLButtonElement>('.lu-forget')!;
+    forget.click();
+    equal(past().length, 2, 'one press only asks');
+    forget.click();
+    equal(past().length, 1, 'two throw it away');
+    equal(readBattles().length, 1, 'for good');
+  } finally {
+    localStorage.removeItem(BATTLES_KEY);
+    panel.remove();
+  }
+});
+
+await test('the result as a picture: 1080 by 1350, and as words', async () => {
+  const battle = entered([ME, MINSU, JIHO]);
+  const picture = await makePicture(battle);
+  equal(picture.type, 'image/png', 'a PNG');
+  const { width, height } = await createImageBitmap(picture);
+  equal([width, height], [1080, 1350], 'its size');
+  equal(
+    resultText(battle),
+    '지호 우승. 나보다 20초 빨랐어요\n1월 20일, 2.00 km\n1등 지호 10:40\n2등 나 11:00\n3등 민수 11:30\nSorpasso',
+    'as words',
+  );
+});
+
+await test('the sheet to share from: the picture, what can be done with it, and what went wrong', () =>
+  withBattle([ME, JIHO], async ({ element, ready }) => {
+    const { clipboard } = navigator;
+    const put = (fake: unknown) =>
+      Object.defineProperty(navigator, 'clipboard', {
+        value: fake,
+        configurable: true,
+      });
+    try {
+      await ready;
+      element.querySelector<HTMLButtonElement>('.vs-after')!.click();
+      element.querySelector<HTMLButtonElement>('.pd-share')!.click();
+      const sheet =
+        element.querySelector<HTMLDialogElement>('dialog.rs-sheet')!;
+      const image = () => sheet.querySelector<HTMLImageElement>('img');
+      await until(() => Boolean(image()?.src), 'the preview');
+      const said = () => text(sheet.querySelector('.rs-said'));
+      const copy = sheet.querySelector<HTMLButtonElement>('.rs-copy')!;
+      let words = '';
+      put({
+        write: () => Promise.reject(new Error('no pictures here')),
+        writeText: (given: string) => Promise.resolve(void (words = given)),
+      });
+      copy.click();
+      await until(() => said() !== '', 'something is said');
+      equal(
+        said(),
+        '이미지는 복사할 수 없어서 글로 복사했어요.',
+        'words instead',
+      );
+      equal(words.startsWith('지호 우승'), true, 'the result');
+      put({
+        write: () => Promise.reject(new Error('no')),
+        writeText: () => Promise.reject(new Error('no')),
+      });
+      copy.click();
+      await until(
+        () => said().startsWith('복사하지 못했어요'),
+        'a failure is said',
+      );
+      // Escape closes the sheet, not the ceremony under it.
+      sheet.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }),
+      );
+      equal(element.querySelector('.podium-screen') !== null, true, 'it stays');
+      sheet.close();
+    } finally {
+      put(clipboard);
+      localStorage.removeItem(BATTLES_KEY);
+    }
+  }));
+
+if (battlesBefore === null) localStorage.removeItem(BATTLES_KEY);
+else localStorage.setItem(BATTLES_KEY, battlesBefore);
 document.querySelector('#results')!.textContent =
   `${failed ? 'FAIL' : 'PASS'}\n${results.join('\n')}`;

@@ -10,7 +10,12 @@ import {
   type VersusOptions,
   type VersusScreen,
 } from './pairScreen';
-import { createPlayback, type Playback } from './playback';
+import {
+  createPlayback,
+  planFinish,
+  PLAY_SECONDS,
+  type Playback,
+} from './playback';
 import {
   DIFFERENT_COURSE,
   gapTable,
@@ -20,6 +25,7 @@ import {
 import type { Runner } from '../../twin/runner';
 import { createTrack, SHIRTS, type Track } from './stage';
 import {
+  aheadOnStage,
   clockAt,
   finishedBefore,
   leadAt,
@@ -27,6 +33,7 @@ import {
   metresAhead,
   metresAt,
   readVersus,
+  secondsAt,
   seenAt,
   type Versus,
 } from './versusData';
@@ -47,6 +54,8 @@ const START_M = 20;
 const GRAPH_PX = 104;
 const NAME_PX = 19;
 const NO_VALUE = '—';
+/** Longer than any run takes (seconds): it puts those still running behind all who are in. */
+const NEVER_S = 1e7;
 
 /** What a race shows at one spot of the course. Everyone is set against the first runner. */
 export interface RaceMoment {
@@ -64,6 +73,12 @@ export interface RaceMoment {
   whole: { metres: (number | null)[]; seconds: (number | null)[] };
   /** Whose GPS is lost at this moment. */
   lost: boolean[];
+  /** In a race that everyone finishes (see `finish`): seconds of playing since each one came in, null for one still running. */
+  since: (number | null)[];
+  /** Metres of the course each one has behind them. */
+  covered: number[];
+  /** From the first arrival of such a race on, what the places go by, the higher the better: the times of those who are in, then the metres of those who are not. */
+  score?: (number | null)[];
   /** Metres of the course the first runner has behind them, and the whole course. */
   at: number;
   total: number;
@@ -88,13 +103,28 @@ export interface RaceVoice {
     count: number,
     widest: number,
     total: number,
-  ) => Promise<Track>;
+  ) => Promise<RaceTrack>;
   /** Starts the first run its own way: calls `go` when it is time, and returns what calls it off. */
   launch?: (go: () => void) => () => void;
   /** The run played to its end by itself. */
   ended?: () => void;
   /** Seconds the whole course takes to play. */
   seconds?: number;
+  /**
+   * Seconds each runner takes to the end of the course, null where nobody knows. Given, the race goes on until the
+   * last one is in; left out, it is over when the first one is.
+   */
+  finish?: readonly (number | null)[];
+}
+
+/** A picture of a race that everyone finishes: told, too, how long ago each one came in (see RaceMoment.since). */
+export interface RaceTrack extends Track {
+  draw(
+    ahead: readonly number[],
+    strides: number,
+    at?: number,
+    since?: readonly (number | null)[],
+  ): number[];
 }
 
 /** A race screen, and the hand on its playing. */
@@ -103,8 +133,8 @@ export interface RaceScreen extends VersusScreen {
 }
 
 /** By seconds once the finishing times count, by metres before; to the fraction, so only a real tie is one. */
-export const raceScore = ({ finished, seconds, metres }: RaceMoment) =>
-  finished ? seconds : metres;
+export const raceScore = ({ finished, seconds, metres, score }: RaceMoment) =>
+  score ?? (finished ? seconds : metres);
 
 /** Said under a runner there is no number for. */
 export const unknownPlace = ({ lost }: RaceMoment, i: number) =>
@@ -173,17 +203,24 @@ export function openRace(
   const high = Math.max(LEAST_REACH_S, ...all);
   const low = Math.min(-LEAST_REACH_S, ...all);
   const y = (seconds: number) => 6 + ((high - seconds) / (high - low)) * 88;
-  /** Metres everyone is ahead of the first one in the picture: where each was last seen at that moment. */
-  const aheadAt = (metres: number) => {
-    const clock = clockAt(versus, metres);
-    return runs.map((run) => metresAt(run, clock) - metresAt(runs[0], clock));
-  };
+  /** Metres everyone is ahead of the first one in the picture, without the jitter of GPS. */
+  const aheadAt = (metres: number) => aheadOnStage(versus, metres);
   const widest = Math.max(
     ...curves[0].map((_, k) => {
       const ahead = aheadAt((k / STEPS) * total);
       return Math.max(...ahead) - Math.min(...ahead);
     }),
   );
+  // How a race that everyone finishes ends. Someone whose time nobody knows still comes in, by the distances in the
+  // record, but gets no place for it.
+  const reached = Math.min(...runs.map((run) => secondsAt(run, total)));
+  const finish =
+    voice.finish &&
+    planFinish(
+      reached,
+      voice.finish.map((seconds, i) => seconds ?? secondsAt(runs[i], total)),
+      Math.max(reached, 1) / (voice.seconds ?? PLAY_SECONDS),
+    );
   const colours = voice.colours ?? SHIRTS.slice(0, runs.length);
   // What only the comparison of my own runs gets: the battle is a game and reads its race off the board.
   const own = voice === OWN_RUNS;
@@ -279,7 +316,7 @@ export function openRace(
     find('.plot'),
     total,
     show,
-    { seconds: voice.seconds, onEnd: voice.ended },
+    { seconds: voice.seconds, onEnd: voice.ended, tail: finish?.seconds },
   );
   const lanes = element.querySelectorAll<HTMLElement>('.vs-lane');
   // Found once: `show` runs on every frame of a replay.
@@ -312,9 +349,23 @@ export function openRace(
 
   function show(): void {
     const { metres } = playback;
-    const clock = clockAt(versus, metres);
-    const ahead = aheadAt(metres);
-    const atEnd = metres >= total;
+    // Past the first arrival the clock goes on by itself: the course is covered, but not by everyone.
+    const ending = finish && metres >= total ? finish : null;
+    const clock = ending
+      ? ending.clock(playback.after)
+      : clockAt(versus, metres);
+    const since = runs.map((_, i) =>
+      ending && playback.after >= ending.when[i]
+        ? playback.after - ending.when[i]
+        : null,
+    );
+    const covered = runs.map((run, i) =>
+      since[i] === null ? Math.min(metresAt(run, clock), total) : total,
+    );
+    const ahead = ending
+      ? covered.map((own) => own - covered[0])
+      : aheadAt(metres);
+    const { atEnd } = playback;
     const finished = atEnd && same;
     const whole = (value: number | null) =>
       value === null ? null : Math.round(value);
@@ -325,7 +376,7 @@ export function openRace(
     );
     const moment: RaceMoment = {
       names,
-      starting: metres < START_M,
+      starting: metres < START_M && !ending,
       atEnd,
       finished,
       metres: measured,
@@ -340,6 +391,16 @@ export function openRace(
           : leads.map(whole),
       },
       lost: runs.map((run) => !seenAt(run, clock)),
+      since,
+      covered,
+      score: ending
+        ? runs.map((run, i) => {
+            const seconds = voice.finish![i];
+            if (since[i] !== null) return seconds === null ? null : -seconds;
+            // Still running: behind everyone who is in, nearest to the line first.
+            return seenAt(run, clock) ? covered[i] - total - NEVER_S : null;
+          })
+        : undefined,
       at: metres,
       total,
     };
@@ -355,7 +416,9 @@ export function openRace(
       map?.move(i, run, metresAt(run, clock));
       lanes[i].lastElementChild!.textContent = voice.lane(i, moment);
     });
-    host.stage?.draw(ahead, playback.strides, metres).forEach((top, i) => {
+    // The one in front is at `metres`; from the first arrival on, everyone is where they are.
+    const at = ending ? covered[0] : metres - Math.max(...ahead);
+    host.stage?.draw(ahead, playback.strides, at, since).forEach((top, i) => {
       lanes[i].style.transform = `translateY(${top}px) translateY(-50%)`;
     });
   }
@@ -370,7 +433,7 @@ export function openRace(
       ),
     );
   const canvas = find<HTMLCanvasElement>('.vs-stage canvas');
-  const host = hostStage(
+  const host = hostStage<RaceTrack>(
     element,
     voice.track
       ? voice.track(canvas, runs.length, widest, total)

@@ -36,12 +36,12 @@ import {
   type Verdict,
 } from './homeData';
 import { createChange } from './change';
-import { createFlight } from './flight';
 import { createOpening, type Opening } from './opening';
 import { createPlayer, type Player } from './player';
 import { askTwice } from '../twice';
 import { readLook, readPerson, type PersonLook } from '../battle/looks';
-import { HOURS, LIGHTS, skyline } from '../stadium';
+import { HOURS, LIGHTS, skyline, type Hour } from '../stadium';
+import { hourAt } from '../daylight';
 import { routeGlyph } from '../upload/routeGlyph';
 import shotA from './art/run-1.jpg';
 import shotB from './art/run-2.jpg';
@@ -96,8 +96,8 @@ const PLAIN: PersonLook = {
   bottom: '#33373a',
   shoes: '#3b4144',
 };
-/** Under this there is no course to fly along. */
-const SHORTEST_FLIGHT_M = 300;
+/** The light of the opening when there is no run whose own it could be. */
+const EMPTY_HOUR: Hour = 'sunset';
 /** "20분 29초", "1시간 2분 5초": a time as people say it. */
 const spoken = (seconds: number) => {
   const whole = Math.round(seconds);
@@ -359,8 +359,7 @@ export function createHomePage(options: HomeOptions = {}): HTMLElement {
   const bridge = (some: boolean) => {
     const { trees, lamps } = skyline(LIGHTS.noon);
     return `
-    <section class="hm-change hm-scrolled">
-      <div class="hm-pin">
+    <section class="hm-change">
         <div class="hm-sky hm-now-sky" aria-hidden="true" style='background-image:${LIGHTS.noon.sky}'><i class="hm-lamps" style='background-image:${lamps}'></i><i class="hm-trees" style='background-image:${trees}'></i></div>
         <canvas class="hm-live" aria-hidden="true"></canvas>
         <div class="hm-invite">
@@ -371,7 +370,6 @@ export function createHomePage(options: HomeOptions = {}): HTMLElement {
             ${some ? '<button type="button" class="btn-line hm-twin">내 분신 꾸미기</button>' : ''}
           </div>
         </div>
-      </div>
     </section>`;
   };
 
@@ -499,17 +497,6 @@ export function createHomePage(options: HomeOptions = {}): HTMLElement {
               ${latest.map(({ record }, i) => `<button type="button" aria-pressed="${!i}">${formatDay(record.startMs)}<i></i></button>`).join('')}
               <button type="button" class="hm-hold" aria-label="멈추기">${ICON_PAUSE}</button>
             </div>`)}
-          ${
-            latest[0].metres >= SHORTEST_FLIGHT_M
-              ? `<section class="hm-fly hm-scrolled">
-            <div class="hm-pin">
-              <canvas class="hm-live" aria-hidden="true"></canvas>
-              <div class="hm-title"><h2>내가 달린 길</h2><p>${formatLongDay(latest[0].record.startMs)}, ${first.distance}. 벽이 높을수록 빨랐던 곳.</p></div>
-              <div class="hm-mark-now" aria-hidden="true"><span></span><b></b><small></small></div>
-            </div>
-          </section>`
-              : ''
-          }
           <section class="hm-last">
             <div class="hm-khead">
               <h2>최근 러닝</h2>
@@ -803,7 +790,7 @@ export function createHomePage(options: HomeOptions = {}): HTMLElement {
     view = 'home';
     cover(views.home!);
     if (kept !== 'home' && views[kept]) go(kept);
-    const dress = openHome(latest, all, main);
+    const dress = openHome(latest, all);
     if (!newest) return;
     const everyone = all.map(({ record }) => record);
     on('.hm-twin', () => (options.twin ? go('me') : options.onTwin?.(newest)));
@@ -916,27 +903,26 @@ export function createHomePage(options: HomeOptions = {}): HTMLElement {
   const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   /**
-   * Sets home going: the picture that turns from run to run and from hour to hour, the flight along the course and
-   * the way over to the battle, both moved by scrolling. Returns what dresses my twin again.
+   * Sets home going: the picture that turns from run to run, each in the light it was run in, and the way over to the
+   * battle. Returns what dresses my twin again.
    */
-  function openHome(
-    latest: RecordRun[],
-    all: RecordRun[],
-    main: HTMLElement,
-  ): () => void {
+  function openHome(latest: RecordRun[], all: RecordRun[]): () => void {
     const find = <T extends HTMLElement>(selector: string) =>
       page.querySelector<T>(`.hm-home ${selector}`);
     turned = 0;
-    let hour = 0;
+    const hours = latest.map(({ record: { startMs }, points }) =>
+      hourAt(startMs, ...points[0].at),
+    );
     const skies = page.querySelectorAll('.hm-home .hm-open .hm-sky');
     const stories = latest.map(() => null as ReturnType<typeof storyOf> | null);
     const story = (i: number) => (stories[i] ??= storyOf(latest[i], all));
     const paint = (atOnce: boolean): void => {
+      const hour = hours[turned] ?? EMPTY_HOUR;
       skies.forEach((sky, i) =>
-        sky.classList.toggle('hm-now-sky', i === hour % HOURS.length),
+        sky.classList.toggle('hm-now-sky', HOURS[i] === hour),
       );
       opening?.show(
-        HOURS[hour % HOURS.length],
+        hour,
         clothesOf(latest[turned]),
         // With nothing uploaded the picture shows what the app is for.
         latest.length === 0 || story(turned).base !== null,
@@ -970,10 +956,9 @@ export function createHomePage(options: HomeOptions = {}): HTMLElement {
       find('.hm-together')!.hidden = base === null;
       over?.classList.remove('hm-turning');
     };
-    /** To one of my last runs. Every turn is another hour of the day, whichever run it shows. */
+    /** To one of my last runs. */
     const turn = (to: number): void => {
       turned = to;
-      hour++;
       tabs.forEach((tab, i) => {
         tab.setAttribute('aria-pressed', String(i === to));
         // The time it stays is drawn under its day, from the start again also when it is the only one.
@@ -999,72 +984,6 @@ export function createHomePage(options: HomeOptions = {}): HTMLElement {
       hold.setAttribute('aria-label', held ? '이어서 넘기기' : '멈추기');
     });
 
-    // What scrolling moves: how far a pinned picture has been scrolled through, from 0 to 1.
-    const moves: { section: HTMLElement; to(share: number): void }[] = [];
-    const scrolled = (): void => {
-      for (const { section, to } of moves) {
-        const { top, height } = section.getBoundingClientRect();
-        const way = height - main.clientHeight;
-        to(way > 0 ? Math.min(Math.max(-top / way, 0), 1) : 1);
-      }
-    };
-    main.addEventListener('scroll', scrolled, { passive: true });
-
-    const fly = find('.hm-fly');
-    if (fly && latest.length) {
-      const run = latest[0];
-      const { base, versus } = story(0);
-      const [title, now] = ['.hm-title', '.hm-mark-now'].map((part) =>
-        fly.querySelector<HTMLElement>(part)!,
-      );
-      const [km, pace, beside] = [...now.children] as HTMLElement[];
-      const ends = run.splits.map(({ to }) => run.points[to]?.distance ?? 0);
-      let shown = -1;
-      bring(
-        fly.querySelector('canvas'),
-        (canvas) =>
-          createFlight(canvas, run, {
-            look: clothesOf(run),
-            past:
-              base && versus?.same
-                ? (share) =>
-                    metresAt(base, clockAt(versus, share * versus.total)) /
-                    base.metres
-                : null,
-            onAt(share, whole) {
-              title.classList.toggle('hm-away', !whole);
-              now.classList.toggle('hm-away', whole);
-              const i = Math.max(
-                ends.findIndex((end) => share * run.metres <= end),
-                0,
-              );
-              if (i === shown) return;
-              shown = i;
-              const last = i === ends.length - 1;
-              km.textContent = last
-                ? formatKm(run.metres)
-                : `${Math.round(ends[i] / 1000) || 1} km`;
-              pace.textContent = formatPace(run.splits[i].pace);
-              const other = versus?.same ? base?.splits[i] : undefined;
-              const gap = other
-                ? Math.round(other.pace - run.splits[i].pace)
-                : 0;
-              beside.textContent = other
-                ? gap === 0
-                  ? '지난번과 같은 페이스'
-                  : `지난번보다 ${formatGap(gap)} ${gap > 0 ? '빠르게' : '느리게'}`
-                : '1 km 페이스';
-            },
-          }),
-        (flight) => {
-          moves.push({
-            section: fly,
-            to: (share) => flight.to(still() ? 1 : share),
-          });
-          scrolled();
-        },
-      );
-    }
     const change = find('.hm-change');
     if (change)
       bring(
@@ -1077,13 +996,7 @@ export function createHomePage(options: HomeOptions = {}): HTMLElement {
               ? readLook(latest[0].record.id)?.character
               : undefined) ?? 'female-c',
           ),
-        (made) => {
-          moves.push({
-            section: change,
-            to: (share) => made.to(still() ? 1 : share),
-          });
-          scrolled();
-        },
+        () => {},
       );
 
     // The last runs rise as they come into sight, one after the other.

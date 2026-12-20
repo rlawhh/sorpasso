@@ -1070,6 +1070,8 @@ button.hm-chip::after {
  * All words on it are white and stand on the left, where nobody runs.
  */
 .hm-open {
+  /* How far in the words stand. */
+  --in: clamp(40px, 6.5vw, 132px);
   position: relative;
   height: 100svh;
   min-height: 560px;
@@ -1154,31 +1156,30 @@ button.hm-chip::after {
   opacity: 0;
 }
 
-/* The four things people share of a run, large, between the edge and the runners. */
+/* The four things people share of a run, on the same line as the words under them, a little in from the edge. */
 .hm-board {
   position: absolute;
-  top: 12%;
-  left: 10%;
+  top: 16.5%;
+  left: var(--in);
   display: flex;
   align-items: center;
-  gap: clamp(32px, 4.5vw, 96px);
-  height: 51%;
+  gap: clamp(40px, 5vw, 104px);
 }
 
 .hm-sum {
   display: grid;
-  gap: clamp(10px, 2.4svh, 26px);
+  gap: clamp(10px, 2.2svh, 22px);
   margin: 0;
 }
 
 .hm-sum dt {
-  font-size: clamp(15px, 2svh, 19px);
+  font-size: clamp(14px, 1.8svh, 17px);
   font-weight: 500;
 }
 
 .hm-sum dd {
   margin: 0;
-  font-size: clamp(44px, min(8.4svh, 4.9vw), 92px);
+  font-size: clamp(38px, min(6.9svh, 4.2vw), 74px);
   font-weight: 600;
   font-variant-numeric: normal;
   line-height: 1.08;
@@ -1188,8 +1189,8 @@ button.hm-chip::after {
 
 .hm-view .hm-way .up-glyph {
   display: block;
-  width: min(46svh, 24vw);
-  height: min(46svh, 24vw);
+  width: min(33svh, 18vw);
+  height: min(33svh, 18vw);
   overflow: visible;
   filter: drop-shadow(0 2px 14px rgb(20 30 50 / 0.28));
 }
@@ -1209,7 +1210,7 @@ button.hm-chip::after {
 .hm-words {
   position: absolute;
   bottom: 40px;
-  left: 40px;
+  left: var(--in);
 }
 
 .hm-words h1 {
@@ -1311,96 +1312,12 @@ button.hm-chip::after {
   }
 }
 
-/* A picture that stays while it is scrolled through: what happens in it follows the scroll (flight.ts, change.ts). */
-.hm-scrolled {
+/* The way over to the battle. */
+.hm-change {
   position: relative;
-}
-
-.hm-pin {
-  position: sticky;
-  top: 0;
   height: 100svh;
   min-height: 560px;
   overflow: hidden;
-}
-
-/* The flight along my course. White paper, as the page before and after it. */
-.hm-fly {
-  height: 520svh;
-  background: #e7edef;
-}
-
-/* Paper under the words, so that a wall passing behind them cannot swallow them. */
-.hm-fly .hm-pin::after {
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(
-    90deg,
-    rgb(231 237 239 / 0.94) 14%,
-    transparent 46%
-  );
-  content: '';
-  pointer-events: none;
-}
-
-.hm-title,
-.hm-mark-now {
-  position: absolute;
-  z-index: 1;
-  left: 40px;
-  transition:
-    opacity 0.35s ease,
-    transform 0.35s var(--ease);
-}
-
-.hm-title {
-  bottom: 56px;
-}
-
-.hm-title h2 {
-  font-size: clamp(48px, 10svh, 112px);
-  font-weight: 650;
-  line-height: 1.05;
-  letter-spacing: -0.045em;
-}
-
-.hm-title p {
-  margin: 14px 0 0;
-  font-size: 18px;
-}
-
-.hm-mark-now {
-  top: 50%;
-  display: grid;
-  translate: 0 -50%;
-}
-
-.hm-mark-now span {
-  font-size: clamp(22px, 3.4svh, 32px);
-  font-weight: 600;
-}
-
-.hm-mark-now b {
-  font-size: clamp(96px, 23svh, 248px);
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-  line-height: 1;
-  letter-spacing: -0.055em;
-}
-
-.hm-mark-now small {
-  margin-top: 8px;
-  font-size: 18px;
-}
-
-.hm-away {
-  opacity: 0;
-  transform: translateY(16px);
-}
-
-/* The way over to the battle. */
-.hm-change {
-  height: 300svh;
   color: #fff;
 }
 
@@ -1414,7 +1331,7 @@ button.hm-chip::after {
   left: 40px;
 }
 
-.hm-change .hm-pin::after {
+.hm-change::after {
   position: absolute;
   inset: 0;
   background: linear-gradient(
@@ -1742,7 +1659,7 @@ button.hm-chip::after {
   }
 }
 
-/* Less motion: nothing flies, nothing turns by itself, and nobody has to scroll through what stands still. */
+/* Less motion: nothing goes by and nothing turns by itself. */
 @media (prefers-reduced-motion: reduce) {
   .hm-lamps,
   .hm-trees,
@@ -1756,10 +1673,5 @@ button.hm-chip::after {
 
   .hm-hold {
     display: none !important;
-  }
-
-  .hm-fly,
-  .hm-change {
-    height: 100svh;
   }
 }

@@ -6,7 +6,7 @@ import { readRun, trackRun, type Run } from '../course/run';
 import type { UploadedRecord } from '../upload/records';
 import { tableColumns } from '../versus/splitTable';
 import { SHIRTS } from '../versus/stage';
-import { setAgainst, type Versus } from '../versus/versusData';
+import { arrivalAt, setAgainst, type Versus } from '../versus/versusData';
 
 /**
  * One person in a battle and what to call them: with a record of my own kind (a GPX or FIT file), or with the twin
@@ -80,20 +80,102 @@ export function ranks(score: readonly (number | null)[]): number[] {
   );
 }
 
-/** How far behind, as it is shown: whole numbers, but tenths under a second so that "2등 · 0초 뒤" never appears. */
+/** Seconds between two, as they are shown: whole ones, but tenths under a second, so two who are apart never show as level. */
+export function gapText(seconds: number): string {
+  if (seconds < 1) return `${seconds.toFixed(1)}초`;
+  const whole = Math.round(seconds);
+  return whole < 60
+    ? `${whole}초`
+    : `${Math.floor(whole / 60)}분${whole % 60 ? ` ${whole % 60}초` : ''}`;
+}
+
+/** How far behind, as it is shown. */
 export function behindText(behind: number, inSeconds: boolean): string {
   if (!inSeconds) {
     if (behind >= 1000) return `${(behind / 1000).toFixed(1)} km 뒤`;
     return behind < 0.5 ? '바로 뒤' : `${Math.round(behind)} m 뒤`;
   }
-  return `${behind < 1 ? behind.toFixed(1) : Math.round(behind)}초 뒤`;
+  return `${gapText(behind)} 뒤`;
 }
 
 /** The entrants set against the first of them, under their names as they may be shown. */
 export function raceOf(entrants: readonly Entrant[]): Versus {
-  return setAgainst(
+  const versus = setAgainst(
     entrants.map(entrantRun),
     entrants.map(({ name }, lane) => cleanName(name, lane)),
     tableColumns(),
   );
+  if (!versus.same) return versus;
+  // One course has one finish line, but every watch counts its metres a little differently. Left as they are, someone
+  // could lead all the way by metres and come in behind by the clock, so each is measured by the same course.
+  return {
+    ...versus,
+    runs: versus.runs.map((run) => onCourse(run, versus.total)),
+  };
 }
+
+/** The same run, second for second, with its finish at `total` metres. */
+function onCourse(run: Run, total: number): Run {
+  const share = total / run.metres;
+  if (!Number.isFinite(share) || Math.abs(share - 1) < 1e-6) return run;
+  const { samples } = run.track;
+  const track = {
+    ...run.track,
+    samples: samples.map((sample) => ({
+      ...sample,
+      speed: sample.speed * share,
+      distance: sample.distance * share,
+    })),
+  };
+  return { ...trackRun(track), seconds: run.seconds };
+}
+
+/**
+ * Seconds everyone took: to the finish of a shared course, else to the distance everybody ran. Null for someone who
+ * passed that distance while GPS was lost: nobody saw when.
+ */
+export const arrivalsOf = ({ runs, total, same }: Versus): (number | null)[] =>
+  runs.map((run) => (same ? run.seconds : arrivalAt(run, total)));
+
+/** Where one entrant ended up. */
+export interface Standing {
+  /** The lane they raced in: their place among the entrants, and so their look. */
+  lane: number;
+  name: string;
+  /** 1 for the winner; two with the very same time share a place. 0: no place, their time is not known. */
+  place: number;
+  /**
+   * Seconds they took: to the finish of a shared course, else to the distance everybody ran. Null when they passed
+   * that distance while GPS was lost: nobody saw when.
+   */
+  seconds: number | null;
+  /** Seconds after the winner. */
+  behind: number | null;
+}
+
+/** The result of a race, the winner first. */
+export function standingsOf(versus: Versus): Standing[] {
+  const { runs, names } = versus;
+  const seconds = arrivalsOf(versus);
+  const place = ranks(seconds.map((taken) => (taken === null ? null : -taken)));
+  const best = Math.min(...seconds.filter((taken) => taken !== null));
+  return runs
+    .map((_, lane) => {
+      const taken = seconds[lane];
+      return {
+        lane,
+        name: names[lane],
+        place: place[lane],
+        seconds: taken,
+        behind: taken === null ? null : taken - best,
+      };
+    })
+    .sort(
+      // Those without a place come last.
+      (a, b) =>
+        (a.place || Infinity) - (b.place || Infinity) || a.lane - b.lane,
+    );
+}
+
+export const standings = (entrants: readonly Entrant[]) =>
+  standingsOf(raceOf(entrants));

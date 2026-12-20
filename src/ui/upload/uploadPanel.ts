@@ -1,3 +1,4 @@
+import { hourAt } from '../daylight';
 import './upload.css';
 import { askTwice } from '../twice';
 import { MAX_PICK, togglePick } from './pick';
@@ -246,6 +247,9 @@ function recordLine(record: UploadedRecord, forget: () => void): RecordRow {
   const { metres, seconds, pace } = runTotals(record);
   const line = document.createElement('label');
   line.className = 'up-row';
+  // The records wall shows every run under the sky it was run under.
+  const [start] = record.segments.flat();
+  if (start) line.dataset.hour = hourAt(record.startMs, start.lng, start.lat);
 
   const box = document.createElement('input');
   box.type = 'checkbox';
