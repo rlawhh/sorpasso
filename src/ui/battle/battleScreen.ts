@@ -20,7 +20,14 @@ import { setAgainst } from '../versus/versusData';
  */
 export type Entrant =
   | { name: string; record: UploadedRecord }
-  | { name: string; twin: TwinFile; fileName: string };
+  | {
+      name: string;
+      twin: TwinFile;
+      /** '' when it was not picked as a file just now but taken from the ones kept in the browser. */
+      fileName: string;
+      /** Its id in the browser's store, when it is kept there. */
+      keptId?: string;
+    };
 
 /** What an entrant ran, ready for the race. */
 export const entrantRun = (entrant: Entrant): Run =>

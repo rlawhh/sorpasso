@@ -49,6 +49,7 @@ function showLineupScreen(root: HTMLElement): void {
   keepDropsOut(screen);
   screen.append(
     createLineupPanel({
+      storage: new RunStorage(),
       backTo: '처음으로',
       onBack: showStartScreen,
       onStart: (entrants) => openBattleScreen(root, entrants),

@@ -55,6 +55,51 @@
   color: var(--sub);
 }
 
+/* Friends' twins kept from earlier: a quieter list under the line-up. */
+.lu-kept {
+  margin-top: 36px;
+}
+
+.lu-kept h2 {
+  margin: 0 0 4px;
+  color: var(--sub);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.lu-kept ul {
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--line);
+  list-style: none;
+}
+
+.lu-kept li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto auto;
+  align-items: center;
+  gap: 24px;
+  min-height: 56px;
+  border-bottom: 1px solid var(--line);
+}
+
+.lu-kept b {
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lu-kept span {
+  color: var(--sub);
+  white-space: nowrap;
+}
+
+.lu-join {
+  color: var(--ink);
+  font-weight: 500;
+}
+
 @container (max-width: 620px) {
   .lu-row {
     grid-template-columns: 12px auto 1fr auto;
