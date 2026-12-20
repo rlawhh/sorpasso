@@ -203,7 +203,7 @@ await test('Delete one record and retain all other records after reopening', asy
 await test('Incompatible database version returns a readable error', async () => {
   const name = `${databaseName}-future`;
   const connection = await new Promise<IDBDatabase>((resolve, reject) => {
-    const request = indexedDB.open(name, 2);
+    const request = indexedDB.open(name, 3);
     request.onsuccess = () => resolve(request.result);
     request.onerror = () => reject(request.error);
   });
