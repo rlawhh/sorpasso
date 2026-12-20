@@ -1070,6 +1070,33 @@ await test('someone who passed the shared distance without GPS gets no place and
   );
 });
 
+await test('a time after a GPS gap is the one the replay shows, so nobody is placed too early', () => {
+  // A lost GPS in seconds 2 and 3, was at 6 m after 4 s and at 11 m after 5 s: 8 m after 4.4 s. B needed 4.2 s.
+  const there = replay(
+    126,
+    [0, 1, 2, 3, 4, 4.2].map((second) => (second * 8) / 4.2),
+  );
+  const places = podiumOf(
+    [
+      replay(125.5, [0, 5, 6, 6, 6, 11], [2, 3]),
+      { ...there, durationSeconds: 4.2 },
+    ],
+    ['gap', 'other'],
+  );
+  equal(
+    places.map(({ name, place, seconds }) => [
+      name,
+      place,
+      Math.round((seconds ?? NaN) * 10) / 10,
+    ]),
+    [
+      ['other', 1, 4.2],
+      ['gap', 2, 4.4],
+    ],
+    'the one really there first wins',
+  );
+});
+
 await test('two who finish in the same time share the top step', () => {
   equal(
     standings([ME, { name: '쌍둥이', record: ME.record }, MINSU]).map(
