@@ -1,11 +1,11 @@
 /* The ceremony after a battle, laid over the race screen: the same page, the same type, a little more play. */
 .podium-screen {
   position: fixed;
-  z-index: 12;
+  z-index: var(--z-podium);
   inset: 0;
   display: grid;
   grid-template: auto minmax(280px, 1fr) auto / minmax(0, 1fr);
-  padding: 26px 60px 34px;
+  padding: 24px 60px 32px;
   overflow: auto;
   background: var(--ground);
 }
@@ -34,7 +34,7 @@
   height: 100%;
   filter: saturate(0.84);
   opacity: 0;
-  transition: opacity 0.3s;
+  transition: opacity 0.25s var(--ease);
 }
 
 .vs-ready .pd-stage canvas {
@@ -46,11 +46,12 @@
   position: absolute;
   top: 0;
   left: 0;
-  color: #8a9496;
+  color: var(--bar);
   font-size: 30px;
   font-weight: 600;
   line-height: 1;
-  visibility: hidden;
+  opacity: 0;
+  transition: opacity 0.25s var(--ease);
 }
 
 /* Who it is, over each head. */
@@ -61,13 +62,15 @@
   font-size: 15px;
   font-weight: 600;
   line-height: 1.2;
-  visibility: hidden;
+  opacity: 0;
+  transition: opacity 0.25s var(--ease);
   white-space: nowrap;
 }
 
+/* The numbers and names come in with the figures they belong to. */
 .vs-ready .pd-step,
 .vs-ready .pd-name {
-  visibility: visible;
+  opacity: 1;
 }
 
 .pd-confetti i {
@@ -134,7 +137,7 @@
 }
 
 .pd-time {
-  font-size: 19px;
+  font-size: 18px;
 }
 
 .pd-behind {

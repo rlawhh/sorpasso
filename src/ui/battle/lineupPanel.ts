@@ -20,6 +20,7 @@ import {
 } from '../../parse/twinFile';
 import type { ReceivedTwin } from '../../store/runStorage';
 import { trackRun } from '../course/run';
+import { askTwice } from '../twice';
 import {
   cleanName,
   defaultName,
@@ -253,7 +254,7 @@ export function createLineupPanel({
     const day = document.createElement('b');
     day.textContent = formatDay(record.startMs);
     const facts = document.createElement('span');
-    facts.textContent = `${formatKm(metres)} · ${formatDuration(seconds * 1000)}`;
+    facts.textContent = `${formatKm(metres)}, ${formatDuration(seconds * 1000)}`;
     const join = document.createElement('button');
     join.type = 'button';
     join.className = 'lu-join btn-plain';
@@ -280,15 +281,24 @@ export function createLineupPanel({
     const line = document.createElement('li');
     const name = document.createElement('b');
     name.textContent = displayName ?? '이름 없는 분신';
+    // The row has little room: a name cut short can still be read in full.
+    name.title = name.textContent;
     const facts = document.createElement('span');
-    facts.textContent = `${formatKm(metres)} · ${formatDuration(seconds * 1000)}`;
-    const button = (className: string, label: string, act: () => void) => {
+    facts.textContent = `${formatKm(metres)}, ${formatDuration(seconds * 1000)}`;
+    const button = (
+      className: string,
+      label: string,
+      act: () => void,
+      /** Throws something away, so it asks once more first. */
+      twice = false,
+    ) => {
       const made = document.createElement('button');
       made.type = 'button';
       made.className = `${className} btn-plain`;
       made.textContent = label;
       made.setAttribute('aria-label', `${name.textContent} ${label}`);
-      made.addEventListener('click', act);
+      if (twice) askTwice(made, act);
+      else made.addEventListener('click', act);
       return made;
     };
     line.append(
@@ -313,21 +323,25 @@ export function createLineupPanel({
           show();
         }),
       ),
-      button('lu-forget', '지우기', () =>
-        run(async () => {
-          try {
-            await storage?.deleteReceivedTwin(id);
-          } catch (error) {
-            // It is still in the store, so it stays offered: the list never says less than the store holds.
-            console.error(error);
-            showProblems([
-              { fileName: name.textContent!, message: NOT_FORGOTTEN },
-            ]);
-            return;
-          }
-          kept = kept.filter((other) => other.id !== id);
-          show();
-        }),
+      button(
+        'lu-forget',
+        '지우기',
+        () =>
+          run(async () => {
+            try {
+              await storage?.deleteReceivedTwin(id);
+            } catch (error) {
+              // It is still in the store, so it stays offered: the list never says less than the store holds.
+              console.error(error);
+              showProblems([
+                { fileName: name.textContent!, message: NOT_FORGOTTEN },
+              ]);
+              return;
+            }
+            kept = kept.filter((other) => other.id !== id);
+            show();
+          }),
+        true,
       ),
     );
     return line;
@@ -474,10 +488,15 @@ function row(
   file.textContent =
     'twin' in entrant
       ? entrant.fileName
-        ? `${entrant.fileName} · 분신 파일`
+        ? `${entrant.fileName}, 분신 파일`
         : '받아 둔 분신 파일'
       : entrant.record.fileName;
-  main.append(name, file);
+  file.title = file.textContent;
+  // A label that is seen: what the field is for, and how long a name may be.
+  const label = document.createElement('label');
+  label.className = 'lu-label';
+  label.append('이름 (10자까지)', name);
+  main.append(label, file);
 
   const number = (className: string, text: string) => {
     const cell = document.createElement('span');

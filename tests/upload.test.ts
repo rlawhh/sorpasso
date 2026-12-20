@@ -433,7 +433,14 @@ await test('a record is kept: it is there when the screen opens again, until it 
   forget.click();
   await whenRead(again);
   equal(again.querySelectorAll('.up-row').length, 1, 'one press: still there');
-  equal(forget.textContent, '한 번 더 누르면 지워요', 'it asks once more');
+  // Both wordings are in the button from the start, one of them hidden, so the row does not shift when it asks.
+  const said = () =>
+    [...forget.children]
+      .filter((label) => !label.hasAttribute('data-hidden'))
+      .map((label) => label.textContent)
+      .join(' | ');
+  equal(said(), '한 번 더 누르면 지워요', 'it asks once more');
+  equal(forget.children.length, 2, 'the other wording keeps its room');
   forget.click();
   await whenRead(again);
   equal(again.querySelectorAll('.up-row').length, 0, 'gone from the list');

@@ -1,5 +1,6 @@
 import { formatDuration } from '../upload/records';
 import { formatKm, formatPace } from '../upload/totals';
+import { plain } from '../plot';
 import type { Versus } from './versusData';
 
 export const DIFFERENT_COURSE =
@@ -45,7 +46,7 @@ export function splitTable(
       <tbody>${runs
         .map(
           (_, i) => `<tr>
-            <th scope="row"><i style="background:${colours[i]}"></i>${names[i]}</th>
+            <th scope="row"><i style="background:${colours[i]}"></i>${plain(names[i])}</th>
             ${first
               .map((__, k) => {
                 const own = splits[i][k];
@@ -63,4 +64,41 @@ export function splitTable(
         )
         .join('')}</tbody>
     </table>`;
+}
+
+/**
+ * A gap graph as numbers: seconds ahead of the first run at every kilometre and at the end. Nothing is filled in.
+ */
+export function gapTable(
+  headers: readonly string[],
+  curves: readonly (readonly (number | null)[])[],
+  total: number,
+): string {
+  const stops = [
+    ...Array.from(
+      { length: Math.max(Math.ceil(total / 1000) - 1, 0) },
+      (_, k) => (k + 1) * 1000,
+    ),
+    total,
+  ];
+  const cell = (lead: number | null | undefined) =>
+    lead == null
+      ? 'GPS 끊김'
+      : Math.round(lead) === 0
+        ? '같음'
+        : `${Math.abs(Math.round(lead))}초 ${lead > 0 ? '앞' : '뒤'}`;
+  return `<details class="plot-table"><summary>표로 보기</summary><table>
+    <thead><tr><th scope="col">지점</th>${headers.map((name) => `<th scope="col">${plain(name)}</th>`).join('')}</tr></thead>
+    <tbody>${stops
+      .map(
+        (metres) =>
+          `<tr><th scope="row">${metres === total ? '끝' : `${metres / 1000} km`}</th>${curves
+            .map(
+              (curve) =>
+                `<td>${cell(curve[Math.round((metres / total) * (curve.length - 1))])}</td>`,
+            )
+            .join('')}</tr>`,
+      )
+      .join('')}</tbody>
+  </table></details>`;
 }

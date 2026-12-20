@@ -182,6 +182,22 @@ await test('slope: off until heights are in, then the graph is the hill', () =>
         '[data-tint="slope"]',
       )!;
       equal(slope.disabled, true, 'off at first');
+      // Until the heights are in, their places say so; nothing is left blank to jump later.
+      equal(
+        [
+          text(element.querySelector('.cs-rise')),
+          text(element.querySelector('.cs-height-from')),
+        ],
+        ['–', '높이를 불러오는 중이에요.'],
+        'waiting is said',
+      );
+      const scale = () => [...element.querySelectorAll('.plot-y')].map(text);
+      equal(
+        scale().map((words) => /^\d+'\d\d"( 이상)?$/.test(words)),
+        [true, true],
+        `the graph's scale in pace: ${scale().join(' / ')}`,
+      );
+      equal(scale()[1].endsWith('이상'), true, 'the slowest are cut off there');
       await ready;
       equal(slope.disabled, false, 'on after');
       equal(
@@ -193,6 +209,11 @@ await test('slope: off until heights are in, then the graph is the hill', () =>
       const before = line.getAttribute('d');
       slope.click();
       equal(line.getAttribute('d') === before, false, 'redrawn');
+      equal(
+        scale().map((words) => /^\d+ m$/.test(words)),
+        [true, true],
+        `the scale in metres of height: ${scale().join(' / ')}`,
+      );
       equal(slope.getAttribute('aria-pressed'), 'true', 'pressed');
     },
   ));
@@ -208,7 +229,7 @@ await test('arrow keys on the graph move the spot on the map', () =>
     equal(plot.getAttribute('aria-valuenow'), '2500', 'metres');
     equal(
       text(element.querySelector('.cs-now')),
-      `2.50 km 5'00", 평지`,
+      `5'00", 평지 2.50 km`,
       'words',
     );
   }));

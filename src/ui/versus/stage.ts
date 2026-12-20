@@ -5,7 +5,7 @@ import { loadRunner, type Runner } from '../../twin/runner';
 /**
  * Shirt colours, newest run first. Past runs are clay figures, so the newest stays the only one that looks alive.
  */
-export const SHIRTS = ['#c92a17', '#4f7fa3', '#2f353b', '#b08a3e'];
+export const SHIRTS = ['#c92a17', '#3980ae', '#ab8433', '#424986'];
 /** With one past run no colour is needed to tell it: it is the grey one. */
 const GREY_SHIRT = '#b4bfc7';
 /** Bodies are drawn bigger than the distance between them (a true scale would leave dots): metres in the picture per metre of gap. */

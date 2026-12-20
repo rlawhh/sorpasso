@@ -246,6 +246,29 @@ await test('the screen opens with the result, and the graph goes back along the 
       [`5'00"`, '11:00', `5'30"`],
       'what stands out',
     );
+    // The graph's own numbers can be read as a table: seconds ahead at every kilometre and at the end.
+    const rows = [...element.querySelectorAll('.plot-table tbody tr')].map(
+      text,
+    );
+    equal(
+      [rows[0], rows[rows.length - 1]],
+      ['1 km30초 뒤', '끝30초 앞'],
+      'the graph as a table',
+    );
+    // Pointing at the graph reads it there, value first, and moves nothing.
+    const { left, width } = plot.getBoundingClientRect();
+    plot.dispatchEvent(
+      new PointerEvent('pointermove', {
+        pointerType: 'mouse',
+        clientX: left + width / 2,
+      }),
+    );
+    equal(
+      text(element.querySelector('.plot-tip')),
+      '30초1월 13일이 앞, 1.00 km',
+      'what the pointer reads',
+    );
+    equal(title(), '1월 13일이 30초 앞서요', 'the title stays');
   }));
 
 await test('different courses: the finishing times are not set against each other', () =>
@@ -355,6 +378,16 @@ await test('three runs: a lane each, set against the newest', async () => {
       'lanes half way',
     );
     equal(element.querySelectorAll('.plot-line').length, 3, 'lines');
+    equal(
+      [...element.querySelectorAll('.vs-ends li')].map(text),
+      ['1월 20일', '1월 13일', '1월 6일'],
+      'a name at the end of every line',
+    );
+    equal(
+      [...element.querySelectorAll('.plot-table thead th')].map(text),
+      ['지점', '1월 13일', '1월 6일'],
+      'the graph as a table, set against the newest',
+    );
   } finally {
     close();
     root.remove();

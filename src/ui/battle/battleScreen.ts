@@ -134,6 +134,8 @@ function createHud(names: readonly string[], colours: readonly string[]) {
     tag.className = i ? 'bt-tag' : 'bt-tag bt-mine';
     tag.setAttribute('aria-hidden', 'true');
     tag.textContent = name;
+    // A long name is cut short over the head: the whole of it can still be read.
+    tag.title = name;
     return tag;
   });
   /** Says a word in the middle with a pop; said again, it pops again. */
@@ -144,6 +146,15 @@ function createHud(names: readonly string[], colours: readonly string[]) {
     if (!word) return;
     void where.offsetWidth;
     where.classList.add('bt-pop');
+  };
+  /** Puts up the banner for a moment. Called again while it is up, it only changes its words and stays. */
+  let shouting = 0;
+  const shout = (word: string): void => {
+    const where = find('.bt-shout');
+    where.textContent = word;
+    where.classList.add('bt-pop');
+    clearTimeout(shouting);
+    shouting = window.setTimeout(() => where.classList.remove('bt-pop'), 1250);
   };
   /** My place the last time it was shown, to shout when it changes. */
   let before = 0;
@@ -189,7 +200,7 @@ function createHud(names: readonly string[], colours: readonly string[]) {
             a - b,
         );
       rows.forEach(({ row, place, note }, i) => {
-        row.style.setProperty('--at', String(order.indexOf(i)));
+        row.style.transform = `translateY(${order.indexOf(i) * 50}px)`;
         row.classList.toggle('bt-first', places[i] === 1);
         place.textContent = places[i] ? String(places[i]) : '–';
         // The distance is of this very moment; who is called the leader follows the place that is shown.
@@ -210,10 +221,7 @@ function createHud(names: readonly string[], colours: readonly string[]) {
       find('.bt-way em').textContent = `${formatKm(at)} / ${formatKm(total)}`;
       // My place changed while the race was running: that is shouted.
       if (playing && mine > 0 && before > 0 && mine !== before && at < total)
-        say(
-          find('.bt-shout'),
-          mine < before ? `추월! ${mine}등` : `${mine}등으로 밀렸어요`,
-        );
+        shout(mine < before ? `추월! ${mine}등` : `${mine}등으로 밀렸어요`);
       before = mine;
     },
   };
