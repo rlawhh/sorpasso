@@ -84,6 +84,24 @@ await test('a past run is clay with its own shirt; today keeps skin', async () =
   past.dispose();
 });
 
+await test('a runner changes clothes where it stands, and goes back to the usual ones', async () => {
+  const { root, wear, dispose } = await loadRunner({ shirt: '#a4513f' });
+  const colour = (mesh: string) =>
+    `#${material(root, mesh).color.getHexString()}`;
+  const usual = [colour('bottom'), colour('shoes')];
+  const shirt = material(root, 'top');
+  wear({ shirt: '#2f65b8', bottom: '#f2c84b', shoes: '#ffffff' });
+  assert(
+    [colour('top'), colour('bottom'), colour('shoes')].join() ===
+      '#2f65b8,#f2c84b,#ffffff',
+    'not what was picked',
+  );
+  assert(material(root, 'top') === shirt, 'a new material was made');
+  wear({ shirt: '#a4513f' });
+  assert([colour('bottom'), colour('shoes')].join() === usual.join(), 'usual');
+  dispose();
+});
+
 const output = document.querySelector<HTMLPreElement>('#results');
 if (!output) throw new Error('Missing test output element');
 output.textContent = `${results.join('\n')}\nTOTAL ${results.length}; FAILED ${failed}`;

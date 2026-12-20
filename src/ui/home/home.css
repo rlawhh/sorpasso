@@ -46,15 +46,16 @@
   min-width: 0;
   overflow: hidden;
   scrollbar-gutter: stable;
-  padding: 0 32px;
+  padding: 0 40px;
   border-bottom: 1px solid var(--line);
 }
 
 .hm-strip {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) repeat(4, auto) minmax(0, 1fr);
   align-items: center;
-  gap: 20px;
-  max-width: 1360px;
+  gap: 28px;
+  max-width: 1840px;
   height: 100%;
   margin: 0 auto;
 }
@@ -101,7 +102,8 @@
 
 /* What the last upload said, beside the button that did it: nothing on the screen has to move for it. */
 .hm-note {
-  flex: 1;
+  grid-row: 1;
+  grid-column: 6;
   min-width: 0;
   margin: 0;
   overflow: hidden;
@@ -112,11 +114,68 @@
   white-space: nowrap;
 }
 
-.hm-add {
-  flex: none;
-  min-height: 40px;
-  margin-left: auto;
-  padding: 0 16px;
+/* Over the opening picture the bar is only its words, in white; once the picture is scrolled away it is a bar again. */
+.hm-front {
+  grid-template-rows: minmax(0, 1fr);
+}
+
+.hm-front .hm-main {
+  scrollbar-gutter: auto;
+  padding: 0;
+}
+
+.hm-front .hm-view {
+  max-width: none;
+}
+
+.hm-front .hm-rail {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 1;
+  height: 64px;
+  background: var(--paper);
+  transition:
+    background-color 0.2s ease,
+    color 0.2s ease;
+}
+
+.hm-front .hm-rail,
+.hm-front .hm-strip {
+  max-width: none;
+}
+
+.hm-front .hm-rail {
+  scrollbar-gutter: auto;
+  padding: 0 40px;
+}
+
+.hm-front:not(.hm-past) .hm-rail {
+  border-color: transparent;
+  background: none;
+  color: #fff;
+}
+
+.hm-front:not(.hm-past) .hm-rail * {
+  color: inherit;
+}
+
+.hm-front:not(.hm-past) .hm-logo path {
+  stroke: currentColor !important;
+}
+
+.hm-front:not(.hm-past) .hm-tab:not([aria-current], :disabled) {
+  opacity: 0.82;
+}
+
+.hm-front .hm-problems {
+  position: absolute;
+  inset: 72px 40px auto;
+  z-index: 1;
+  margin: 0 auto;
+}
+
+.hm-race > .btn-back {
+  margin: -16px 0 4px -5px;
 }
 
 .hm-file {
@@ -141,7 +200,7 @@
   min-width: 0;
   overflow-y: auto;
   scrollbar-gutter: stable;
-  padding: 28px 32px 48px;
+  padding: 28px 40px 48px;
 }
 
 .hm-main:focus {
@@ -149,7 +208,7 @@
 }
 
 .hm-view {
-  max-width: 1360px;
+  max-width: 1840px;
   margin: 0 auto;
 }
 
@@ -181,7 +240,7 @@
 
 /* What went wrong with an upload: said loudly, at the top. */
 .hm-problems {
-  max-width: 1360px;
+  max-width: 1840px;
   margin: 0 auto 20px;
   padding: 10px 14px;
   border-radius: var(--r-ctl);
@@ -939,7 +998,7 @@ button.hm-chip::after {
   font-weight: 400;
 }
 
-.hm-count {
+.hm-times {
   margin: 0;
   color: var(--sub);
   font-size: 13px;
@@ -1005,88 +1064,512 @@ button.hm-chip::after {
   text-align: center;
 }
 
-/* The way into the game is said quietly: only the battle itself looks like a game. */
-.hm-invite {
+/*
+ * The opening of home: the stadium, with the two of me on it. Its four skies lie over each other and one of them is
+ * seen; the track and the runners are drawn over them (opening.ts), which keep their horizon at 67% of the height.
+ * All words on it are white and stand on the left, where nobody runs.
+ */
+.hm-open {
+  position: relative;
+  height: 100svh;
+  min-height: 560px;
+  overflow: hidden;
+  background: #3c3027;
+  color: #fff;
+}
+
+.hm-sky {
+  position: absolute;
+  inset: 0 0 30%;
+  overflow: hidden;
+  opacity: 0;
+  transition: opacity 1.1s ease-in-out;
+}
+
+.hm-now-sky {
+  opacity: 1;
+}
+
+/* Both go by as the two run on, the trees slower than the lamps in front of them. Out of focus, as far things are. */
+.hm-lamps,
+.hm-trees {
+  position: absolute;
+  left: 0;
+  width: calc(100% + 1600px);
+  background: repeat-x 0 100%;
+  animation: hm-by 110s linear infinite;
+}
+
+.hm-lamps {
+  bottom: 4%;
+  height: 300px;
+  opacity: 0.8;
+  filter: blur(5px);
+  animation-duration: 75s;
+}
+
+.hm-trees {
+  bottom: 2%;
+  height: 90px;
+  filter: blur(4px);
+}
+
+@keyframes hm-by {
+  to {
+    transform: translateX(-1600px);
+  }
+}
+
+.hm-live {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  transition: opacity 0.5s var(--ease);
+}
+
+.hm-live.hm-ready {
+  opacity: 1;
+}
+
+/* Darker towards the foot and the left, so that white can be read on every sky. */
+.hm-over {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(0deg, rgb(20 14 14 / 0.5), transparent 40%),
+    linear-gradient(90deg, rgb(22 36 60 / 0.46) 20%, transparent 68%);
+}
+
+.hm-board,
+.hm-words {
+  transition:
+    opacity 0.26s ease,
+    transform 0.26s var(--ease);
+}
+
+.hm-turning .hm-board,
+.hm-turning .hm-words {
+  opacity: 0;
+}
+
+/* The four things people share of a run, large, between the edge and the runners. */
+.hm-board {
+  position: absolute;
+  top: 12%;
+  left: 10%;
   display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-}
-
-.hm-invite p {
-  max-width: 36em;
-  margin: 4px 0 16px;
-  color: var(--sub);
-  font-size: 13px;
-}
-
-/* The empty home: what this is, two ways in, and a drawing of what an upload turns into. */
-.hm-start {
-  display: grid;
-  grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
   align-items: center;
-  gap: 40px 64px;
-  padding-top: clamp(16px, 7svh, 72px);
+  gap: clamp(32px, 4.5vw, 96px);
+  height: 51%;
 }
 
-.hm-first {
+.hm-sum {
   display: grid;
-  justify-items: start;
-  gap: 16px;
-}
-
-.hm-first .hm-say {
-  max-width: 30em;
+  gap: clamp(10px, 2.4svh, 26px);
   margin: 0;
-  font-size: 16px;
 }
 
-.hm-ways {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 8px;
+.hm-sum dt {
+  font-size: clamp(15px, 2svh, 19px);
+  font-weight: 500;
+}
+
+.hm-sum dd {
+  margin: 0;
+  font-size: clamp(44px, min(8.4svh, 4.9vw), 92px);
+  font-weight: 600;
+  font-variant-numeric: normal;
+  line-height: 1.08;
+  letter-spacing: -0.03em;
+  white-space: nowrap;
+}
+
+.hm-view .hm-way .up-glyph {
+  display: block;
+  width: min(46svh, 24vw);
+  height: min(46svh, 24vw);
+  overflow: visible;
+  filter: drop-shadow(0 2px 14px rgb(20 30 50 / 0.28));
+}
+
+.hm-way path,
+.hm-shot path {
+  fill: none;
+  stroke: #fff;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.hm-way path {
+  stroke-width: 0.85;
+}
+
+.hm-words {
+  position: absolute;
+  bottom: 40px;
+  left: 40px;
+}
+
+.hm-words h1 {
+  font-size: clamp(34px, 5svh, 48px);
+  font-weight: 650;
+  letter-spacing: -0.025em;
+}
+
+.hm-greet {
+  margin: 8px 0 22px;
+  font-size: 18px;
+}
+
+/* On a picture the two choices are a white pill and plain words. */
+.hm-open .btn-main,
+.hm-change .btn-main {
+  background: #fff;
+  color: var(--ink);
+}
+
+.hm-open .btn-line,
+.hm-change .btn-line {
+  border-color: rgb(255 255 255 / 0.55);
+  background: none;
 }
 
 .hm-howto {
-  max-width: 36em;
+  max-width: 44em;
+  margin: 20px 0 0;
+  font-size: 14px;
+}
+
+/* My last runs take turns: the line under a day fills while it is shown. */
+.hm-turns {
+  position: absolute;
+  right: 40px;
+  bottom: 40px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.hm-turns button {
+  position: relative;
+  min-width: 84px;
+  height: 44px;
+  padding: 0 4px;
+  color: #fff;
+  font-size: 14px;
+  font-weight: 500;
+  text-align: left;
+  opacity: 0.75;
+}
+
+.hm-turns button[aria-pressed='true'] {
+  opacity: 1;
+}
+
+.hm-turns button:not(.hm-hold)::after,
+.hm-turns i {
+  position: absolute;
+  right: 4px;
+  bottom: 4px;
+  left: 4px;
+  height: 2px;
+  background: #fff;
+  content: '';
+}
+
+.hm-turns button:not(.hm-hold)::after {
+  opacity: 0.35;
+}
+
+.hm-turns i {
+  z-index: 1;
+  transform: scaleX(0);
+  transform-origin: 0 50%;
+}
+
+.hm-turns [aria-pressed='true'] i {
+  animation: hm-fill 5s linear forwards;
+}
+
+.hm-held [aria-pressed='true'] i {
+  animation-play-state: paused;
+}
+
+.hm-turns .hm-hold {
+  display: grid;
+  place-items: center;
+  min-width: 44px;
+  margin-left: 8px;
+  opacity: 1;
+}
+
+@keyframes hm-fill {
+  to {
+    transform: scaleX(1);
+  }
+}
+
+/* A picture that stays while it is scrolled through: what happens in it follows the scroll (flight.ts, change.ts). */
+.hm-scrolled {
+  position: relative;
+}
+
+.hm-pin {
+  position: sticky;
+  top: 0;
+  height: 100svh;
+  min-height: 560px;
+  overflow: hidden;
+}
+
+/* The flight along my course. White paper, as the page before and after it. */
+.hm-fly {
+  height: 520svh;
+  background: #e7edef;
+}
+
+/* Paper under the words, so that a wall passing behind them cannot swallow them. */
+.hm-fly .hm-pin::after {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    90deg,
+    rgb(231 237 239 / 0.94) 14%,
+    transparent 46%
+  );
+  content: '';
+  pointer-events: none;
+}
+
+.hm-title,
+.hm-mark-now {
+  position: absolute;
+  z-index: 1;
+  left: 40px;
+  transition:
+    opacity 0.35s ease,
+    transform 0.35s var(--ease);
+}
+
+.hm-title {
+  bottom: 56px;
+}
+
+.hm-title h2 {
+  font-size: clamp(48px, 10svh, 112px);
+  font-weight: 650;
+  line-height: 1.05;
+  letter-spacing: -0.045em;
+}
+
+.hm-title p {
+  margin: 14px 0 0;
+  font-size: 18px;
+}
+
+.hm-mark-now {
+  top: 50%;
+  display: grid;
+  translate: 0 -50%;
+}
+
+.hm-mark-now span {
+  font-size: clamp(22px, 3.4svh, 32px);
+  font-weight: 600;
+}
+
+.hm-mark-now b {
+  font-size: clamp(96px, 23svh, 248px);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  letter-spacing: -0.055em;
+}
+
+.hm-mark-now small {
+  margin-top: 8px;
+  font-size: 18px;
+}
+
+.hm-away {
+  opacity: 0;
+  transform: translateY(16px);
+}
+
+/* The way over to the battle. */
+.hm-change {
+  height: 300svh;
+  color: #fff;
+}
+
+.hm-change .hm-sky {
+  bottom: calc(97% - var(--horizon, 0.43) * 100%);
+}
+
+.hm-change .hm-invite {
+  position: absolute;
+  bottom: 48px;
+  left: 40px;
+}
+
+.hm-change .hm-pin::after {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    75deg,
+    rgb(16 36 62 / 0.5),
+    rgb(16 36 62 / 0.12) 42%,
+    transparent 60%
+  );
+  content: '';
+  pointer-events: none;
+}
+
+.hm-change .hm-invite {
+  z-index: 1;
+}
+
+.hm-change h2 {
+  font-size: clamp(40px, 8svh, 84px);
+  font-weight: 650;
+  line-height: 1.12;
+  letter-spacing: -0.04em;
+}
+
+.hm-change h2 span {
+  display: block;
+}
+
+.hm-change p {
+  margin: 16px 0 26px;
+  font-size: 18px;
+}
+
+/* Under the picture: what I ran last, then the two other things to do. */
+.hm-last {
+  max-width: 1920px;
+  margin: 0 auto;
+  padding: 88px 40px 96px;
+}
+
+.hm-last h2 {
+  font-size: 26px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+}
+
+.hm-last .hm-khead {
+  margin-bottom: 18px;
+}
+
+.hm-last .hm-khead p {
+  display: flex;
+  align-items: center;
+  gap: 24px;
   margin: 0;
   color: var(--sub);
-  font-size: 13px;
 }
 
-.hm-start .hm-invite {
-  grid-column: 1 / -1;
-  margin-top: clamp(16px, 7svh, 64px);
-  padding-top: 28px;
-  border-top: 1px solid var(--line);
+.hm-last .hm-to-records {
+  min-height: 44px;
+  padding: 0;
+  color: var(--ink);
+  font-weight: 600;
 }
 
-/* What an upload turns into, as a drawing: the ruler, the gap along it and the reading line. It says it is one. */
-.hm-sketch {
-  width: 100%;
-  max-width: 640px;
+.hm-shots {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+/* They rise into sight one after the other, and lean towards the pointer. */
+.hm-shot,
+.hm-next {
+  transition:
+    transform 0.7s var(--ease),
+    opacity 0.5s ease;
+}
+
+.hm-shots > :nth-child(2) {
+  transition-delay: 0.08s;
+}
+
+.hm-shots > :nth-child(3) {
+  transition-delay: 0.14s;
+}
+
+.hm-shots > :nth-child(4) {
+  transition-delay: 0.19s;
+}
+
+.hm-low {
+  opacity: 0;
+  transform: perspective(900px) translateY(90px) rotateX(16deg);
+}
+
+.hm-shot {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  aspect-ratio: 3 / 4;
+  padding: 20px;
+  overflow: hidden;
+  background: 50% 50% / cover;
+  color: #fff;
+  text-align: left;
+}
+
+.hm-shot::before {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    rgb(18 34 52 / 0.42),
+    rgb(18 34 52 / 0.1) 45%,
+    rgb(14 24 34 / 0.6)
+  );
+  content: '';
+  transition: opacity 0.2s ease;
+}
+
+.hm-shot > * {
+  position: relative;
+}
+
+.hm-shot b {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.hm-view .hm-shot .up-glyph {
+  width: 46%;
+  height: auto;
+  margin: auto;
   overflow: visible;
 }
 
-.hm-sketch path {
-  fill: none;
-  stroke: var(--ink);
-  stroke-width: 1;
-  vector-effect: non-scaling-stroke;
+.hm-shot path {
+  stroke-width: 1.5;
 }
 
-.hm-sketch .hm-faint {
-  stroke: color-mix(in srgb, var(--ink) 26%, var(--paper));
+.hm-shot strong {
+  font-size: 34px;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
 }
 
-.hm-sketch .hm-drawn {
-  stroke-width: 2;
-  stroke-linecap: round;
-}
-
-.hm-sketch text {
-  fill: var(--sub);
-  font-size: 12px;
+.hm-next {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  aspect-ratio: 3 / 4;
+  background: var(--wash);
+  font-weight: 600;
 }
 
 /* My twin: which record's it is. */
@@ -1178,7 +1661,11 @@ button.hm-chip::after {
   }
 
   .hm-strip {
-    gap: 8px;
+    gap: 12px;
+  }
+
+  .hm-shots {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .hm-logo {
@@ -1196,8 +1683,7 @@ button.hm-chip::after {
 
   .hm-top,
   .hm-desk,
-  .hm-below,
-  .hm-start {
+  .hm-below {
     grid-template-columns: minmax(0, 1fr);
   }
 
@@ -1227,5 +1713,53 @@ button.hm-chip::after {
 @media (prefers-reduced-motion: reduce) {
   .hm-flash {
     transform: translate(-50%, 0);
+  }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .hm-shot:hover::before {
+    opacity: 0.6;
+  }
+
+  .hm-open .btn-main:hover,
+  .hm-change .btn-main:hover {
+    background: rgb(255 255 255 / 0.88);
+  }
+
+  .hm-open .btn-line:hover,
+  .hm-change .btn-line:hover {
+    border-color: #fff;
+    background: rgb(255 255 255 / 0.14);
+  }
+
+  .hm-next:hover {
+    background: color-mix(in oklab, var(--ink) 8%, var(--paper));
+  }
+
+  .hm-front:not(.hm-past) .hm-tab:not(:disabled):hover {
+    color: #fff;
+    opacity: 1;
+  }
+}
+
+/* Less motion: nothing flies, nothing turns by itself, and nobody has to scroll through what stands still. */
+@media (prefers-reduced-motion: reduce) {
+  .hm-lamps,
+  .hm-trees,
+  .hm-turns [aria-pressed='true'] i {
+    animation: none;
+  }
+
+  .hm-turns [aria-pressed='true'] i {
+    transform: none;
+  }
+
+  .hm-hold {
+    display: none !important;
+  }
+
+  .hm-fly,
+  .hm-change {
+    height: 100svh;
   }
 }

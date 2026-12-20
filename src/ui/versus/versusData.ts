@@ -175,6 +175,84 @@ export function clockAt({ runs, total, same }: Versus, metres: number): number {
   );
 }
 
+/** Metres every run was ahead of the first one when the one in front got to a spot, by where each was last seen. */
+function seenAhead(versus: Versus, metres: number): number[] {
+  const clock = clockAt(versus, metres);
+  const [first, ...others] = versus.runs.map((run) => metresAt(run, clock));
+  return [0, ...others.map((place) => place - first)];
+}
+
+/** Spots along the course the smoothed gaps are kept for, and how many to each side are averaged (three times over). */
+const SPOTS = 1800;
+const REACH = 30;
+/** Who leads changes all the time in the first metres: a passing there is none. */
+const SETTLED = 0.04;
+/** Worked out once for a comparison, so the same spot always gives the same picture, forwards, backwards or by hand. */
+const smoothed = new WeakMap<Versus, number[][]>();
+
+/**
+ * Metres every run is ahead of the first one, for the picture only. GPS puts a runner a few metres off every second,
+ * and a replay shows a minute or more of the run in every second: drawn as measured, both bodies are thrown back and
+ * forth many times a second. So the gap is averaged along the course here; what is said in numbers is not
+ * (`metresAhead`). At the start, at the finish and where the lead last changed hands it is exactly as measured.
+ */
+export function aheadOnStage(versus: Versus, metres: number): number[] {
+  let gaps = smoothed.get(versus);
+  if (!gaps) {
+    const seen = Array.from({ length: SPOTS + 1 }, (_, k) =>
+      seenAhead(versus, (k / SPOTS) * versus.total),
+    );
+    gaps = versus.runs.map((_, i) => steady(seen.map((ahead) => ahead[i])));
+    smoothed.set(versus, gaps);
+  }
+  const at = Math.min(Math.max(metres / (versus.total || 1), 0), 1) * SPOTS;
+  const k = Math.min(Math.floor(at), SPOTS - 1);
+  return gaps.map((gap) => gap[k] + (gap[k + 1] - gap[k]) * (at - k));
+}
+
+/** Takes the jitter out of a gap, and leads the line gently back through the spot where one run passed the other. */
+function steady(gap: readonly number[]): number[] {
+  const last = gap.length - 1;
+  const line = averaged(gap);
+  const winner = Math.sign(gap[last]);
+  let passed = last;
+  while (passed > last * SETTLED && Math.sign(gap[passed - 1]) !== -winner)
+    passed--;
+  if (winner === 0 || passed <= last * SETTLED) return line;
+  const off = gap[passed] - line[passed];
+  // Never as far as an end: those are right already.
+  const wide = Math.min(REACH * 4, passed, last - passed);
+  return line.map((value, k) => {
+    const near = Math.max(1 - Math.abs(k - passed) / (wide || 1), 0);
+    return value + off * near * near * (3 - 2 * near);
+  });
+}
+
+/**
+ * A running average that keeps the first and the last value: past each end the line goes on as its own mirror image,
+ * turned upside down, so whatever lies on one side of an end is made up for on the other.
+ */
+function averaged(line: readonly number[]): number[] {
+  const last = line.length - 1;
+  const reach = Math.min(REACH, last);
+  let values = [...line];
+  for (let pass = 0; pass < 3; pass++) {
+    const from = values;
+    const at = (k: number) =>
+      k < 0
+        ? 2 * from[0] - from[-k]
+        : k > last
+          ? 2 * from[last] - from[2 * last - k]
+          : from[k];
+    values = from.map((_, k) => {
+      let sum = 0;
+      for (let j = k - reach; j <= k + reach; j++) sum += at(j);
+      return sum / (reach * 2 + 1);
+    });
+  }
+  return values;
+}
+
 /** Whole seconds run `i` finished before the first one, by the finishing times as the table shows them. */
 export function finishedBefore({ runs }: Versus, i: number): number {
   return Math.floor(runs[0].seconds) - Math.floor(runs[i].seconds);

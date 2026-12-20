@@ -19,6 +19,15 @@ export function matesOf(
     .sort((a, b) => b.record.startMs - a.record.startMs);
 }
 
+/** Who a run is set against when nobody was picked: the one before it on the same course, or else any other. */
+export const beforeOf = (
+  run: RecordRun,
+  mates: readonly RecordRun[],
+): RecordRun | null =>
+  mates.find(({ record }) => record.startMs < run.record.startMs) ??
+  mates.find((other) => other !== run) ??
+  null;
+
 /** "22초", "1분 5초": a gap as people say it. */
 export function formatGap(seconds: number): string {
   const whole = Math.round(Math.abs(seconds));
@@ -185,4 +194,41 @@ export function weeksOf(
       .filter(({ startMs }) => weeksAgo(startMs) === ago)
       .reduce((sum, { metres }) => sum + metres, 0),
   );
+}
+
+/**
+ * What home says over its picture, in few words: how the newest run stands to the one before on the same course.
+ * `before` is the day of that run as it is said ("12월 6일"), null when there is none. `ahead` as in a verdict.
+ */
+export function greetingOf(
+  metres: number,
+  before: string | null,
+  ahead: number | null,
+  /** How often the same course was run besides this time. */
+  others = 0,
+): { head: string; say: string } {
+  if (before === null)
+    return {
+      head: '이 길의 첫 기록',
+      say: others
+        ? `이 뒤로 같은 길을 ${others}번 더 달렸어요.`
+        : '같은 길을 한 번 더 달리면 지난 나와 나란히 달릴 수 있어요.',
+    };
+  const same = `${before}과 같은 길 ${formatKm(metres)}`;
+  if (ahead === null)
+    return {
+      head: '지난 나와 나란히',
+      say: `${same}. GPS가 끊겨 차이는 알 수 없어요.`,
+    };
+  if (Math.abs(ahead) < LEVEL_S)
+    return { head: '지난 나와 나란히', say: `${same}, 같은 기록으로.` };
+  return ahead > 0
+    ? {
+        head: '지난 나를 앞서다',
+        say: `${same}, ${formatGap(ahead)} 더 빠르게.`,
+      }
+    : {
+        head: '지난 내가 앞서다',
+        say: `${same}, ${formatGap(ahead)} 더 느리게.`,
+      };
 }

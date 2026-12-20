@@ -18,6 +18,7 @@ import { carried } from '../versus/pairScreen';
 import { gapTable } from '../versus/splitTable';
 import { createPair, type Pair } from '../versus/stage';
 import {
+  aheadOnStage,
   clockAt,
   metresAt,
   newestLeadAt,
@@ -25,15 +26,27 @@ import {
   type Versus,
 } from '../versus/versusData';
 import {
+  beforeOf,
   formatGap,
+  greetingOf,
   matesOf,
   stretchesOf,
   verdictOf,
   weeksOf,
   type Verdict,
 } from './homeData';
+import { createChange } from './change';
+import { createFlight } from './flight';
+import { createOpening, type Opening } from './opening';
 import { createPlayer, type Player } from './player';
 import { askTwice } from '../twice';
+import { readLook, readPerson, type PersonLook } from '../battle/looks';
+import { HOURS, LIGHTS, skyline } from '../stadium';
+import { routeGlyph } from '../upload/routeGlyph';
+import shotA from './art/run-1.jpg';
+import shotB from './art/run-2.jpg';
+import shotC from './art/run-3.jpg';
+import shotD from './art/run-4.jpg';
 import './home.css';
 
 /** What the page needs of the browser's store of my runs. */
@@ -75,6 +88,22 @@ const ICON_PAUSE =
   '<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14" stroke="currentColor" stroke-width="3"/></svg>';
 const ICON_PLAY =
   '<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5l11 7-11 7z" fill="currentColor"/></svg>';
+/** The grounds my last runs are shown on, in this order. Photos of nobody in particular (public domain). */
+const SHOTS = [shotA, shotB, shotC, shotD];
+/** What I wear on home when nothing was picked for a run. */
+const PLAIN: PersonLook = {
+  shirt: '#ffffff',
+  bottom: '#33373a',
+  shoes: '#3b4144',
+};
+/** Under this there is no course to fly along. */
+const SHORTEST_FLIGHT_M = 300;
+/** "20분 29초", "1시간 2분 5초": a time as people say it. */
+const spoken = (seconds: number) => {
+  const whole = Math.round(seconds);
+  const [hours, minutes] = [Math.floor(whole / 3600), Math.floor(whole / 60)];
+  return `${hours ? `${hours}시간 ` : ''}${minutes % 60}분 ${String(whole % 60).padStart(2, '0')}초`;
+};
 /** A figure with its unit: whatever is not a number is set smaller beside it. */
 const figure = (words: string) =>
   words.replace(/[^\d\s.:'"–]+/g, '<small>$&</small>');
@@ -165,11 +194,12 @@ export function gapPicture(
 }
 
 /**
- * The app's shell and its home screen. Home is the reading of the newest run against my past self, the way a
- * photo-finish is read: what happened in words and which two runs are meant, then one column with the two runners,
- * a ruler of the course, the gap along it and the kilometres under it, all on one distance axis and moved by one
- * line. Beside it the answer as numbers, the days I ran this course and the map. The other tabs (records, battle,
- * my twin) are shown in the same shell.
+ * The app's shell and its home screen. Home opens on one picture: my newest self running ahead of the one before at
+ * the end of the day, with the four things people share of a run (distance, pace, time, the course). Under it are the
+ * ways on: my last runs, the battle, my twin. One press away is the race against my past self, read the way a
+ * photo-finish is read: the two runners, a ruler of the course, the gap along it and the kilometres under it, all on
+ * one distance axis and moved by one line; beside it the answer as numbers, the days I ran this course and the map.
+ * The other tabs (records, battle, my twin) are shown in the same shell.
  */
 export function createHomePage(options: HomeOptions = {}): HTMLElement {
   const { storage } = options;
@@ -178,11 +208,15 @@ export function createHomePage(options: HomeOptions = {}): HTMLElement {
 
   let records: UploadedRecord[] = [];
   let baseId: string | null = null;
+  /** The run that is raced against a past self: the newest, until another one is picked on home. */
+  let racedId: string | null = null;
+  /** The race was asked for with a press: it starts as soon as it is drawn. */
+  let startRace = false;
   let problems: UploadProblem[] = [];
   /** What the last upload brought in, said once. */
   let notice = '';
   /** Which screen is shown; kept while the page is drawn again. */
-  let view: 'home' | 'battle' | 'records' | 'me' = 'home';
+  let view: 'home' | 'race' | 'battle' | 'records' | 'me' = 'home';
   /** The battle line-up, made once so the people entered stay while other screens are looked at. */
   let lineup: HTMLElement | null = null;
   /** The twin screens made so far, by the record they are for, and the record whose twin is shown. */
@@ -194,14 +228,24 @@ export function createHomePage(options: HomeOptions = {}): HTMLElement {
     return runs.get(record.id)!;
   };
 
-  /** The runners of the first screen; taken away before the page is drawn again. */
+  /** The pictures and what moves them; taken away before the page is drawn again. */
+  let opening: Opening | null = null;
+  /** What gives the 3D pictures of the page back. */
+  let closers: (() => void)[] = [];
   let pair: Pair | null = null;
+  /** Brings the race's two runners in, the first time that screen is opened: a 3D picture costs too much unseen. */
+  let bringPair: (() => void) | null = null;
   let player: Player | null = null;
   let course: CourseMap | null = null;
   let watching: IntersectionObserver | null = null;
   let drawn = 0;
   function closeStage(): void {
     drawn++;
+    closers.forEach((close) => close());
+    closers = [];
+    opening = null;
+    bringPair = null;
+    page.classList.remove('hm-past');
     player?.close();
     player = null;
     pair?.close();
@@ -278,8 +322,8 @@ export function createHomePage(options: HomeOptions = {}): HTMLElement {
   }
 
   /**
-   * The bar across the top: the tabs of the app as words, what the last upload said, and the one thing to do. A tab
-   * that cannot be opened yet stays in its place and says why.
+   * The bar across the top: the tabs of the app as words, and what the last upload said. Uploading itself is done where
+   * the records are. A tab that cannot be opened yet stays in its place and says why.
    */
   const rail = (some: boolean) => `
     <a class="hm-skip" href="#hm-main">본문으로 건너뛰기</a>
@@ -291,9 +335,6 @@ export function createHomePage(options: HomeOptions = {}): HTMLElement {
         <button type="button" class="hm-tab hm-battle hm-to-battle">대결</button>
         <button type="button" class="hm-tab hm-twin hm-to-me"${some ? '' : ' disabled title="기록을 올리면 열려요"'}>내 분신</button>
         <p class="hm-note" role="status">${notice}</p>
-        <label class="hm-upload hm-add btn-main">${ICON_UP}기록 올리기
-          <input type="file" class="hm-file" multiple accept=".gpx,.fit" />
-        </label>
       </div>
     </nav>`;
   /** What went wrong with an upload, said at the top of the screen. A file's name is shown as text, never read as markup. */
@@ -301,13 +342,38 @@ export function createHomePage(options: HomeOptions = {}): HTMLElement {
     problems.length
       ? `<ul class="hm-problems" role="alert">${problems.map(({ fileName, message }) => `<li>${plain(fileName)}: ${plain(message)}</li>`).join('')}</ul>`
       : '';
-  /** The way into the game. Quiet here: only the battle itself looks like a game. */
-  const battleCard = () => `
-    <section class="hm-invite">
-      <h2 class="hm-k">친구랑 붙어 보기</h2>
-      <p>친구의 기록이나 분신 파일을 올리면 네 명까지 같이 달려요.</p>
-      <button type="button" class="btn-line hm-battle">대결하러 가기</button>
+  /**
+   * The picture home opens on. Its four skies lie over each other and one of them is seen; the track and the runners
+   * are drawn over them (opening.ts).
+   */
+  const picture = (words: string) => `
+    <section class="hm-open">
+      ${HOURS.map((hour, k) => {
+        const { trees, lamps } = skyline(LIGHTS[hour]);
+        return `<div class="hm-sky${k ? '' : ' hm-now-sky'}" aria-hidden="true" style='background-image:${LIGHTS[hour].sky}'><i class="hm-lamps" style='background-image:${lamps}'></i><i class="hm-trees" style='background-image:${trees}'></i></div>`;
+      }).join('')}
+      <canvas class="hm-live hm-track" aria-hidden="true"></canvas>
+      <div class="hm-over">${words}</div>
     </section>`;
+  /** From a record to a battle: people run over a line and come out as the runners of the game (change.ts). */
+  const bridge = (some: boolean) => {
+    const { trees, lamps } = skyline(LIGHTS.noon);
+    return `
+    <section class="hm-change hm-scrolled">
+      <div class="hm-pin">
+        <div class="hm-sky hm-now-sky" aria-hidden="true" style='background-image:${LIGHTS.noon.sky}'><i class="hm-lamps" style='background-image:${lamps}'></i><i class="hm-trees" style='background-image:${trees}'></i></div>
+        <canvas class="hm-live" aria-hidden="true"></canvas>
+        <div class="hm-invite">
+          <h2><span>혼자 달린 기록이</span> <span>대결이 되는 곳</span></h2>
+          <p>친구의 기록 파일만 있으면 네 명까지 한 트랙에서.</p>
+          <div class="hm-acts">
+            <button type="button" class="btn-main hm-battle">대결하기</button>
+            ${some ? '<button type="button" class="btn-line hm-twin">내 분신 꾸미기</button>' : ''}
+          </div>
+        </div>
+      </div>
+    </section>`;
+  };
 
   function show(): void {
     closeStage();
@@ -321,27 +387,19 @@ export function createHomePage(options: HomeOptions = {}): HTMLElement {
         <div class="hm-main" id="hm-main" tabindex="-1">
           ${trouble()}
           <section class="hm-view hm-home">
-            <div class="hm-start">
-              <div class="hm-first">
+            ${picture(`
+              <div class="hm-words">
                 <h1>과거의 나를 추월하다</h1>
-                <p class="hm-say">시계나 러닝 앱에서 내보낸 GPX나 FIT 파일을 올리면, 지난 나와 나란히 달리게 해 줘요.</p>
-                <div class="hm-ways">
-                  <label class="hm-upload btn-main">${ICON_UP}첫 기록 올리기
+                <p class="hm-greet">러닝 기록을 올리면 지난 나와 나란히 달릴 수 있어요.</p>
+                <div class="hm-acts">
+                  <label class="hm-upload btn-main">첫 기록 올리기
                     <input type="file" class="hm-file" multiple accept=".gpx,.fit" />
                   </label>
-                  <button type="button" class="btn-line hm-sample">샘플 기록으로 먼저 보기</button>
+                  <button type="button" class="btn-line hm-sample">샘플로 먼저 보기</button>
                 </div>
-                <p class="hm-howto">스트라바나 가민 커넥트에서 활동을 열고 GPX로 내보내면 돼요. 샘플은 지어낸 기록 두 개예요.</p>
-              </div>
-              <svg class="hm-sketch" viewBox="0 0 360 190" aria-hidden="true">
-                <path d="M0 30H360M0 30v12M90 30v12M180 30v12M270 30v12M360 30v12M45 30v6M135 30v6M225 30v6M315 30v6"/>
-                <path d="M0 120H360" class="hm-faint"/>
-                <path d="M0 120C50 138 110 150 160 142S230 104 270 90S335 74 360 70" class="hm-drawn"/>
-                <path d="M226 18V160" class="hm-read"/>
-                <text x="360" y="186" text-anchor="end">예시 그림</text>
-              </svg>
-              ${battleCard()}
-            </div>
+                <p class="hm-howto">스트라바나 가민 커넥트에서 내보낸 GPX, FIT 파일이면 돼요. 샘플은 지어낸 기록 두 개예요.</p>
+              </div>`)}
+            ${bridge(false)}
           </section>
           <section class="hm-view hm-arena" hidden></section>
           <section class="hm-view hm-records" hidden></section>
@@ -350,18 +408,17 @@ export function createHomePage(options: HomeOptions = {}): HTMLElement {
       return;
     }
 
-    const mates = matesOf(newest, all);
+    const raced = all.find(({ record }) => record.id === racedId) ?? newest;
+    const mates = matesOf(raced, all);
     const base =
       mates.find(
-        ({ record }) => record.id === baseId && record !== newest.record,
-      ) ??
-      mates[1] ??
-      null;
+        ({ record }) => record.id === baseId && record !== raced.record,
+      ) ?? beforeOf(raced, mates);
     const days: [string, string] = [
-      formatDay(newest.record.startMs),
+      formatDay(raced.record.startMs),
       base ? formatDay(base.record.startMs) : '',
     ];
-    const versus = base ? setAgainst([newest, base], days) : null;
+    const versus = base ? setAgainst([raced, base], days) : null;
     const said = versus ? verdictOf(versus, days) : null;
     const slowest = Math.max(...mates.map(({ seconds }) => seconds));
     const today = new Date();
@@ -399,10 +456,10 @@ export function createHomePage(options: HomeOptions = {}): HTMLElement {
     // Which run is set against which, in words: the scope of everything below.
     const scope = versus
       ? `${days[0]}과 ${days[1]}, ${versus.same ? '같은 길' : `같이 달린 ${formatKm(versus.total)}`}`
-      : formatLongDay(newest.record.startMs);
+      : formatLongDay(raced.record.startMs);
     // The two runs wear the same two marks everywhere: on the stage, the map, the list and the table.
     const keys = `<span><i class="hm-keydot hm-nowdot"></i>${days[0]}</span><span><i class="hm-keydot hm-then"></i>${days[1]}</span>`;
-    const tint = paceTint(newest.paces);
+    const tint = paceTint(raced.paces);
     // The colours stop at the 5th and 95th part of the paces, so the ends of the scale are bounds, not the extremes.
     const mapPanel = `
       <section class="hm-mappanel" aria-label="코스 지도">
@@ -412,14 +469,75 @@ export function createHomePage(options: HomeOptions = {}): HTMLElement {
           ${versus ? `<span class="hm-who">${keys}</span>` : ''}
         </div>
       </section>`;
+    const latest = [...all]
+      .sort((a, b) => b.record.startMs - a.record.startMs)
+      .slice(0, SHOTS.length);
+    const first = storyOf(latest[0], all);
     page.innerHTML = `
       ${rail(true)}
       <div class="hm-main" id="hm-main" tabindex="-1">
         ${trouble()}
         <section class="hm-view hm-home">
+          ${picture(`
+            <div class="hm-board">
+              <dl class="hm-sum">
+                <div><dt>거리</dt><dd>${first.distance}</dd></div>
+                <div><dt>페이스</dt><dd>${first.pace}</dd></div>
+                <div><dt>시간</dt><dd>${first.time}</dd></div>
+              </dl>
+              <div class="hm-way"></div>
+            </div>
+            <div class="hm-words">
+              <h1>${first.head}</h1>
+              <p class="hm-greet">${first.say}</p>
+              <div class="hm-acts">
+                <button type="button" class="btn-main hm-together"${first.base ? '' : ' hidden'}>나란히 달리기</button>
+                <button type="button" class="btn-line hm-detail">기록 자세히</button>
+              </div>
+            </div>
+            <div class="hm-turns" role="group" aria-label="보여줄 기록">
+              ${latest.map(({ record }, i) => `<button type="button" aria-pressed="${!i}">${formatDay(record.startMs)}<i></i></button>`).join('')}
+              <button type="button" class="hm-hold" aria-label="멈추기">${ICON_PAUSE}</button>
+            </div>`)}
+          ${
+            latest[0].metres >= SHORTEST_FLIGHT_M
+              ? `<section class="hm-fly hm-scrolled">
+            <div class="hm-pin">
+              <canvas class="hm-live" aria-hidden="true"></canvas>
+              <div class="hm-title"><h2>내가 달린 길</h2><p>${formatLongDay(latest[0].record.startMs)}, ${first.distance}. 벽이 높을수록 빨랐던 곳.</p></div>
+              <div class="hm-mark-now" aria-hidden="true"><span></span><b></b><small></small></div>
+            </div>
+          </section>`
+              : ''
+          }
+          <section class="hm-last">
+            <div class="hm-khead">
+              <h2>최근 러닝</h2>
+              <p><span class="hm-count">${month + 1}월 ${inMonth.length}번, ${formatKm(inMonth.reduce((sum, { metres }) => sum + metres, 0))}</span><button type="button" class="hm-to-records">기록 전체 보기</button></p>
+            </div>
+            <div class="hm-shots">
+              ${latest
+                .map(
+                  (
+                    run,
+                    i,
+                  ) => `<button type="button" class="hm-shot" style="background-image:url('${SHOTS[i]}')">
+                <b>${formatLongDay(run.record.startMs)}</b>
+                <strong>${formatKm(run.metres)}</strong>
+                <span>${formatDuration(run.seconds * 1000)}, ${formatPace(run.pace)} /km</span>
+              </button>`,
+                )
+                .join('')}
+              ${latest.length < SHOTS.length ? `<button type="button" class="hm-next hm-to-records">${ICON_UP}기록 추가하기</button>` : ''}
+            </div>
+          </section>
+          ${bridge(true)}
+        </section>
+        <section class="hm-view hm-race" hidden>
+          <button type="button" class="btn-plain btn-back hm-to-home">홈</button>
           <header class="hm-top">
             <div class="hm-verdict">
-              <h1>${said ? said.head : `${formatKm(newest.metres)}를 달렸어요`}</h1>
+              <h1>${said ? said.head : `${formatKm(raced.metres)}를 달렸어요`}</h1>
               <p class="hm-say">${
                 said
                   ? `${said.say}${said.passed !== null && said.lead ? ` <span class="hm-lead">${said.lead}</span> 순서가 바뀌었어요.` : ''}`
@@ -487,9 +605,9 @@ export function createHomePage(options: HomeOptions = {}): HTMLElement {
                     ? `<div class="hm-delta"><dt>${days[1]}보다</dt><dd class="hm-stat-diff${said.ahead !== null && said.ahead > 0 && !even ? ' hm-fast' : ''}">${figure(said.ahead === null ? '알 수 없음' : even ? '같음' : `${formatGap(said.ahead)} ${said.ahead > 0 ? '빠름' : '느림'}`)}</dd></div>`
                     : ''
                 }
-                <div><dt>시간</dt><dd>${formatDuration(newest.seconds * 1000)}</dd></div>
-                <div><dt>1 km 페이스</dt><dd>${formatPace(newest.pace)}</dd></div>
-                <div><dt>거리</dt><dd>${figure(formatKm(newest.metres))}</dd></div>
+                <div><dt>시간</dt><dd>${formatDuration(raced.seconds * 1000)}</dd></div>
+                <div><dt>1 km 페이스</dt><dd>${formatPace(raced.pace)}</dd></div>
+                <div><dt>거리</dt><dd>${figure(formatKm(raced.metres))}</dd></div>
               </dl>
               <section class="hm-days">
                 <div class="hm-khead"><h2 class="hm-k">이 길을 달린 날 <small>${mates.length}번</small></h2><span>빠를수록 막대가 길어요</span></div>
@@ -497,12 +615,12 @@ export function createHomePage(options: HomeOptions = {}): HTMLElement {
                   ${mates
                     .map((run) => {
                       const state =
-                        run === newest ? 'new' : run === base ? 'base' : '';
+                        run === raced ? 'new' : run === base ? 'base' : '';
                       return `<li class="hm-day${state ? ` hm-${state}` : ''}">
                         <b>${formatDay(run.record.startMs)}</b>
                         <span class="hm-bar"><span style="width:${(slowest > fastestDay ? 40 + ((slowest - run.seconds) / (slowest - fastestDay)) * 60 : 100).toFixed(1)}%"></span></span>
                         <span class="hm-time">${formatDuration(run.seconds * 1000)}</span>
-                        ${state === 'new' ? '<span class="hm-chip hm-good">가장 최근</span>' : state === 'base' ? '<span class="hm-chip hm-ink">비교 중</span>' : '<button type="button" class="hm-chip hm-with">이 날과 비교</button>'}
+                        ${state === 'new' ? `<span class="hm-chip hm-good">${run === newest ? '가장 최근' : '이 기록'}</span>` : state === 'base' ? '<span class="hm-chip hm-ink">비교 중</span>' : '<button type="button" class="hm-chip hm-with">이 날과 비교</button>'}
                         <button type="button" class="hm-forget" aria-label="${formatDay(run.record.startMs)} 기록 지우기">지우기</button>
                       </li>`;
                     })
@@ -518,21 +636,26 @@ export function createHomePage(options: HomeOptions = {}): HTMLElement {
               <div>
                 <h2 class="hm-k">${month + 1}월에 달린 거리</h2>
                 <div class="hm-mid">${figure(formatKm(inMonth.reduce((sum, { metres }) => sum + metres, 0)))}</div>
-                <p class="hm-count">${inMonth.length}번 달렸어요</p>
+                <p class="hm-times">${inMonth.length}번 달렸어요</p>
               </div>
               <figure class="hm-weekly">
                 <figcaption>최근 4주 (km)</figcaption>
                 <div class="hm-weeks">${weeks.map((metres, i) => `<div><i data-km="${metres ? (metres / 1000).toFixed(1) : '0'}" style="height:${((metres / most) * 100).toFixed(0)}%"${i === 3 ? ' class="hm-this"' : ''}></i><small>${['3주 전', '2주 전', '지난주', '이번 주'][i]}</small></div>`).join('')}</div>
               </figure>
             </section>
-            ${battleCard()}
           </div>
         </section>
         <section class="hm-view hm-arena" hidden></section>
         <section class="hm-view hm-records" hidden></section>
         <section class="hm-view hm-me" hidden></section>
       </div>`;
-    wire(newest, all, versus, mates, said);
+    page.querySelector('.hm-way')!.append(routeGlyph(latest[0].record));
+    page
+      .querySelectorAll('.hm-shot')
+      .forEach((shot, i) =>
+        shot.querySelector('b')!.after(routeGlyph(latest[i].record)),
+      );
+    wire(raced, all, versus, mates, said, latest);
   }
 
   function wire(
@@ -541,6 +664,7 @@ export function createHomePage(options: HomeOptions = {}): HTMLElement {
     versus: Versus | null = null,
     mates: RecordRun[] = [],
     said: Verdict | null = null,
+    latest: RecordRun[] = [],
   ): void {
     const on = (selector: string, act: (index: number) => void) =>
       page
@@ -559,10 +683,28 @@ export function createHomePage(options: HomeOptions = {}): HTMLElement {
     // One screen for each tab of the rail.
     const views = {
       home: page.querySelector<HTMLElement>('.hm-home'),
+      race: page.querySelector<HTMLElement>('.hm-race'),
       battle: page.querySelector<HTMLElement>('.hm-arena'),
       records: page.querySelector<HTMLElement>('.hm-records'),
       me: page.querySelector<HTMLElement>('.hm-me'),
     };
+    /** Whatever opens on a picture has the bar lie over it, in white, until the picture is scrolled away. */
+    let covered: HTMLElement | null = null;
+    const main = page.querySelector<HTMLElement>('.hm-main')!;
+    const cover = (shown: HTMLElement): void => {
+      covered = shown.querySelector<HTMLElement>('.hm-open, .lu-cover');
+      page.classList.toggle('hm-front', covered !== null);
+      page.classList.remove('hm-past');
+    };
+    main.addEventListener(
+      'scroll',
+      () =>
+        page.classList.toggle(
+          'hm-past',
+          covered !== null && main.scrollTop > covered.offsetHeight - 64,
+        ),
+      { passive: true },
+    );
     const go = (to: typeof view): void => {
       const shown = views[to];
       if (!shown) return;
@@ -576,7 +718,8 @@ export function createHomePage(options: HomeOptions = {}): HTMLElement {
       for (const screen of Object.values(views))
         if (screen) screen.hidden = screen !== shown;
       page.querySelectorAll('.hm-rail .hm-tab').forEach((tab) => {
-        if (tab.classList.contains(`hm-to-${to}`))
+        // The race is a part of home: it is opened from there and leads back there.
+        if (tab.classList.contains(`hm-to-${to === 'race' ? 'home' : to}`))
           tab.setAttribute('aria-current', 'page');
         else tab.removeAttribute('aria-current');
       });
@@ -596,13 +739,17 @@ export function createHomePage(options: HomeOptions = {}): HTMLElement {
         if (list) shown.replaceChildren(list);
       } else if (to === 'me') {
         showTwin(shown);
-      } else {
+      } else if (to === 'race') {
         // Hidden, the runners' picture had no size.
         pair?.resize();
+        bringPair?.();
       }
       // Nothing runs unseen; coming back, it stands where it was left.
-      if (to !== 'home') player?.pause();
+      if (to !== 'race') player?.pause();
       page.querySelector('.hm-main')?.scrollTo({ top: 0 });
+      cover(shown);
+      // My twin may have been given other clothes meanwhile.
+      if (to === 'home') dress();
     };
     on('.hm-battle', () =>
       options.battle ? go('battle') : options.onBattle?.(),
@@ -654,11 +801,25 @@ export function createHomePage(options: HomeOptions = {}): HTMLElement {
     // Drawn again (a record came in, or the store was read again): the screen that was open stays open.
     const kept = view;
     view = 'home';
+    cover(views.home!);
     if (kept !== 'home' && views[kept]) go(kept);
+    const dress = openHome(latest, all, main);
     if (!newest) return;
     const everyone = all.map(({ record }) => record);
     on('.hm-twin', () => (options.twin ? go('me') : options.onTwin?.(newest)));
     on('.hm-course', () => options.onCourse?.(newest.record, everyone));
+    on('.hm-detail', () => options.onCourse?.(latest[turned].record, everyone));
+    on('.hm-shot', (index) =>
+      options.onCourse?.(latest[index].record, everyone),
+    );
+    // Straight into it, from the start line: the run that is shown against the one before it.
+    on('.hm-together', () => {
+      racedId = latest[turned].record.id;
+      baseId = null;
+      view = 'race';
+      startRace = true;
+      show();
+    });
     page
       .querySelectorAll<HTMLButtonElement>('.hm-forget')
       .forEach((button, index) =>
@@ -671,7 +832,277 @@ export function createHomePage(options: HomeOptions = {}): HTMLElement {
       }),
     );
     bringMap(newest, versus);
-    if (versus && said) void replay(versus, said);
+    if (versus && said) void replay(versus, said, newest.record.id);
+    if (startRace) {
+      startRace = false;
+      player?.seek(0);
+      player?.play();
+    }
+  }
+
+  /** What home says about one run: its numbers, and how it stands to the one before it on the same course. */
+  function storyOf(run: RecordRun, all: readonly RecordRun[]) {
+    const mates = matesOf(run, all);
+    const base =
+      mates.find(({ record }) => record.startMs < run.record.startMs) ?? null;
+    const day = base && formatDay(base.record.startMs);
+    const versus =
+      base && setAgainst([run, base], [formatDay(run.record.startMs), day!]);
+    const ahead = versus
+      ? verdictOf(versus, [versus.names[0], versus.names[1]]).ahead
+      : null;
+    return {
+      base,
+      versus,
+      distance: formatKm(run.metres),
+      pace: `${formatPace(run.pace)} /km`,
+      time: spoken(run.seconds),
+      ...greetingOf(run.metres, day, ahead, mates.length - 1),
+    };
+  }
+
+  const clothesOf = (run: RecordRun | undefined): PersonLook =>
+    (run && readPerson(run.record.id)) ?? PLAIN;
+
+  /** Which of my last runs home shows just now. */
+  let turned = 0;
+
+  /**
+   * Makes a 3D picture when the page comes near it, runs it only while it is seen, and gives it back with the page.
+   * Without 3D the words, the skies and the numbers are still there.
+   */
+  function bring<T extends { run(on: boolean): void; close(): void }>(
+    canvas: HTMLCanvasElement | null | undefined,
+    make: (canvas: HTMLCanvasElement) => Promise<T>,
+    ready: (made: T) => void,
+  ): void {
+    if (!canvas || !('IntersectionObserver' in window)) return;
+    let closed = false;
+    let seen = false;
+    let made: T | null = null;
+    const here = new IntersectionObserver(([{ isIntersecting }]) => {
+      seen = isIntersecting;
+      made?.run(seen && !still());
+    });
+    const near = new IntersectionObserver(
+      (entries) => {
+        if (!entries.some(({ isIntersecting }) => isIntersecting)) return;
+        near.disconnect();
+        make(canvas).then(
+          (picture) => {
+            if (closed) {
+              picture.close();
+              return;
+            }
+            made = picture;
+            ready(picture);
+            picture.run(seen && !still());
+            canvas.classList.add('hm-ready');
+          },
+          (error) => console.error(error),
+        );
+      },
+      { rootMargin: '80%' },
+    );
+    near.observe(canvas);
+    here.observe(canvas);
+    closers.push(() => {
+      closed = true;
+      near.disconnect();
+      here.disconnect();
+      made?.close();
+    });
+  }
+  const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  /**
+   * Sets home going: the picture that turns from run to run and from hour to hour, the flight along the course and
+   * the way over to the battle, both moved by scrolling. Returns what dresses my twin again.
+   */
+  function openHome(
+    latest: RecordRun[],
+    all: RecordRun[],
+    main: HTMLElement,
+  ): () => void {
+    const find = <T extends HTMLElement>(selector: string) =>
+      page.querySelector<T>(`.hm-home ${selector}`);
+    turned = 0;
+    let hour = 0;
+    const skies = page.querySelectorAll('.hm-home .hm-open .hm-sky');
+    const stories = latest.map(() => null as ReturnType<typeof storyOf> | null);
+    const story = (i: number) => (stories[i] ??= storyOf(latest[i], all));
+    const paint = (atOnce: boolean): void => {
+      skies.forEach((sky, i) =>
+        sky.classList.toggle('hm-now-sky', i === hour % HOURS.length),
+      );
+      opening?.show(
+        HOURS[hour % HOURS.length],
+        clothesOf(latest[turned]),
+        // With nothing uploaded the picture shows what the app is for.
+        latest.length === 0 || story(turned).base !== null,
+        atOnce,
+      );
+    };
+    bring(
+      find<HTMLCanvasElement>('.hm-track'),
+      (canvas) => createOpening(canvas, clothesOf(latest[turned])),
+      (made) => {
+        opening = made;
+        paint(true);
+      },
+    );
+
+    const tabs = [
+      ...page.querySelectorAll<HTMLButtonElement>(
+        '.hm-turns button:not(.hm-hold)',
+      ),
+    ];
+    const over = find('.hm-over');
+    let writing = 0;
+    const write = (): void => {
+      const { distance, pace, time, head, say, base } = story(turned);
+      page.querySelectorAll('.hm-home .hm-sum dd').forEach((number, i) => {
+        number.textContent = [distance, pace, time][i];
+      });
+      find('.hm-way')!.replaceChildren(routeGlyph(latest[turned].record));
+      find('h1')!.textContent = head;
+      find('.hm-greet')!.textContent = say;
+      find('.hm-together')!.hidden = base === null;
+      over?.classList.remove('hm-turning');
+    };
+    /** To one of my last runs. Every turn is another hour of the day, whichever run it shows. */
+    const turn = (to: number): void => {
+      turned = to;
+      hour++;
+      tabs.forEach((tab, i) => {
+        tab.setAttribute('aria-pressed', String(i === to));
+        // The time it stays is drawn under its day, from the start again also when it is the only one.
+        const bar = tab.querySelector('i')!;
+        bar.replaceWith(bar.cloneNode());
+      });
+      paint(still());
+      over?.classList.add('hm-turning');
+      clearTimeout(writing);
+      writing = window.setTimeout(write, still() ? 0 : 260);
+    };
+    closers.push(() => clearTimeout(writing));
+    tabs.forEach((tab, i) => tab.addEventListener('click', () => turn(i)));
+    const turns = find('.hm-turns');
+    // The line under the day has filled up (home.css): the next one's turn.
+    turns?.addEventListener('animationend', () =>
+      turn((turned + 1) % latest.length),
+    );
+    const hold = find('.hm-hold');
+    hold?.addEventListener('click', () => {
+      const held = turns!.classList.toggle('hm-held');
+      hold.innerHTML = held ? ICON_PLAY : ICON_PAUSE;
+      hold.setAttribute('aria-label', held ? '이어서 넘기기' : '멈추기');
+    });
+
+    // What scrolling moves: how far a pinned picture has been scrolled through, from 0 to 1.
+    const moves: { section: HTMLElement; to(share: number): void }[] = [];
+    const scrolled = (): void => {
+      for (const { section, to } of moves) {
+        const { top, height } = section.getBoundingClientRect();
+        const way = height - main.clientHeight;
+        to(way > 0 ? Math.min(Math.max(-top / way, 0), 1) : 1);
+      }
+    };
+    main.addEventListener('scroll', scrolled, { passive: true });
+
+    const fly = find('.hm-fly');
+    if (fly && latest.length) {
+      const run = latest[0];
+      const { base, versus } = story(0);
+      const [title, now] = ['.hm-title', '.hm-mark-now'].map((part) =>
+        fly.querySelector<HTMLElement>(part)!,
+      );
+      const [km, pace, beside] = [...now.children] as HTMLElement[];
+      const ends = run.splits.map(({ to }) => run.points[to]?.distance ?? 0);
+      let shown = -1;
+      bring(
+        fly.querySelector('canvas'),
+        (canvas) =>
+          createFlight(canvas, run, {
+            look: clothesOf(run),
+            past:
+              base && versus?.same
+                ? (share) =>
+                    metresAt(base, clockAt(versus, share * versus.total)) /
+                    base.metres
+                : null,
+            onAt(share, whole) {
+              title.classList.toggle('hm-away', !whole);
+              now.classList.toggle('hm-away', whole);
+              const i = Math.max(
+                ends.findIndex((end) => share * run.metres <= end),
+                0,
+              );
+              if (i === shown) return;
+              shown = i;
+              const last = i === ends.length - 1;
+              km.textContent = last
+                ? formatKm(run.metres)
+                : `${Math.round(ends[i] / 1000) || 1} km`;
+              pace.textContent = formatPace(run.splits[i].pace);
+              const other = versus?.same ? base?.splits[i] : undefined;
+              const gap = other
+                ? Math.round(other.pace - run.splits[i].pace)
+                : 0;
+              beside.textContent = other
+                ? gap === 0
+                  ? '지난번과 같은 페이스'
+                  : `지난번보다 ${formatGap(gap)} ${gap > 0 ? '빠르게' : '느리게'}`
+                : '1 km 페이스';
+            },
+          }),
+        (flight) => {
+          moves.push({
+            section: fly,
+            to: (share) => flight.to(still() ? 1 : share),
+          });
+          scrolled();
+        },
+      );
+    }
+    const change = find('.hm-change');
+    if (change)
+      bring(
+        change.querySelector('canvas'),
+        (canvas) =>
+          createChange(
+            canvas,
+            clothesOf(latest[0]),
+            (latest.length
+              ? readLook(latest[0].record.id)?.character
+              : undefined) ?? 'female-c',
+          ),
+        (made) => {
+          moves.push({
+            section: change,
+            to: (share) => made.to(still() ? 1 : share),
+          });
+          scrolled();
+        },
+      );
+
+    // The last runs rise as they come into sight, one after the other.
+    const shots = page.querySelectorAll('.hm-home .hm-shot, .hm-home .hm-next');
+    if ('IntersectionObserver' in window && !still()) {
+      const rising = new IntersectionObserver(
+        (entries) =>
+          entries.forEach(({ target, isIntersecting }) => {
+            if (isIntersecting) target.classList.remove('hm-low');
+          }),
+        { threshold: 0.15 },
+      );
+      shots.forEach((shot) => {
+        shot.classList.add('hm-low');
+        rising.observe(shot);
+      });
+      closers.push(() => rising.disconnect());
+    }
+    return () => paint(true);
   }
 
   /** Where a run is on the earth after some seconds. */
@@ -761,7 +1192,11 @@ export function createHomePage(options: HomeOptions = {}): HTMLElement {
    * The replay that the whole page follows: the two runners in the first screen, the dots on the map, the graph and
    * the numbers all stand at the same moment, and one bar at the bottom (or a drag along the graph) moves them.
    */
-  async function replay(versus: Versus, said: Verdict): Promise<void> {
+  async function replay(
+    versus: Versus,
+    said: Verdict,
+    id: string,
+  ): Promise<void> {
     const mine = drawn;
     const { runs, total, names } = versus;
     const find = <T extends HTMLElement>(selector: string) =>
@@ -819,7 +1254,10 @@ export function createHomePage(options: HomeOptions = {}): HTMLElement {
       const done = metres >= total;
 
       // The stage: the runners, and one line that says what is going on right now.
-      const spots = pair?.draw(gap, still ? 0.3 : made.strides);
+      const spots = pair?.draw(
+        -aheadOnStage(versus, metres)[1],
+        still ? 0.3 : made.strides,
+      );
       // Side by side the two names would lie on each other: each keeps to its own side of the middle.
       if (spots) {
         const middle = (spots[0].x + spots[1].x) / 2;
@@ -967,9 +1405,12 @@ export function createHomePage(options: HomeOptions = {}): HTMLElement {
     } as IntersectionObserver;
 
     const canvas = page.querySelector<HTMLCanvasElement>('.hm-stage canvas');
-    if (canvas) {
+    if (view !== 'race')
+      await new Promise<void>((opened) => (bringPair = opened));
+    bringPair = null;
+    if (canvas && mine === drawn) {
       try {
-        const runners = await createPair(canvas, widest);
+        const runners = await createPair(canvas, widest, readPerson(id));
         if (mine !== drawn) {
           runners.close();
           return;

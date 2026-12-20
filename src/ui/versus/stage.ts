@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { loadRunner, type Runner } from '../../twin/runner';
+import type { PersonLook } from '../battle/looks';
 
 /**
  * Shirt colours, newest run first. Past runs are clay figures, so the newest stays the only one that looks alive.
@@ -139,17 +140,22 @@ export interface Pair {
   close(): void;
 }
 
-/** Two runners side on, the newest first. `widest` is the biggest gap there will be, so every gap fits at one scale. */
+/**
+ * Two runners side on, the newest first. `widest` is the biggest gap there will be, so every gap fits at one scale.
+ * `look` is what was picked for the newest one to wear. Its line and its mark stay red whatever it wears: beside a
+ * clay figure and under its own name it cannot be taken for the other.
+ */
 export async function createPair(
   canvas: HTMLCanvasElement,
   widest: number,
+  look: PersonLook | null = null,
 ): Promise<Pair> {
   const tall = 2.42;
   const studio = createStudio(canvas, { fov: 12, tall, eye: 0.93, down: 4.9 });
   let runners: Runner[];
   try {
     runners = await Promise.all([
-      loadRunner({ shirt: SHIRTS[0] }),
+      loadRunner(look ?? { shirt: SHIRTS[0] }),
       loadRunner({ shirt: GREY_SHIRT, past: true }),
     ]);
   } catch (error) {

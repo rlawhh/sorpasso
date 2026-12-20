@@ -44,22 +44,40 @@
 }
 
 .twin-who {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin: 0 0 14px;
+  margin: 0 0 12px;
   padding: 0;
   border: 0;
 }
 
+/* Said by the rows' own names for the eye. */
 .twin-who legend {
-  margin-bottom: 10px;
-  padding: 0;
-  color: var(--sub);
-  font-size: 14px;
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
 }
 
-/* The real radio stays for the keyboard and screen readers; the chip over it is what is seen. */
+.twin-who div {
+  display: grid;
+  grid-template-columns: 44px repeat(7, minmax(0, 1fr));
+  align-items: center;
+}
+
+.twin-who b {
+  font-size: 15px;
+  font-weight: var(--label-weight);
+}
+
+.twin-who label {
+  position: relative;
+  display: grid;
+  height: 44px;
+  place-items: center;
+  cursor: pointer;
+}
+
+/* The real radio stays for the keyboard and screen readers; the letter over it is what is seen. */
 .twin-who input {
   position: absolute;
   opacity: 0;
@@ -67,15 +85,13 @@
 
 .twin-who span {
   display: grid;
-  min-width: 68px;
-  height: 44px;
-  padding: 0 16px;
-  border-radius: var(--r-chip);
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
   box-shadow: inset 0 0 0 1px var(--line-strong);
   font-size: 15px;
   font-weight: var(--label-weight);
   place-items: center;
-  cursor: pointer;
   transition:
     background-color 0.15s,
     color 0.15s;
@@ -89,39 +105,143 @@
 
 .twin-who input:focus-visible + span {
   outline: 2px solid var(--ink);
-  outline-offset: 3px;
+  outline-offset: 2px;
 }
 
-.twin-colour {
-  display: flex;
+/* One garment: its name and the colour it has, the exact picker, and under them the simple colours. */
+.twin-part {
+  display: grid;
+  grid-template-columns: 1fr auto;
   align-items: center;
-  justify-content: space-between;
-  min-height: 52px;
+  padding: 6px 0 8px;
   border-top: 1px solid var(--line);
 }
 
-.twin-colour input {
-  width: 44px;
-  height: 44px;
-  padding: 0;
+.twin-export .twin-part p,
+.twin-part p {
+  margin: 0;
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: var(--label-weight);
+}
+
+.twin-named {
+  margin-left: 8px;
+  color: var(--sub);
+  font-weight: 400;
+}
+
+.twin-part label {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 40px;
+  color: var(--sub);
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.twin-part input {
+  width: 40px;
+  height: 40px;
+  padding: 6px;
   border: 0;
   border-radius: 50%;
   background: none;
   cursor: pointer;
 }
 
-.twin-colour input::-webkit-color-swatch-wrapper {
+.twin-part input::-webkit-color-swatch-wrapper {
   padding: 0;
 }
 
-.twin-colour input::-webkit-color-swatch {
+.twin-part input::-webkit-color-swatch {
   border: 1px solid var(--line-strong);
   border-radius: 50%;
 }
 
-.twin-colour input::-moz-color-swatch {
+.twin-part input::-moz-color-swatch {
   border: 1px solid var(--line-strong);
   border-radius: 50%;
+}
+
+.twin-colours {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: repeat(10, minmax(0, 1fr));
+}
+
+.twin-colours button {
+  display: grid;
+  height: 40px;
+  padding: 0;
+  place-items: center;
+}
+
+.twin-colours button::before {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--colour);
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--ink) 18%, transparent);
+  content: '';
+}
+
+/* The colour that is on, simple or exact: a ring around it with a little air between. */
+.twin-colours [aria-pressed='true']::before,
+.twin-part .twin-on::-webkit-color-swatch {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+.twin-part .twin-on::-moz-color-swatch {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+.twin-colours button:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: -1px;
+  border-radius: var(--r-ctl);
+}
+
+/* Which of the two is being dressed, and where that one is met. */
+.twin-kinds {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.twin-kinds button {
+  display: grid;
+  justify-items: start;
+  min-height: 60px;
+  padding: 10px 14px;
+  border-radius: var(--r-ctl);
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+  color: var(--sub);
+  font-size: 13px;
+  text-align: left;
+  transition:
+    background-color 0.15s ease,
+    color 0.15s ease;
+}
+
+.twin-kinds b {
+  color: var(--ink);
+  font-size: 16px;
+  font-weight: var(--label-weight);
+}
+
+.twin-kinds [aria-pressed='true'] {
+  background: var(--ink);
+  box-shadow: none;
+  color: color-mix(in srgb, var(--paper) 76%, transparent);
+}
+
+.twin-kinds [aria-pressed='true'] b {
+  color: var(--paper);
 }
 
 .twin-export .twin-warning,
@@ -156,11 +276,12 @@
 
 /* The screen: the twin on its stage, and the questions beside it on the page itself. */
 .twin-panel {
+  --stage: max(440px, 100svh - 312px);
   display: grid;
   grid-template:
     'head head' auto
     'whose whose' auto
-    'stage form' minmax(440px, calc(100svh - 312px)) / minmax(0, 1fr) 400px;
+    'stage form' minmax(var(--stage), auto) / minmax(0, 1fr) 400px;
   gap: 0 48px;
 }
 
@@ -173,12 +294,69 @@
   margin: 4px 0 24px;
 }
 
+/* On a low screen the questions scroll by, and the twin they are about stays in sight. */
 .twin-stage {
-  position: relative;
+  position: sticky;
+  top: 0;
   grid-area: stage;
+  height: var(--stage);
   border-radius: var(--r-panel);
-  background: var(--wash);
+  /* The grass of the stadium at noon, until the ground is drawn over it. */
+  background: #7fa650;
   overflow: hidden;
+  cursor: grab;
+  touch-action: pan-y;
+}
+
+.twin-stage:active {
+  cursor: grabbing;
+}
+
+/* The stadium's sky with its lamps and trees (twinStage.ts sets their pictures and moves them). */
+.twin-sky {
+  position: absolute;
+  inset: 0 0 auto;
+  overflow: hidden;
+}
+
+.twin-sky i {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: calc(100% + 1600px);
+  background: repeat-x 0 100%;
+}
+
+.twin-sky i:first-child {
+  height: 300px;
+  opacity: 0.8;
+  filter: blur(4px);
+}
+
+.twin-sky i:last-child {
+  height: 90px;
+  filter: blur(3px);
+}
+
+.twin-stage .vs-wait {
+  color: var(--ink);
+}
+
+.twin-hint {
+  position: absolute;
+  bottom: 16px;
+  left: 16px;
+  margin: 0;
+  padding: 6px 14px;
+  border-radius: var(--r-chip);
+  background: color-mix(in srgb, var(--ink) 62%, transparent);
+  color: #fff;
+  font-size: 13px;
+  pointer-events: none;
+}
+
+.twin-stage:not(.vs-ready) .twin-hint {
+  display: none;
 }
 
 .twin-stage canvas {
@@ -192,20 +370,21 @@
   display: flex;
   flex-direction: column;
   grid-area: form;
-  overflow-y: auto;
 }
 
-/* The one button stays in reach on a low screen, where the choices above it scroll. */
 .twin-form .btn-main {
-  position: sticky;
-  bottom: 0;
   flex: none;
   margin-top: auto;
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .twin-who input:not(:checked) + span:hover {
+  .twin-who input:not(:checked) + span:hover,
+  .twin-kinds [aria-pressed='false']:hover {
     background: var(--hover);
+  }
+
+  .twin-colours button:hover::before {
+    box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--ink) 50%, transparent);
   }
 }
 
@@ -215,6 +394,7 @@
   }
 
   .twin-stage {
+    position: relative;
     height: 360px;
     margin-bottom: 16px;
   }
