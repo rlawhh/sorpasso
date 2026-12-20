@@ -8,7 +8,7 @@ import {
   type RaceVoice,
 } from '../versus/groupScreen';
 import type { VersusOptions } from '../versus/pairScreen';
-import { createArena, nameHeads, type Arena } from './arena';
+import { createArena, nameHeads, type Arena, type ArenaSpot } from './arena';
 import {
   arrivalsOf,
   behindText,
@@ -18,6 +18,7 @@ import {
   ranks,
   type Entrant,
 } from './entrants';
+import { battleOf, keepBattle } from './battleHistory';
 import { openPodium } from './podiumScreen';
 import './battle.css';
 
@@ -178,11 +179,23 @@ function createHud(names: readonly string[], colours: readonly string[]) {
   /** Who was in the last time it was shown, to call out who comes in. */
   let arrived = names.map(() => true);
   const settle = holdPlaces(HOLD_MS);
+  const over = nameHeads(tags);
   return {
     element,
     tags,
     count: (word: string) => say(find('.bt-count'), word),
-    place: nameHeads(tags),
+    place(
+      spots: readonly ArenaSpot[],
+      { top, bottom }: { top: number; bottom: number },
+    ): void {
+      over(spots);
+      // Half the height of the words, and a little air.
+      const room = element.clientHeight * 0.105;
+      find('.bt-count').style.setProperty(
+        '--clear',
+        `${top > 108 + room * 1.85 ? top - room : bottom + room}px`,
+      );
+    },
     /** `playing`: the race is running by itself, so an order must stand a moment before it is taken up. */
     show(moment: RaceMoment, playing: boolean): number[] {
       const { total, starting, since } = moment;
@@ -333,7 +346,9 @@ export function openBattleScreen(
     if (screen.element.querySelector('.podium-screen')) return;
     // Nothing of the race goes on behind it.
     screen.playback.seek(1);
-    openPodium(screen.element, entrants, versus, {
+    const battle = battleOf(entrants, versus);
+    keepBattle(battle);
+    openPodium(screen.element, battle, {
       again: () => countdown(() => screen.playback.start()),
       leave: () => screen.close(),
     });

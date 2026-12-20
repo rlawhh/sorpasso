@@ -11,9 +11,6 @@ import {
 } from '../outfit/kenneyOutfit';
 import type { Runner } from './runner';
 
-/** The moves these characters bring along that the app uses. */
-export type MiniMotion = 'sprint' | 'idle' | 'jump' | 'emote-yes';
-
 export interface MiniLook {
   character: KenneyCharacter;
   /** Shirt colour, "#rrggbb". */
@@ -22,8 +19,6 @@ export interface MiniLook {
   bottom?: string;
   shoes?: string;
   accessory?: KenneyAccessory;
-  /** What it does while it is posed: it runs unless told otherwise. */
-  motion?: MiniMotion;
   /** How tall it is drawn, in metres. */
   tall?: number;
 }
@@ -67,12 +62,19 @@ function loadAccessory(accessory: KenneyAccessory): Promise<GLTF> {
   return file;
 }
 
+/** What someone does who does not just run. */
+export interface MiniMood {
+  /** How much they run: 1 runs, 0 stands and breathes, and between them is the way from one to the other. */
+  going?: number;
+  /** Breaths taken so far. */
+  breath?: number;
+  /** How much of all that is jumping for joy instead, 0 to 1, and the jumps made so far. */
+  joy?: number;
+  leap?: number;
+}
+
 export interface MiniRunner extends Runner {
-  /**
-   * As for any runner, and `going` is how much of the move there is: 0 stands and breathes (`breath` counts the
-   * breaths), 1 moves, and between them is the way from one to the other.
-   */
-  pose(stride: number, going?: number, breath?: number): void;
+  pose(stride: number, mood?: MiniMood): void;
 }
 
 /** A small, round character for the battle mode. It stands in for a person the same way the human runner does. */
@@ -83,11 +85,10 @@ export async function loadMini({
   shoes = MINI_SHOES,
   accessory,
   tall = MINI_TALL_M,
-  motion = 'sprint',
 }: MiniLook): Promise<MiniRunner> {
   const { scene, animations } = await loadFile(character);
-  const clip = THREE.AnimationClip.findByName(animations, motion);
-  if (!clip) throw new Error(`${character}: ${motion} 동작이 없어요.`);
+  if (!THREE.AnimationClip.findByName(animations, 'sprint'))
+    throw new Error(`${character}: sprint 동작이 없어요.`);
 
   const root = SkeletonUtils.clone(scene);
   dressKenney(root, { top: shirt, bottom, shoes });
@@ -103,21 +104,23 @@ export async function loadMini({
   });
 
   const mixer = new THREE.AnimationMixer(root);
-  const action = mixer.clipAction(clip).play();
-  const still = THREE.AnimationClip.findByName(animations, 'idle');
-  let rest: THREE.AnimationAction | null = null;
-  const part = (count: number) => count - Math.floor(count);
+  const moves = new Map<string, THREE.AnimationAction>();
+  /** Takes part in the pose by `share`, so far into the move. One that was never needed is never made. */
+  const move = (name: string, count: number, share: number): void => {
+    if (share <= 0 && !moves.has(name)) return;
+    const clip = THREE.AnimationClip.findByName(animations, name);
+    if (!clip) return;
+    const action = moves.get(name) ?? mixer.clipAction(clip).play();
+    moves.set(name, action);
+    action.time = (count - Math.floor(count)) * clip.duration;
+    action.setEffectiveWeight(share);
+  };
   return {
     root,
-    pose(stride, going = 1, breath = 0) {
-      // Only who ever stands still needs the second move.
-      if (going < 1 && still) rest ??= mixer.clipAction(still).play();
-      action.time = part(stride) * clip.duration;
-      action.setEffectiveWeight(rest ? going : 1);
-      if (rest && still) {
-        rest.time = part(breath) * still.duration;
-        rest.setEffectiveWeight(1 - going);
-      }
+    pose(stride, { going = 1, breath = 0, joy = 0, leap = 0 } = {}) {
+      move('sprint', stride, going * (1 - joy));
+      move('idle', breath, (1 - going) * (1 - joy));
+      move('jump', leap, joy);
       mixer.update(0);
     },
     dispose() {

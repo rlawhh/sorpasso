@@ -48,7 +48,7 @@ const SLOW = 0.3;
 const MOMENT_S = 1.2;
 /** Nobody waits longer than this (seconds at the usual speed) from the first one in to the last one in. */
 export const LONGEST_WAIT_S = 4.5;
-/** Then the last one, too, runs out behind the line. */
+/** Then the last one, too, runs out behind the line, stops and turns round to it. */
 const RUN_OUT_S = 1.4;
 
 export interface Finish {

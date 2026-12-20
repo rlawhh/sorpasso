@@ -48,8 +48,7 @@
 }
 
 .vs-battle .vs-stage canvas,
-.lu-stage canvas,
-.podium-screen .pd-stage canvas {
+.lu-stage canvas {
   border-radius: 0;
   filter: none;
   opacity: 1;
@@ -67,6 +66,16 @@
 .bt-sky b {
   position: absolute;
   inset: 0;
+}
+
+.bt-sky::before {
+  position: absolute;
+  right: 0;
+  bottom: 100%;
+  left: 0;
+  height: 100vh;
+  background: var(--high);
+  content: '';
 }
 
 /* Under the horizon lies the canvas; where the far ground on it ends in haze, this is the haze. */
@@ -463,9 +472,10 @@
   font-size: min(13vh, 120px);
 }
 
-/* Someone has just come in: the gate is in the picture, so the words stand under it. */
+/* Someone has just come in: the gate is in the picture, and the words stand over its sign or under it. */
 .bt-count.bt-word:has(small) {
-  top: 39%;
+  top: var(--clear, 39%);
+  transition: top 0.3s var(--ease);
 }
 
 .bt-count small {

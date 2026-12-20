@@ -23,9 +23,14 @@ const NUMBER_M = 2.2;
 const RUN_OUT_M = 3.2;
 /** Seconds in which that run gets slower, and in which running turns into standing. */
 const RUN_OUT_S = 0.45;
-const SLOW_DOWN_S = 0.75;
+const SLOW_DOWN_S = 0.5;
+/** Then they turn round to the line, from so many seconds after they came in, in so many, and wait there cheering. */
+const TURN_AFTER_S = 0.75;
+const TURN_S = 0.5;
 /** One breath of someone who stands (seconds). */
 export const BREATH_S = 2.4;
+/** One jump for joy takes this long (seconds). */
+export const LEAP_S = 0.9;
 
 /** The camera at the start line: in front of everyone, this far off and this high (metres). */
 const FRONT_M = 7.5;
@@ -43,6 +48,8 @@ const RACE_HIGH_M = 2.6;
 const RACE_LOOK_M = 0.8;
 /** Where the spot it looks at lies in the picture, from the top. */
 const RACE_Y = 0.58;
+/** A pack this long fills the picture (metres). */
+const FITS_M = 6.4;
 const RACE_FOV = (30 * Math.PI) / 180;
 
 const INK = '#1c2a33';
@@ -145,6 +152,8 @@ export function createPlace(
   // Where the canvas ends in haze, the page under it must not show through.
   sky.style.setProperty('--far', `#${far.getHexString()}`);
   air2d.style.background = light.sky;
+  // And over the sky, should the horizon stand low, it goes on as it ends.
+  sky.style.setProperty('--high', /#\w+/.exec(light.sky)?.[0] ?? '');
   lamps.style.backgroundImage = pictures.lamps;
   trees.style.backgroundImage = pictures.trees;
   canvas.before(sky);
@@ -234,8 +243,8 @@ export interface ArenaOptions {
   /** The course (real metres): where the finish stands. */
   total: number;
   cast: (lane: number) => Promise<MiniRunner>;
-  /** Told after every drawing where each runner is in the picture, for what is written over their heads. */
-  onDraw?: (spots: ArenaSpot[]) => void;
+  /** Told after every drawing where each runner is in the picture, for what is written over their heads, and where the gate's sign is. */
+  onDraw?: (spots: ArenaSpot[], sign: { top: number; bottom: number }) => void;
   /** Where the picture from the front lies; left out, it fills the canvas. */
   cover?: Cover;
   /** Shown from the front, as on the cover, until it is told to open. */
@@ -250,7 +259,7 @@ export interface Arena extends RaceTrack {
 }
 
 /** Writes one word or number on a small picture, to be laid on something. */
-function lettering(
+export function lettering(
   words: string,
   wide: number,
   tall: number,
@@ -278,6 +287,20 @@ function lettering(
 /** Slow at both ends. */
 const eased = (share: number) =>
   share < 0.5 ? 4 * share ** 3 : 1 - (2 - 2 * share) ** 3 / 2;
+
+/** From 0 to 1 between two moments. */
+export const ramp = (now: number, from: number, long: number) =>
+  eased(Math.min(Math.max((now - from) / long, 0), 1));
+
+/**
+ * How much somebody who is glad jumps just now: `leaps` jumps in a row, then a rest of two, over and over. Between the
+ * two they go over softly. `since` counts the seconds of being glad.
+ */
+export function gladness(since: number, leaps: number): number {
+  if (since <= 0) return 0;
+  const round = since % ((leaps + 2) * LEAP_S);
+  return ramp(round, 0, 0.2) * (1 - ramp(round, leaps * LEAP_S - 0.2, 0.2));
+}
 
 /**
  * The battle's picture: the stadium of the app at noon. Before the start it is seen from the front, everyone in their
@@ -429,15 +452,20 @@ export async function createArena(
     Math.abs(step - wanted) < Math.abs(best - wanted) ? step : best,
   );
 
-  /** The camera `turn` of the way (0 to 1) from the front to the race. */
-  function shot(turn: number): Shot {
+  /**
+   * The camera `turn` of the way (0 to 1) from the front to the race. `spread` is how far apart the first and the last
+   * are in the picture (metres): when the first waits behind the line, it sees wider, so the last stays in sight.
+   */
+  function shot(turn: number, spread: number): Shot {
     const { top, height } = front();
     const lens =
       Math.min(
         (height * FRONT_TALL) / MINI_TALL_M,
         (place.width * FRONT_WIDE) / (4.45 * LANE_M),
       ) * FRONT_M;
-    const raceLens = place.height / 2 / Math.tan(RACE_FOV / 2);
+    const raceLens =
+      (place.height / 2 / Math.tan(RACE_FOV / 2)) *
+      Math.min(1, FITS_M / Math.max(spread, 1));
     const between = (a: number, b: number) => a + (b - a) * turn;
     const round = RACE_ROUND * turn;
     const away = between(FRONT_M, RACE_M);
@@ -471,6 +499,8 @@ export async function createArena(
     0,
   ];
   let frame = 0;
+  let cheering = 0;
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   function paintAll(breaths: number): number[] {
     const [ahead, strides, at = 0, since] = last;
@@ -499,11 +529,17 @@ export async function createArena(
     runners.forEach(({ root, pose }, i) => {
       root.position.x = places[i] - middle;
       const seconds = since?.[i] ?? null;
-      pose(
-        0.35 + i * 0.27 + strides * (1 - i * 0.015),
-        going * (seconds === null ? 1 : Math.exp(-seconds / SLOW_DOWN_S)),
-        breaths + i * 0.37,
-      );
+      const turned = ramp(seconds ?? 0, TURN_AFTER_S, TURN_S);
+      // Round by the side the camera is on, until they look back at the line.
+      root.rotation.y = Math.PI * (0.5 - turned);
+      const glad = (seconds ?? 0) - TURN_AFTER_S - TURN_S / 2;
+      pose(0.35 + i * 0.27 + strides * (1 - i * 0.015), {
+        going:
+          going * (seconds === null ? 1 : Math.exp(-seconds / SLOW_DOWN_S)),
+        breath: breaths + i * 0.37,
+        joy: gladness(glad, 2),
+        leap: glad / LEAP_S,
+      });
     });
     const first = Math.floor(centre / gap) - MARKS / 2 + 1;
     marks.forEach((mark, k) => {
@@ -519,7 +555,9 @@ export async function createArena(
     for (const part of [dark, sign]) part.opacity = seen;
     gate.visible = seen > 0;
     ground.pass(centre * scale);
-    place.look(shot(eased(turn)));
+    place.look(
+      shot(eased(turn), count ? Math.max(...places) - Math.min(...places) : 0),
+    );
     place.drift(centre * scale * 4);
     place.render();
     onDraw?.(
@@ -529,6 +567,10 @@ export async function createArena(
         );
         return { x: head.x, head: head.y };
       }),
+      {
+        top: place.pixel(new THREE.Vector3(finish.position.x, 3.03, -3)).y,
+        bottom: place.pixel(new THREE.Vector3(finish.position.x, 2.47, -1)).y,
+      },
     );
     return runners.map(({ root }) => place.pixel(root.position).y);
   }
@@ -536,10 +578,24 @@ export async function createArena(
   return {
     draw(ahead, strides, at, since) {
       last = [ahead, strides, at, since];
-      return paintAll(performance.now() / 1000 / BREATH_S);
+      const tops = paintAll(performance.now() / 1000 / BREATH_S);
+      cancelAnimationFrame(cheering);
+      // Everyone is in: the race moves nothing any more, but those who are glad go on being glad.
+      if (since?.every((seconds) => seconds !== null) && !still) {
+        const from = performance.now();
+        const goOn = (now: number): void => {
+          const more = Math.max(now - from, 0) / 1000;
+          last = [ahead, strides, at, since.map((seconds) => seconds! + more)];
+          paintAll(now / 1000 / BREATH_S);
+          cheering = requestAnimationFrame(goOn);
+        };
+        cheering = requestAnimationFrame(goOn);
+      }
+      return tops;
     },
     open(ms) {
       cancelAnimationFrame(frame);
+      cancelAnimationFrame(cheering);
       const from = performance.now();
       turn = 0;
       // Wherever the race stood before, they are at the start at once.
@@ -559,6 +615,7 @@ export async function createArena(
     resize: place.resize,
     close() {
       cancelAnimationFrame(frame);
+      cancelAnimationFrame(cheering);
       for (const runner of runners) runner.dispose();
       for (const thing of made) thing.dispose();
       place.close();

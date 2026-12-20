@@ -60,11 +60,13 @@ await test('a mini runner can stand and breathe, and runs as before after that',
   const leg = () => root.getObjectByName('leg-left')!.quaternion.clone();
   pose(0.25);
   const running = leg();
-  pose(0.25, 0, 0.3);
+  pose(0.25, { going: 0, breath: 0.3 });
   const standing = leg();
   assert(standing.angleTo(running) > 0.2, 'the legs come to rest');
-  pose(0.75, 0, 0.3);
+  pose(0.75, { going: 0, breath: 0.3 });
   assert(leg().angleTo(standing) < 1e-6, 'standing, strides change nothing');
+  pose(0.25, { going: 0, joy: 1, leap: 0.4 });
+  assert(leg().angleTo(standing) > 0.1, 'glad, it jumps');
   pose(0.25);
   assert(leg().angleTo(running) < 1e-6, 'and off again');
   dispose();
