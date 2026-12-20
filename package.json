@@ -30,6 +30,7 @@
   "dependencies": {
     "fit-file-parser": "7.0.0",
     "maplibre-gl": "6.21.0",
+    "pmtiles": "4.5.0",
     "three": "0.187.0"
   }
 }
