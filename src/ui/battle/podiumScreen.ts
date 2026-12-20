@@ -1,8 +1,7 @@
-import { compareArrivalTime } from '../../align/compareRuns';
 import { openOverlay } from '../overlay';
 import { formatDuration } from '../upload/records';
 import { formatKm } from '../upload/totals';
-import { secondsAt, type Versus } from '../versus/versusData';
+import { arrivalAt, type Versus } from '../versus/versusData';
 import { behindText, lookOf, raceOf, ranks, type Entrant } from './entrants';
 import { createPodium, type PodiumStage } from './podiumStage';
 import './podium.css';
@@ -26,11 +25,7 @@ export interface Standing {
 /** The result of a race, the winner first. */
 export function standingsOf({ runs, names, total, same }: Versus): Standing[] {
   const seconds = runs.map((run) => {
-    if (same) return run.seconds;
-    // 김재환's function answers null where the run passed that distance without GPS; then there is no time to give.
-    return compareArrivalTime(run.track, run.track, total) === null
-      ? null
-      : secondsAt(run, total);
+    return same ? run.seconds : arrivalAt(run, total);
   });
   const place = ranks(seconds.map((taken) => (taken === null ? null : -taken)));
   const best = Math.min(...seconds.filter((taken) => taken !== null));
