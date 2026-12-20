@@ -1,37 +1,34 @@
 import './upload.css';
-import { baseRecord, MAX_PICK, togglePick } from './pick';
+import { MAX_PICK, togglePick } from './pick';
 import {
   formatClock,
   formatDay,
   formatDuration,
+  formatLongDay,
   readRecordFiles,
   type UploadedRecord,
   type UploadProblem,
 } from './records';
+import { routeGlyph } from './routeGlyph';
+import { formatKm, formatPace, runTotals } from './totals';
 
-/** Shown until the summary calculation (김재환) gives distance and pace. */
-const NOT_YET = '–';
-const NOT_YET_TITLE = '거리 계산 준비 중';
-/** Running together needs at least two records. */
-const MIN_START = 2;
+const HINT =
+  '하나를 고르면 코스를, 두 개에서 네 개를 고르면 비교해요. GPX 파일은 여기에 끌어다 놓아도 돼요.';
 
 export interface UploadPanelOptions {
-  /** "비교하기" was pressed. Gets the picked records, newest first. */
+  /** The main button was pressed with one to four records picked. Gets them newest first. */
   onStart?: (records: UploadedRecord[]) => void;
-  /** The picks changed. Gets the base record (newest picked), or null when nothing is picked. */
-  onPickChange?: (base: UploadedRecord | null) => void;
 }
 
 interface RecordRow {
   line: HTMLElement;
   box: HTMLInputElement;
-  tag: HTMLElement;
 }
 
 /**
- * The "my records" panel: pick or drop GPX files, see why a file was refused, and pick up to four
- * records to run together. Records live only in this panel for now; saving (IndexedDB) comes with
- * 김재환's store module.
+ * The "my records" screen: pick or drop GPX files, see why a file was refused, and pick records:
+ * one to view its course, or up to four to compare. Records live only here for now; saving
+ * (IndexedDB) comes with 김재환's store module.
  */
 export function createUploadPanel(
   options: UploadPanelOptions = {},
@@ -40,19 +37,18 @@ export function createUploadPanel(
   panel.className = 'up-panel';
   panel.innerHTML = `
     <header class="up-head">
-      <div class="up-title">
-        <h2>비교할 기록을 골라요</h2>
-        <span class="up-count"></span>
-      </div>
-      <button type="button" class="up-add">기록 올리기</button>
+      <h1>어떤 기록을 볼까요?</h1>
+      <p class="up-hint">${HINT}</p>
+      <button type="button" class="up-add btn-plain">GPX 파일 올리기</button>
       <input type="file" multiple accept=".gpx,.fit,.zip" hidden />
     </header>
-    <p class="up-hint">최대 4개까지 나란히 비교할 수 있어요. GPX 파일은 여기에 끌어다 놓거나 [기록 올리기]를 눌러요.</p>
     <ul class="up-problems" aria-live="polite"></ul>
     <div class="up-list"></div>
-    <button type="button" class="up-start" disabled>비교하기</button>
-    <p class="up-start-hint">2개 이상 고르면 비교할 수 있어요</p>
-    <p class="up-note">기록은 이 브라우저 안에서만 읽어요. 새로고침하면 사라져요 (저장은 준비 중).</p>
+    <p class="up-note">기록은 이 브라우저 안에서만 읽어요. 새로고침하면 사라져요.</p>
+    <footer class="up-foot">
+      <span class="up-count"></span>
+      <button type="button" class="up-start btn-main" disabled></button>
+    </footer>
   `;
   const count = panel.querySelector<HTMLElement>('.up-count')!;
   const addButton = panel.querySelector<HTMLButtonElement>('.up-add')!;
@@ -60,7 +56,6 @@ export function createUploadPanel(
   const problemList = panel.querySelector<HTMLUListElement>('.up-problems')!;
   const list = panel.querySelector<HTMLDivElement>('.up-list')!;
   const startButton = panel.querySelector<HTMLButtonElement>('.up-start')!;
-  const startHint = panel.querySelector<HTMLElement>('.up-start-hint')!;
 
   let records: UploadedRecord[] = [];
   let picked: string[] = [];
@@ -80,18 +75,11 @@ export function createUploadPanel(
     if (records.length === 0) {
       const empty = document.createElement('p');
       empty.className = 'up-empty';
-      empty.textContent = '아직 올린 기록이 없어요.';
+      empty.textContent =
+        '아직 올린 기록이 없어요. 러닝 앱이나 시계에서 내보낸 GPX 파일을 올려 주세요.';
       list.replaceChildren(empty);
     } else {
-      const head = row('div', 'up-th', [
-        '기록',
-        '출발',
-        '시간',
-        '거리',
-        '페이스',
-      ]);
       list.replaceChildren(
-        head,
         ...records.map((record) => {
           const recordRow = recordLine(record);
           recordRow.box.addEventListener('change', () => {
@@ -106,22 +94,23 @@ export function createUploadPanel(
     showPicks();
   }
 
-  /** Updates checks, the base tag and the button in place, so keyboard focus stays on the checkbox. */
+  /** Updates checks and the button in place, so keyboard focus stays on the checkbox. */
   function showPicks(): void {
-    const base = baseRecord(records, picked);
     const full = picked.length >= MAX_PICK;
-    for (const [id, { line, box, tag }] of rows) {
+    for (const [id, { line, box }] of rows) {
       const on = picked.includes(id);
       box.checked = on;
       box.disabled = full && !on;
       line.classList.toggle('up-picked', on);
       line.classList.toggle('up-off', full && !on);
-      tag.hidden = base?.id !== id;
     }
-    count.innerHTML = `<b>${picked.length}</b> / ${MAX_PICK}`;
-    startButton.disabled = picked.length < MIN_START;
-    startHint.hidden = picked.length >= MIN_START;
-    options.onPickChange?.(base);
+    count.textContent = records
+      .filter((record) => picked.includes(record.id))
+      .map((record) => formatDay(record.startMs))
+      .join(', ');
+    startButton.disabled = picked.length === 0;
+    startButton.textContent =
+      picked.length > 1 ? `${picked.length}개 비교하기` : '코스 보기';
   }
 
   // Uploads run one after another: a second pick while the first is still reading must see its records,
@@ -181,52 +170,38 @@ function showProblems(list: HTMLUListElement, problems: UploadProblem[]): void {
 
 /** A record line is a label, so clicking anywhere on it ticks its checkbox. */
 function recordLine(record: UploadedRecord): RecordRow {
-  const day = formatDay(record.startMs);
-  const line = row('label', '', [
-    '',
-    formatClock(record.startMs),
-    formatDuration(record.endMs - record.startMs),
-    NOT_YET,
-    NOT_YET,
-  ]);
+  const { metres, seconds, pace } = runTotals(record);
+  const line = document.createElement('label');
+  line.className = 'up-row';
 
   const box = document.createElement('input');
   box.type = 'checkbox';
   box.className = 'up-box';
-  line.querySelector('.up-box')!.replaceWith(box);
+  const tick = document.createElement('span');
+  tick.className = 'up-tick';
 
-  const dayText = document.createElement('b');
-  dayText.textContent = day;
-  const tag = document.createElement('span');
-  tag.className = 'up-tag';
-  tag.textContent = '기준';
+  const main = document.createElement('span');
+  main.className = 'up-main';
+  const day = document.createElement('b');
+  day.textContent = formatLongDay(record.startMs);
   const file = document.createElement('small');
-  file.textContent = record.fileName;
-  line.querySelector('.up-main')!.append(dayText, tag, file);
+  file.textContent = `${formatClock(record.startMs)}, ${record.fileName}`;
+  main.append(day, file);
 
-  for (const cell of Array.from(line.querySelectorAll('.up-c')).slice(2)) {
-    (cell as HTMLElement).title = NOT_YET_TITLE;
-    cell.classList.add('up-not-yet');
-  }
-  return { line, box, tag };
-}
-
-/** One table line: a checkbox slot, a wide first cell, then number cells. */
-function row(
-  tag: 'div' | 'label',
-  className: string,
-  cells: string[],
-): HTMLElement {
-  const line = document.createElement(tag);
-  line.className = `up-row ${className}`.trim();
-  const box = document.createElement('span');
-  box.className = 'up-box';
-  line.append(box);
-  cells.forEach((text, index) => {
+  const number = (className: string, text: string) => {
     const cell = document.createElement('span');
-    cell.className = index === 0 ? 'up-main' : 'up-c';
+    cell.className = `up-c ${className}`;
     cell.textContent = text;
-    line.append(cell);
-  });
-  return line;
+    return cell;
+  };
+  line.append(
+    box,
+    tick,
+    routeGlyph(record),
+    main,
+    number('up-distance', formatKm(metres)),
+    number('up-pace', formatPace(pace)),
+    number('up-time', formatDuration(seconds * 1000)),
+  );
+  return { line, box };
 }
