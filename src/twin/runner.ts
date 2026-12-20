@@ -7,6 +7,9 @@ const MODEL_URL = `${import.meta.env.BASE_URL}models/runner/runner.glb`;
 export interface RunnerLook {
   /** Shirt colour, "#rrggbb". */
   shirt: string;
+  /** Trousers and shoes, "#rrggbb"; left out, the dark ones everybody wears. */
+  bottom?: string;
+  shoes?: string;
   /** A past run: a clay figure, so the newest run stays the only one that looks alive. */
   past?: boolean;
 }
@@ -17,6 +20,12 @@ export interface Runner {
   /** Puts the body at a point of its stride: 0 and 1 are the same step, whole numbers don't matter. */
   pose(stride: number): void;
   dispose(): void;
+}
+
+/** The human runner can change its clothes where it stands. */
+export interface HumanRunner extends Runner {
+  /** Other colours at once, nothing is loaded again. What is left out goes back to what everybody wears. */
+  wear(look: Pick<RunnerLook, 'shirt' | 'bottom' | 'shoes'>): void;
 }
 
 /** The clothes, drawn from the skin outwards: how far each stands off the body (m) and how rough it is. */
@@ -66,7 +75,10 @@ function loadFile(): Promise<GLTF> {
   return file;
 }
 
-export async function loadRunner({ shirt, past }: RunnerLook): Promise<Runner> {
+export async function loadRunner({
+  past,
+  ...look
+}: RunnerLook): Promise<HumanRunner> {
   const { scene, animations } = await loadFile();
   const root = SkeletonUtils.clone(scene);
   root.scale.set(WAIST, 1, WAIST);
@@ -95,7 +107,21 @@ export async function loadRunner({ shirt, past }: RunnerLook): Promise<Runner> {
     made.push(own);
   }
 
-  const clothes = { ...(past ? CLAY_CLOTHES : ALIVE), top: shirt };
+  const dressed = ({
+    shirt,
+    bottom,
+    shoes,
+  }: Pick<RunnerLook, 'shirt' | 'bottom' | 'shoes'>) => {
+    const usual = past ? CLAY_CLOTHES : ALIVE;
+    return {
+      ...usual,
+      top: shirt,
+      bottom: bottom ?? usual.bottom,
+      shoes: shoes ?? usual.shoes,
+    };
+  };
+  const clothes = dressed(look);
+  const worn = new Map<Garment, THREE.MeshStandardMaterial>();
   (Object.keys(GARMENTS) as Garment[]).forEach((garment, i) => {
     const material = garmentMaterial(garment, clothes[garment]);
     const shell = new THREE.SkinnedMesh(
@@ -108,6 +134,7 @@ export async function loadRunner({ shirt, past }: RunnerLook): Promise<Runner> {
     body.parent!.add(shell);
     meshes.push(shell);
     made.push(material);
+    worn.set(garment, material);
   });
   for (const mesh of meshes) {
     // The bounds are those of the rest pose: a swung arm would make the whole runner vanish at the edge.
@@ -129,6 +156,11 @@ export async function loadRunner({ shirt, past }: RunnerLook): Promise<Runner> {
   return {
     root,
     pose,
+    wear(next) {
+      const colours = dressed(next);
+      for (const [garment, material] of worn)
+        material.color.set(colours[garment]);
+    },
     dispose() {
       mixer.stopAllAction();
       mixer.uncacheRoot(root);

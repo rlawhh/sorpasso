@@ -6,6 +6,7 @@ import {
   openPairScreen,
 } from '../src/ui/versus/pairScreen';
 import {
+  aheadOnStage,
   clockAt,
   finishedBefore,
   leadAt,
@@ -171,6 +172,88 @@ await test('the stage shows the moment the one in front is at a spot, so nobody 
   equal(Math.round(metresAhead(versus, 1, 330)!), 83, 'today is 83 m back');
   equal(clockAt(versus, versus.total), 660, 'the first one in ends it');
   equal(Math.round(metresAhead(versus, 1, 660)!), -83, 'last week 83 m back');
+});
+
+/** The same made-up run, with every GPS point off by about `metres`. The same jitter every time. */
+function jittered(record: UploadedRecord, metres: number, seed: number) {
+  let state = seed;
+  const off = () => {
+    state = (state * 16807) % 2147483647;
+    return ((state / 2147483647) * 2 - 1) * metres;
+  };
+  return {
+    ...record,
+    segments: record.segments.map((points) =>
+      points.map((point) => ({
+        ...point,
+        lat: point.lat + off() / METRES_PER_DEGREE,
+        lng: point.lng + off() / METRES_PER_DEGREE,
+      })),
+    ),
+  };
+}
+
+await test('GPS jitter does not shake the runners in a replay', () => {
+  const versus = readVersus(
+    [jittered(today, 4, 11), jittered(lastWeek, 4, 23)],
+    12,
+    NOON,
+  );
+  const { total } = versus;
+  // The quick look: the whole course in 15 seconds, 60 pictures a second.
+  const FRAMES = 900;
+  const gaps = Array.from(
+    { length: FRAMES + 1 },
+    (_, k) => aheadOnStage(versus, (k / FRAMES) * total)[1],
+  );
+  const steps = gaps.slice(1).map((gap, k) => gap - gaps[k]);
+  // Turning back from one picture to the next by 10 cm or more both ways is what is seen as trembling.
+  const shakes = steps.filter(
+    (step, k) =>
+      k > 0 &&
+      step * steps[k - 1] < 0 &&
+      Math.min(Math.abs(step), Math.abs(steps[k - 1])) > 0.1,
+  ).length;
+  equal(shakes, 0, 'times they were thrown back');
+  const hardest = Math.max(
+    ...steps.slice(1).map((step, k) => Math.abs(step - steps[k])),
+  );
+  equal(hardest < 0.5, true, `no sudden step (${hardest.toFixed(2)} m)`);
+});
+
+await test('the picture still agrees with the numbers at the start, at the passing and at the finish', () => {
+  for (const jitter of [0, 4]) {
+    const versus = readVersus(
+      [jittered(today, jitter, 11), jittered(lastWeek, jitter, 23)],
+      12,
+      NOON,
+    );
+    const { total } = versus;
+    const drawn = (metres: number) => aheadOnStage(versus, metres)[1];
+    const told = (metres: number) =>
+      metresAhead(versus, 1, clockAt(versus, metres))!;
+    equal(Math.abs(drawn(0)) < 0.01, true, 'one start line');
+    equal(drawn(total).toFixed(3), told(total).toFixed(3), 'the finish');
+    const leads = Array.from(
+      { length: 201 },
+      (_, k) => leadAt(versus, 1, (k / 200) * total) ?? 0,
+    );
+    const passing = lastPassing(leads)! * total;
+    equal(
+      Math.abs(drawn(passing)) < 5,
+      true,
+      `side by side where one passes: ${drawn(passing).toFixed(1)} m`,
+    );
+    for (let k = 0; k <= 100; k++) {
+      const metres = (k / 100) * total;
+      const off = Math.abs(drawn(metres) - told(metres));
+      equal(off < 12, true, `${off.toFixed(1)} m off at ${metres.toFixed(0)}`);
+    }
+    // Scrubbing back to a moment shows it as it was.
+    const once = drawn(total * 0.37);
+    drawn(total * 0.9);
+    equal(drawn(total * 0.37), once, 'the same moment, the same picture');
+  }
 });
 
 await test('a longer course is cut into as many stretches as there is room for', () => {

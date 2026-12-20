@@ -4,6 +4,7 @@ import { formatDuration, type UploadedRecord } from '../upload/records';
 import { formatKm, formatPace } from '../upload/totals';
 import { STEP_M } from '../course/courseProfile';
 import type { Run } from '../course/run';
+import { readPerson } from '../battle/looks';
 import { hostStage } from './hostStage';
 import { createMiniMap, type MiniMap } from './miniMap';
 import { createPlayback } from './playback';
@@ -15,6 +16,7 @@ import {
 } from './splitTable';
 import { createPair, SHIRTS, type Pair } from './stage';
 import {
+  aheadOnStage,
   clockAt,
   finishedBefore,
   leadCurve,
@@ -68,6 +70,7 @@ export function openPairScreen(
 ): VersusScreen {
   const versus = readVersus(records, tableColumns());
   const { runs, names, total, same } = versus;
+  const newest = records[records[0].startMs < records[1].startMs ? 1 : 0];
   // Seconds the newest run is ahead, along the course; null where one of them had no GPS.
   const leads = leadCurve(versus, 1, STEPS).map((seconds) =>
     seconds === null ? null : -seconds,
@@ -76,11 +79,8 @@ export function openPairScreen(
   const leadNow = (metres: number) =>
     leads[Math.round((metres / total) * STEPS)];
   const reach = Math.max(...known.map(Math.abs), LEAST_REACH_S);
-  /** Metres between the two as the picture shows them: where each was last seen. */
-  const gapAt = (metres: number) => {
-    const clock = clockAt(versus, metres);
-    return metresAt(runs[0], clock) - metresAt(runs[1], clock);
-  };
+  /** Metres between the two as the picture shows them. */
+  const gapAt = (metres: number) => -aheadOnStage(versus, metres)[1];
   const widest = Math.max(
     ...leads.map((_, k) => Math.abs(gapAt((k / STEPS) * total))),
   );
@@ -268,7 +268,11 @@ export function openPairScreen(
 
   const host = hostStage(
     element,
-    createPair(find<HTMLCanvasElement>('.vs-stage canvas'), widest),
+    createPair(
+      find<HTMLCanvasElement>('.vs-stage canvas'),
+      widest,
+      readPerson(newest.id),
+    ),
     playback,
     show,
   );
