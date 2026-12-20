@@ -69,6 +69,8 @@ export interface RaceVoice {
   /** Under a runner's name. */
   lane(i: number, moment: RaceMoment): string;
   cast?: (lane: number) => Promise<Runner>;
+  /** One more thing to do with the result, as a button under the title: `open` gets the race screen to lay it over. */
+  after?: { label: string; open(screen: HTMLElement): void };
   /** The colour of each runner's line and dot, when it isn't the lane's own: the shirt the runner wears. */
   colours?: readonly string[];
 }
@@ -166,6 +168,7 @@ export function openRace(
       <h1 class="vs-title"></h1>
       <p class="vs-sub"></p>
       ${same ? '' : `<p class="vs-sub">${DIFFERENT_COURSE}</p>`}
+      ${voice.after ? `<button type="button" class="vs-after btn-line">${voice.after.label}</button>` : ''}
     </header>
     ${same ? '<div class="vs-map" aria-hidden="true"></div>' : ''}
     <div class="vs-stage">
@@ -303,6 +306,10 @@ export function openRace(
     onClose?.();
   }
   find('.vs-back').addEventListener('click', close);
+  element.querySelector('.vs-after')?.addEventListener('click', () => {
+    playback.stop();
+    voice.after?.open(element);
+  });
   show();
   find('.vs-back').focus({ preventScroll: true });
   return { element, ready: host.ready, close };

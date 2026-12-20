@@ -4,12 +4,13 @@ import {
   openBattleScreen,
   ranks,
 } from '../src/ui/battle/battleScreen';
+import { standings, standingsOf } from '../src/ui/battle/podiumScreen';
 import { normalizeGpx } from '../src/align/normalizeGpx';
 import { parseTwinFile, serializeTwinFile } from '../src/parse/twinFile';
 import { createLineupPanel } from '../src/ui/battle/lineupPanel';
 import { openTwinExport, twinFileOf } from '../src/ui/battle/twinExport';
 import { readRun, trackRun } from '../src/ui/course/run';
-import { secondsAt } from '../src/ui/versus/versusData';
+import { secondsAt, setAgainst } from '../src/ui/versus/versusData';
 import type { Entrant } from '../src/ui/battle/battleScreen';
 import type { ReceivedTwin } from '../src/store/runStorage';
 import type { UploadedRecord } from '../src/ui/upload/records';
@@ -663,6 +664,175 @@ await test('the twin file takes the trousers and shoes I choose too', async () =
     'the sheet is gone',
   );
 });
+
+await test('the podium order: by the finishing times, the fastest first', () => {
+  const places = standings([ME, MINSU, JIHO]);
+  equal(
+    places.map(({ name, place, seconds, behind }) => [
+      name,
+      place,
+      Math.round(seconds),
+      Math.round(behind),
+    ]),
+    [
+      ['지호', 1, 640, 0],
+      ['나', 2, 660, 20],
+      ['민수', 3, 690, 50],
+    ],
+    'who stands where',
+  );
+  equal(
+    places.map(({ lane }) => lane),
+    [2, 0, 1],
+    'each keeps the lane (and the look) they raced in',
+  );
+});
+
+await test('the podium order on different courses: by the time to the distance both ran', () => {
+  const places = standings([
+    { name: '멀리', record: madeUp(NOON - DAY, [400, 400, 400], 125.6) },
+    ME,
+  ]);
+  equal(
+    places.map(({ name, place, seconds }) => [
+      name,
+      place,
+      Math.round(seconds ?? NaN),
+    ]),
+    [
+      ['나', 1, 660],
+      ['멀리', 2, 800],
+    ],
+    '2 km each',
+  );
+});
+
+/** A played-back run as a twin file brings it, on the meridian `lng`: one sample per second. */
+const replay = (
+  lng: number,
+  distances: number[],
+  gaps: number[] = [],
+): Parameters<typeof trackRun>[0] => ({
+  durationSeconds: distances.length - 1,
+  samples: distances.map((distance, second) => ({
+    lat: 33 + distance / METRES_PER_DEGREE,
+    lng,
+    speed: second > 0 ? distance - distances[second - 1] : 0,
+    distance,
+    elevation: null,
+    ...(gaps.includes(second) ? { gap: true } : {}),
+  })),
+});
+const podiumOf = (runs: Parameters<typeof trackRun>[0][], names: string[]) =>
+  standingsOf(setAgainst(runs.map(trackRun), names));
+
+await test('standing at the finish does not cost a place on a shorter shared distance', () => {
+  // A: 100 m in 40 s, then 20 s on the spot. B, elsewhere: 95 m in 45 s. A was at 95 m after 38 s.
+  const places = podiumOf(
+    [
+      replay(
+        125.5,
+        Array.from({ length: 61 }, (_, s) => Math.min(s, 40) * 2.5),
+      ),
+      replay(
+        126,
+        Array.from({ length: 46 }, (_, s) => (s * 95) / 45),
+      ),
+    ],
+    ['A', 'B'],
+  );
+  equal(
+    places.map(({ name, place, seconds }) => [
+      name,
+      place,
+      Math.round(seconds ?? NaN),
+    ]),
+    [
+      ['A', 1, 38],
+      ['B', 2, 45],
+    ],
+    'A first',
+  );
+});
+
+await test('someone who passed the shared distance without GPS gets no place and no time', () => {
+  // A lost GPS in seconds 2 and 3 and came back past 5.5 m: when it got there is not known.
+  const places = podiumOf(
+    [
+      replay(125.5, [0, 5, 6, 6, 6, 11], [2, 3]),
+      replay(126, [0, 1.1, 2.2, 3.3, 4.4, 5.5]),
+    ],
+    ['gap', 'short'],
+  );
+  equal(
+    places.map(({ name, place, seconds }) => [
+      name,
+      place,
+      seconds === null ? null : Math.round(seconds),
+    ]),
+    [
+      ['short', 1, 5],
+      ['gap', 0, null],
+    ],
+    'only the one whose time is known is placed',
+  );
+});
+
+await test('a time after a GPS gap is the one the replay shows, so nobody is placed too early', () => {
+  // A lost GPS in seconds 2 and 3, was at 6 m after 4 s and at 11 m after 5 s: 8 m after 4.4 s. B needed 4.2 s.
+  const there = replay(
+    126,
+    [0, 1, 2, 3, 4, 4.2].map((second) => (second * 8) / 4.2),
+  );
+  const places = podiumOf(
+    [
+      replay(125.5, [0, 5, 6, 6, 6, 11], [2, 3]),
+      { ...there, durationSeconds: 4.2 },
+    ],
+    ['gap', 'other'],
+  );
+  equal(
+    places.map(({ name, place, seconds }) => [
+      name,
+      place,
+      Math.round((seconds ?? NaN) * 10) / 10,
+    ]),
+    [
+      ['other', 1, 4.2],
+      ['gap', 2, 4.4],
+    ],
+    'the one really there first wins',
+  );
+});
+
+await test('two who finish in the same time share the top step', () => {
+  equal(
+    standings([ME, { name: '쌍둥이', record: ME.record }, MINSU]).map(
+      ({ place }) => place,
+    ),
+    [1, 1, 3],
+    'places',
+  );
+});
+
+await test("after the race the podium opens: the winner, everyone's time, and a way back", () =>
+  withBattle([ME, MINSU, JIHO], async ({ element, ready }) => {
+    await ready;
+    const open = element.querySelector<HTMLButtonElement>('.vs-after')!;
+    equal(text(open), '시상대 보기', 'the way in');
+    open.focus();
+    open.click();
+    const podium = element.querySelector<HTMLElement>('.podium-screen')!;
+    equal(text(podium.querySelector('h1')), '지호 우승', 'the winner');
+    equal(
+      [...podium.querySelectorAll('.pd-list li')].map(text),
+      ['1등 지호 10:40', '2등 나 11:00 20초 뒤', '3등 민수 11:30 50초 뒤'],
+      'everyone',
+    );
+    podium.querySelector<HTMLButtonElement>('.pd-back')!.click();
+    equal(element.querySelector('.podium-screen'), null, 'closed');
+    equal(document.activeElement === open, true, 'focus is back on the button');
+  }));
 
 document.querySelector('#results')!.textContent =
   `${failed ? 'FAIL' : 'PASS'}\n${results.join('\n')}`;
