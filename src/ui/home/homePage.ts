@@ -696,17 +696,14 @@ export function createHomePage(options: HomeOptions = {}): HTMLElement {
         ),
       { passive: true },
     );
-    /** Another screen, the way there included: the battle is another world, with a way in and a way out. */
+    /** Another screen, the way there included: the battle is another world, with a gate to it. */
     const go = (to: typeof view): void => {
       if (!views[to]) return;
       if (to === view || !options.passage) {
         void enter(to);
         return;
       }
-      options.passage.go(
-        () => enter(to),
-        to === 'battle' ? 'in' : view === 'battle' ? 'out' : undefined,
-      );
+      options.passage.go(() => enter(to), to === 'battle');
     };
     const enter = (to: typeof view): void | Promise<void> => {
       const shown = views[to];

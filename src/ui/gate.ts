@@ -9,11 +9,10 @@ export interface Traveller {
   person: Pick<RunnerLook, 'shirt' | 'bottom' | 'shoes'>;
   figure: MiniLook;
 }
-export type Way = 'in' | 'out';
 
 /** How long a passage takes (s), and when the runner is on the line. */
-const LONG_S = { in: 2.7, out: 1.4 };
-const CROSS_S = { in: 1.15, out: 0.7 };
+const LONG_S = 2.7;
+const CROSS_S = 1.15;
 const METRES_PER_SECOND = 5;
 const STRIDES_PER_SECOND = 2.05;
 /** Nearly a person's height: whoever comes through must not seem to shrink away. */
@@ -26,57 +25,48 @@ const THROUGH_M = 0.3;
 
 /** The camera over time: seconds, where it is from the runner (metres), and its lens (degrees). */
 type Key = [number, number, number, number, number];
-const KEYS: Record<Way, Key[]> = {
-  in: [
-    [0, 0.5, 1.15, 5.4, 34],
-    [0.55, -1.6, 1.2, 4.6, 36],
-    [1.1, -3.5, 1.35, 1.5, 44],
-    [1.75, -2.9, 1.25, 0.9, 60],
-    [2.7, -4.6, 1.9, 3.1, 42],
-  ],
-  out: [
-    [0, -3.6, 1.7, 2.9, 42],
-    [0.6, -3.2, 1.35, 1.3, 46],
-    [1.1, -2.2, 1.2, 0.7, 60],
-    // It stays at the gate, and the person runs off into the page.
-    [1.6, -4.5, 1.4, 1.1, 46],
-  ],
-};
+const KEYS: Key[] = [
+  [0, 0.5, 1.15, 5.4, 34],
+  [0.55, -1.6, 1.2, 4.6, 36],
+  [1.1, -3.5, 1.35, 1.5, 44],
+  [1.75, -2.9, 1.25, 0.9, 60],
+  [LONG_S, -4.6, 1.9, 3.1, 42],
+];
+/** What breaks is the light page, and a little of the world behind it. */
+const PIECES = [
+  '#ffffff',
+  '#f2f5f6',
+  '#dfe7ea',
+  '#ffffff',
+  '#e27456',
+  '#86c9ea',
+];
 
 const soft = (t: number) => t * t * (3 - 2 * t);
 const between = (now: number, from: number, to: number) =>
   Math.min(Math.max((now - from) / (to - from), 0), 1);
 
-function cameraAt(way: Way, now: number): number[] {
-  const keys = KEYS[way];
-  const k = Math.min(
-    Math.max(keys.findIndex(([at]) => at > now) - 1, 0),
-    keys.length - 2,
-  );
-  const [one, other] =
-    now >= keys[keys.length - 1][0]
-      ? [keys[keys.length - 1], keys[keys.length - 1]]
-      : [keys[k], keys[k + 1]];
-  const share = other[0] === one[0] ? 1 : soft(between(now, one[0], other[0]));
+function cameraAt(now: number): number[] {
+  const next = KEYS.findIndex(([at]) => at > now);
+  if (next < 0) return KEYS[KEYS.length - 1].slice(1);
+  const [one, other] = [KEYS[next - 1], KEYS[next]];
+  const share = soft(between(now, one[0], other[0]));
   return one.slice(1).map((from, i) => from + (other[i + 1] - from) * share);
 }
 
 export interface Gate {
   canvas: HTMLCanvasElement;
-  /**
-   * Draws one way through from the start; the promise is kept when it is over. Going in, the page under the canvas is
-   * seen around the gate; going out it is seen through the gate, so it has to be the next one already.
-   */
-  play(way: Way, faster: number): Promise<void>;
+  /** Draws the way through from the start, the page under the canvas around it; the promise is kept when it is over. */
+  play(faster: number): Promise<void>;
   /** Over with it, now. */
   skip(): void;
   close(): void;
 }
 
 /**
- * The gate between the two worlds. A person runs at it, the picture breaks into blocks around a hole, the camera
- * follows through the hole, and on the other side everything is made of blocks, the runner too. The same the other
- * way round on the way out. What is not drawn is clear, so the pages of the app are the world of the person.
+ * The gate into the other world. A person runs at it, the picture breaks into blocks around a hole, the camera follows
+ * through the hole, and on the other side everything is made of blocks, the runner too. What is not drawn is clear, so
+ * the pages of the app are the world of the person.
  */
 export async function createGate({ person, figure }: Traveller): Promise<Gate> {
   const canvas = document.createElement('canvas');
@@ -131,9 +121,11 @@ export async function createGate({ person, figure }: Traveller): Promise<Gate> {
   );
   shade.rotation.x = -Math.PI / 2;
   shade.receiveShadow = true;
+  // The page ends where the world begins.
+  shade.position.set(-20, 0.002, 0);
   scene.add(shade);
 
-  // The hole: every piece marks its pixels, and the world is only drawn there (or everywhere else).
+  // The hole: every piece marks its pixels, and the world is only drawn there.
   const pieces: { y: number; z: number; off: number }[] = [];
   for (let row = 0; row < 18; row++)
     for (let column = -22; column <= 22; column++) {
@@ -220,38 +212,29 @@ export async function createGate({ person, figure }: Traveller): Promise<Gate> {
   const spot = new THREE.Vector3();
   const size = new THREE.Vector3();
 
-  function set(way: Way): void {
-    // Going in, what is behind the gate is the world; going out, what is before it.
-    for (const material of worldly) {
-      material.stencilWrite = true;
-      material.stencilRef = 1;
-      material.clippingPlanes = way === 'in' ? [behind] : null;
-    }
-    const [real, small] = bodies;
-    for (const material of real)
-      material.clippingPlanes = [way === 'in' ? before : behind];
-    for (const material of small)
-      material.clippingPlanes = [way === 'in' ? behind : before];
-    // Pieces of what breaks: the light page, or the world of blocks.
-    const colours =
-      way === 'in'
-        ? ['#ffffff', '#f2f5f6', '#dfe7ea', '#ffffff', '#e27456', '#86c9ea']
-        : ['#93c86b', '#e27456', '#86c9ea', '#f7f6f1', '#f0c24b', '#6fb58a'];
-    const colour = new THREE.Color();
-    pieces.forEach((_, k) =>
-      flying.setColorAt(
-        k,
-        colour.set(colours[Math.floor(any(k + 900) * colours.length)]),
-      ),
-    );
-    flying.instanceColor!.needsUpdate = true;
+  // Before the gate is the person, behind it the world and its figure.
+  for (const material of worldly) {
+    material.stencilWrite = true;
+    material.stencilRef = 1;
+    material.clippingPlanes = [behind];
   }
+  bodies.forEach((materials, i) => {
+    for (const material of materials)
+      material.clippingPlanes = [i ? behind : before];
+  });
+  const colour = new THREE.Color();
+  pieces.forEach((_, k) =>
+    flying.setColorAt(
+      k,
+      colour.set(PIECES[Math.floor(any(k + 900) * PIECES.length)]),
+    ),
+  );
 
-  function draw(way: Way, now: number): void {
+  function draw(now: number): void {
     const { clientWidth: width, clientHeight: height } = canvas;
     if (!width || !height) return;
-    const x = (now - CROSS_S[way]) * METRES_PER_SECOND;
-    const [dx, dy, dz, lens] = cameraAt(way, now);
+    const x = (now - CROSS_S) * METRES_PER_SECOND;
+    const [dx, dy, dz, lens] = cameraAt(now);
     camera.position.set(x + dx, dy, dz);
     camera.fov = lens;
     camera.aspect = width / height;
@@ -262,19 +245,13 @@ export async function createGate({ person, figure }: Traveller): Promise<Gate> {
     sun.target.position.set(x, 0, 0);
 
     const through = camera.position.x > -THROUGH_M;
-    world.visible = way === 'in' || !through;
     for (const material of worldly)
       material.stencilFunc = through
         ? THREE.AlwaysStencilFunc
-        : way === 'in'
-          ? THREE.EqualStencilFunc
-          : THREE.NotEqualStencilFunc;
-    // The page ends where the world begins.
-    shade.position.x = way === 'in' ? -20 : 20;
-    shade.position.y = 0.002;
+        : THREE.EqualStencilFunc;
 
     // It is open enough for the runner when the runner is there, and wider than the picture when the camera is.
-    const start = CROSS_S[way] - 0.75;
+    const start = CROSS_S - 0.75;
     const open = (off: number) => start + Math.sqrt(off / 6.6) * 1.15;
     pieces.forEach(({ y, z, off }, k) => {
       const since = now - open(off);
@@ -304,9 +281,8 @@ export async function createGate({ person, figure }: Traveller): Promise<Gate> {
 
     const strides = now * STRIDES_PER_SECOND + 0.3;
     runners.forEach((runner, i) => {
-      const first = (way === 'in') === (i === 0);
       runner.root.position.x = x;
-      runner.root.visible = first ? x < 1 : x > -1;
+      runner.root.visible = i ? x > -1 : x < 1;
       if (runner.root.visible) runner.pose(strides);
     });
     renderer.render(scene, camera);
@@ -328,9 +304,8 @@ export async function createGate({ person, figure }: Traveller): Promise<Gate> {
   };
   return {
     canvas,
-    play(way, faster) {
+    play(faster) {
       skip();
-      set(way);
       resize();
       return new Promise((done) => {
         over = done;
@@ -340,11 +315,11 @@ export async function createGate({ person, figure }: Traveller): Promise<Gate> {
           // A slow moment stretches the scene, it does not cut a piece out.
           now += Math.min(Math.max(time - last, 0) / 1000, 0.04) * faster;
           last = time;
-          draw(way, now);
-          if (now >= LONG_S[way]) skip();
+          draw(now);
+          if (now >= LONG_S) skip();
           else frame = requestAnimationFrame(tick);
         };
-        draw(way, 0);
+        draw(0);
         frame = requestAnimationFrame(tick);
       });
     },

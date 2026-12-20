@@ -454,16 +454,16 @@ await test('home turns from run to run: the numbers, the words and the light go 
   page.remove();
 });
 
-await test('the battle has a way in and a way out, and coming from the list draws nothing anew', async () => {
-  const ways: (string | undefined)[] = [];
+await test('only the way into the battle leads through the gate, and coming from the list draws nothing anew', async () => {
+  const ways: boolean[] = [];
   const page = createHomePage({
     storage: memory([madeUp(Date.UTC(2026, 11, 13, 3), [300, 300])]),
     battle: () => document.createElement('section'),
     records: () => document.createElement('section'),
     passage: {
       prepare: () => {},
-      go: (change, way) => {
-        ways.push(way);
+      go: (change, gated) => {
+        ways.push(gated);
         void change();
       },
     },
@@ -480,7 +480,7 @@ await test('the battle has a way in and a way out, and coming from the list draw
   }
   equal(open, ['대결', '기록', '홈', '홈'], 'the screens');
   // The tab that is open already leads nowhere.
-  equal(ways, ['in', 'out', undefined], 'the ways');
+  equal(ways, [true, false, false], 'the ways');
   equal(page.querySelector('.hm-open') === picture, true, 'the same picture');
   page.remove();
 });

@@ -1,4 +1,4 @@
-import { createGate, type Gate, type Traveller, type Way } from './gate';
+import { createGate, type Gate, type Traveller } from './gate';
 import './passage.css';
 
 /** How long the next screen may take to bring its own picture before it is shown without (ms). */
@@ -8,13 +8,13 @@ const AGAIN = 1.45;
 
 /**
  * From one screen of the app to another. The screens of my own runs fade into each other. The battle is another world
- * (blockWorld.ts): the way in and the way out lead through the gate (gate.ts).
+ * (blockWorld.ts): the way in leads through the gate (gate.ts). Leaving it is a fade like any other.
  */
 export interface Passage {
   /** Brings the gate while nothing is asked of it yet, so that it opens at once when it is. */
   prepare(who: Traveller): void;
-  /** `change` puts the next screen in place of this one. `way` is left out where no border is crossed. */
-  go(change: () => void | Promise<void>, way?: Way): void;
+  /** `change` puts the next screen in place of this one. `gated` leads through the gate. */
+  go(change: () => void | Promise<void>, gated: boolean): void;
 }
 
 const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -26,7 +26,7 @@ export function createPassage(page: HTMLElement): Passage {
   let coming: Promise<Gate> | null = null;
   let gate: Gate | null = null;
   let walking: Promise<void> | null = null;
-  const walked = { in: false, out: false };
+  let walked = false;
 
   function fade(change: () => void | Promise<void>): void {
     if (!document.startViewTransition || still()) {
@@ -43,33 +43,22 @@ export function createPassage(page: HTMLElement): Passage {
 
   async function walk(
     change: () => void | Promise<void>,
-    way: Way,
     through: Gate,
   ): Promise<void> {
     const { canvas } = through;
-    const faster = walked[way] ? AGAIN : 1;
-    walked[way] = true;
     document.body.append(canvas);
     // Whoever does not want to wait presses anything.
     const skip = () => through.skip();
     addEventListener('pointerdown', skip);
     addEventListener('keydown', skip);
     try {
-      if (way === 'in') {
-        page.classList.add('gate-left');
-        canvas.classList.add('gate-on');
-        await through.play('in', faster);
-        await change();
-        page.classList.remove('gate-left');
-        await settled(page);
-      } else {
-        // Out of the picture of the battle into the same world here, and only then is the page behind it another.
-        const played = through.play('out', faster);
-        canvas.classList.add('gate-on');
-        await wait(still() ? 0 : 60);
-        await change();
-        await played;
-      }
+      page.classList.add('gate-left');
+      canvas.classList.add('gate-on');
+      await through.play(walked ? AGAIN : 1);
+      walked = true;
+      await change();
+      page.classList.remove('gate-left');
+      await settled(page);
       canvas.classList.remove('gate-on');
       await wait(260);
     } finally {
@@ -103,18 +92,18 @@ export function createPassage(page: HTMLElement): Passage {
         },
       );
     },
-    go(change, way) {
+    go(change, gated) {
       if (walking) {
         // A press during the walk ends it; what was pressed comes right after.
         gate?.skip();
         void walking.then(() => fade(change));
         return;
       }
-      if (!way || !gate || still()) {
+      if (!gated || !gate || still()) {
         fade(change);
         return;
       }
-      walking = walk(change, way, gate)
+      walking = walk(change, gate)
         .catch((error) => console.error(error))
         .then(() => {
           walking = null;
