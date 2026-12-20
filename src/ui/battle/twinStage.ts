@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { dressKenney } from '../../outfit/kenneyOutfit';
 import { loadMini } from '../../twin/miniRunner';
 import { loadRunner, type HumanRunner, type Runner } from '../../twin/runner';
-import { createGround, LIGHTS, skyline } from '../stadium';
+import { LANE_M } from '../stadium';
 import type { PersonLook, TwinLook } from './looks';
 
 /** Who stands there: my human twin or my battle character, in the clothes it has on. */
@@ -10,7 +10,12 @@ export type Dressed =
   | { kind: 'person'; look: PersonLook }
   | { kind: 'game'; look: Required<TwinLook> };
 
-const LIGHT = LIGHTS.noon;
+/** The floor is the page itself: only lines on it, which fade into the page where they are far. */
+const PAPER = '#ffffff';
+const LINES = '#b4c0c6';
+/** Metres between two marks across the lane, and how far the lines go. */
+const MARK_M = 2;
+const FLOOR_M = 60;
 /** Jogging steps in pairs per second, and how far a pair of steps goes: the ground must pass as fast as the legs say. */
 const STRIDES_PER_SECOND = 1.36;
 const METRES_PER_STRIDE = 2.1;
@@ -21,20 +26,57 @@ const AWAY_M = 5.8;
 const EYE_M = 0.8;
 const LOOK_M = 0.95;
 const DEGREES = Math.PI / 180;
-const HALF_VIEW = Math.tan((21 / 2) * DEGREES);
 /** It opens on the face and one side: the runner goes along x, the camera stands this far round from there. */
 const FIRST_TURN = 50 * DEGREES;
 const TURN_PER_KEY = 15 * DEGREES;
 /** Dragging across this many pixels goes once around. */
 const PIXELS_PER_TURN = 900;
-/** The picture of the trees and lamps repeats after this many pixels (stadium.ts). */
-const SKYLINE_PX = 1600;
 /** A tab that was in the background must not jump ahead when it comes back. */
 const LONGEST_FRAME_S = 0.05;
 
+/** The lane my twin runs in, as fine lines, marks across it that pass by, and the shadow on the page. */
+function createFloor() {
+  const root = new THREE.Group();
+  const marks = new THREE.Group();
+  const ink = new THREE.MeshBasicMaterial({ color: LINES, toneMapped: false });
+  const dark = new THREE.ShadowMaterial({ opacity: 0.2 });
+  const lay = (
+    into: THREE.Group,
+    [long, across]: [number, number],
+    material: THREE.Material,
+    [x, y, z]: [number, number, number],
+  ) => {
+    const mesh = new THREE.Mesh(
+      new THREE.PlaneGeometry(long, across),
+      material,
+    );
+    mesh.rotation.x = -Math.PI / 2;
+    mesh.position.set(x, y, z);
+    into.add(mesh);
+    return mesh;
+  };
+  for (const side of [-1.5, -0.5, 0.5, 1.5])
+    lay(root, [FLOOR_M, 0.02], ink, [0, 0, side * LANE_M]);
+  for (let x = -FLOOR_M / 2; x <= FLOOR_M / 2; x += MARK_M)
+    lay(marks, [0.02, 0.24], ink, [x, 0, -0.5 * LANE_M + 0.12]);
+  lay(root, [30, 30], dark, [0, 0.004, 0]).receiveShadow = true;
+  root.add(marks);
+  return {
+    root,
+    pass: (metres: number) => (marks.position.x = -(metres % MARK_M)),
+    dispose() {
+      root.traverse((node) => {
+        if (node instanceof THREE.Mesh) node.geometry.dispose();
+      });
+      ink.dispose();
+      dark.dispose();
+    },
+  };
+}
+
 /**
- * My twin in the app's stadium at noon, running on the spot, large. It can be turned by dragging or with the arrow
- * keys: it is the camera that goes around, so the runner always runs the way the track does. The 3D picture is only
+ * My twin running on the spot, large, on the page itself: no place around it, so nothing stands between it and the
+ * colours beside it. It can be turned by dragging or with the arrow keys: it is the camera that goes around, so the runner always runs the way the track does. The 3D picture is only
  * kept while `box` is in sight. Colours change on the figure that stands there; only another figure is loaded, and
  * the one before stays until it has come.
  */
@@ -43,19 +85,6 @@ export function showTwin(
   first: Dressed,
 ): { show(next: Dressed): void } {
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const sky = document.createElement('div');
-  sky.className = 'twin-sky';
-  sky.setAttribute('aria-hidden', 'true');
-  sky.innerHTML = '<i></i><i></i>';
-  sky.style.background = LIGHT.sky;
-  const far = [...sky.children] as HTMLElement[];
-  const { trees, lamps } = skyline(LIGHT);
-  far[0].style.backgroundImage = lamps;
-  far[1].style.backgroundImage = trees;
-  // Down to where the ground ends, and a little behind it: the camera looks up by a little.
-  sky.style.height = `calc(${(0.5 + (LOOK_M - EYE_M) / AWAY_M / HALF_VIEW / 2) * 100}% + 6px)`;
-  box.prepend(sky);
-
   let dressed = first;
   let turn = FIRST_TURN;
   let strides = 0.35;
@@ -74,13 +103,12 @@ export function showTwin(
     renderer.shadowMap.type = THREE.PCFShadowMap;
     // The one that changes colours least: what was picked has to be recognised on the twin.
     renderer.toneMapping = THREE.NeutralToneMapping;
-    sky.after(canvas);
+    box.prepend(canvas);
 
     const stage = new THREE.Scene();
-    stage.fog = new THREE.Fog(LIGHT.haze, 30, 420);
-    const [above, below, air] = LIGHT.air;
-    const sun = new THREE.DirectionalLight(LIGHT.sun[0], LIGHT.sun[1]);
-    sun.position.set(...LIGHT.sun[2]);
+    stage.fog = new THREE.Fog(PAPER, AWAY_M, AWAY_M + 9);
+    const sun = new THREE.DirectionalLight('#fffaf2', 3.2);
+    sun.position.set(-3, 9, 4);
     sun.castShadow = true;
     sun.shadow.mapSize.set(2048, 2048);
     sun.shadow.radius = 3;
@@ -95,10 +123,9 @@ export function showTwin(
       far: 20,
     });
     // This one goes around with the camera, so no side of the twin is dark.
-    const front = new THREE.DirectionalLight(LIGHT.front[0], 2.2);
-    const ground = createGround(5);
-    ground.light(LIGHT);
-    stage.add(new THREE.HemisphereLight(above, below, air), sun, front);
+    const front = new THREE.DirectionalLight('#ffffff', 1.9);
+    const ground = createFloor();
+    stage.add(new THREE.HemisphereLight('#f2f7fb', '#aab3b8', 2.3), sun, front);
     stage.add(ground.root);
     const camera = new THREE.PerspectiveCamera(21, 1, 0.1, 400);
 
@@ -167,11 +194,6 @@ export function showTwin(
       );
       camera.lookAt(0, LOOK_M, 0);
       front.position.copy(camera.position).setY(2.5);
-      // The sky is a flat picture: it goes by as fast as the middle of it would, against the way the twin turns.
-      const by = (-turn * height) / 2 / HALF_VIEW;
-      const along = ((by % SKYLINE_PX) + SKYLINE_PX) % SKYLINE_PX;
-      for (const layer of far)
-        layer.style.transform = `translateX(${(along - SKYLINE_PX).toFixed(1)}px)`;
       figure?.pose(strides);
       ground.pass(strides * METRES_PER_STRIDE);
       renderer.render(stage, camera);
