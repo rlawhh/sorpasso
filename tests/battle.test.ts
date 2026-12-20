@@ -7,7 +7,7 @@ import {
 import { normalizeGpx } from '../src/align/normalizeGpx';
 import { parseTwinFile, serializeTwinFile } from '../src/parse/twinFile';
 import { createLineupPanel } from '../src/ui/battle/lineupPanel';
-import { twinFileOf } from '../src/ui/battle/twinExport';
+import { openTwinExport, twinFileOf } from '../src/ui/battle/twinExport';
 import { readRun, trackRun } from '../src/ui/course/run';
 import { secondsAt } from '../src/ui/versus/versusData';
 import type { Entrant } from '../src/ui/battle/battleScreen';
@@ -623,6 +623,44 @@ await test('my run becomes a twin file a friend can read: the run, a character a
     Object.keys(file).sort(),
     ['characterId', 'outfit', 'record', 'version'],
     'no name, no date',
+  );
+});
+
+await test('the twin file takes the trousers and shoes I choose too', async () => {
+  const run = readRun(ME.record);
+  const { outfit } = parseTwinFile(
+    twinFileOf(run, {
+      character: 'male-b',
+      shirt: '#123456',
+      bottom: '#234567',
+      shoes: '#345678',
+    }),
+  );
+  equal(
+    outfit,
+    { top: '#123456', bottom: '#234567', shoes: '#345678' },
+    'all three colours',
+  );
+  openTwinExport(document.body, run, '2026-01-20');
+  const sheet =
+    document.querySelector<HTMLDialogElement>('dialog.twin-export')!;
+  try {
+    equal(
+      [...sheet.querySelectorAll<HTMLInputElement>('input[type="color"]')].map(
+        ({ name }) => name,
+      ),
+      ['shirt', 'bottom', 'shoes'],
+      'a colour to pick for each',
+    );
+  } finally {
+    sheet.close('cancel');
+  }
+  // The browser tells that it closed a moment later, and the sheet takes itself away then.
+  await settle();
+  equal(
+    document.querySelector('dialog.twin-export'),
+    null,
+    'the sheet is gone',
   );
 });
 
