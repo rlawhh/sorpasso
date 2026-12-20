@@ -1,21 +1,29 @@
 /*
- * One look for every screen, and one place for its colours: a light ground, as bright as the map that most screens
- * carry, cards in white, type in near-black and one colour. Colour is kept for what it means: --today is the newest
- * run. Only the battle, which is a game, brings colours of its own (battle.css).
+ * One look for every screen, and one place for its colours and shapes: a pale, cool ground, white panels drawn with
+ * one fine line, type in near-black, a black shell, and one red. Colour is kept for what it means: --today is the
+ * newest run. Only the battle, which is a game, brings colours of its own (battle.css).
  */
 :root {
-  --ground: #f3f2ee;
-  --ink: #17171a;
-  --sub: #6c6c74;
-  --line: rgba(23, 23, 26, 0.12);
-  --hover: rgba(23, 23, 26, 0.05);
-  /* Deep enough to be read as small text on white and on the ground (5.1:1 and 4.6:1), and under light text. */
-  --today: #c93a06;
-  /* What a card stands on the ground with, and the grey of a bar that is not the one meant. */
+  --ground: #eef0f1;
+  --ink: #111316;
+  --sub: #5a6068;
+  --line: rgba(17, 19, 22, 0.14);
+  --hover: rgba(17, 19, 22, 0.05);
+  /* Deep enough to be read as small text on white and on the ground (5.5:1 and 4.8:1), and under white text. */
+  --today: #c92a17;
+  /* What a panel stands on the ground with, and the grey of a bar that is not the one meant. */
   --card: #fff;
-  --bar: #dedcd5;
+  --bar: #d3d7db;
+  /* The rail of the app. */
+  --shell: #111316;
   /* The page's own ground, also where a panel has a ground of its own. */
   --page: var(--ground);
+  /* Corners: a panel, a control, a small mark. */
+  --r-panel: 10px;
+  --r-ctl: 8px;
+  --r-chip: 6px;
+  /* Numbers are set in a narrow face, the way a timing sheet sets them. */
+  --num: 'Archivo', 'Pretendard Variable', sans-serif;
   --ease: cubic-bezier(0.23, 1, 0.32, 1);
   font:
     400 16px/1.5 'Pretendard Variable',
@@ -51,7 +59,7 @@ body {
 h1 {
   margin: 0;
   font-size: 32px;
-  font-weight: 850;
+  font-weight: 800;
   letter-spacing: -0.03em;
   line-height: 1.25;
 }
@@ -76,18 +84,24 @@ button:disabled {
 }
 
 ::selection {
-  background: var(--today);
-  color: var(--page);
+  background: var(--ink);
+  color: #fff;
 }
 
 /* The one main action of a screen. */
 .btn-main {
-  min-height: 48px;
-  padding: 0 24px;
-  border-radius: 24px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 18px;
+  border-radius: var(--r-ctl);
   background: var(--ink);
-  color: var(--ground);
+  color: #fff;
+  font-size: 15px;
   font-weight: 700;
+  white-space: nowrap;
   transition:
     transform 0.16s var(--ease),
     opacity 0.15s,
@@ -105,11 +119,18 @@ button:disabled {
 
 /* The second of two choices: the same size as the main one, drawn as an outline. */
 .btn-line {
-  min-height: 48px;
-  padding: 0 24px;
-  border-radius: 24px;
-  box-shadow: inset 0 0 0 1.5px var(--ink);
-  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: var(--r-ctl);
+  background: var(--card);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 40%, transparent);
+  font-size: 15px;
+  font-weight: 650;
+  white-space: nowrap;
   transition:
     transform 0.16s var(--ease),
     opacity 0.15s,
@@ -217,7 +238,7 @@ button:disabled {
   }
 
   .btn-line:hover {
-    background: var(--hover);
+    background: color-mix(in srgb, var(--ink) 6%, var(--card));
   }
 
   .btn-plain:hover,
