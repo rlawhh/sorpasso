@@ -174,12 +174,12 @@
   top: 34px;
   left: 0;
   display: grid;
-  width: 52px;
-  height: 52px;
+  width: 44px;
+  height: 44px;
   padding: 0;
-  border-radius: 50%;
+  border-radius: var(--r-ctl);
   background: var(--ink);
-  color: var(--ground);
+  color: #fff;
   place-items: center;
   transition: transform 0.16s var(--ease);
 }
@@ -322,7 +322,7 @@
 }
 
 .vs-table tbody tr > :last-child {
-  font-size: 21px;
+  font-size: 20px;
 }
 
 .vs-table .vs-win {
@@ -405,11 +405,11 @@
 
 .vs-group .vs-table tbody td {
   height: 38px;
-  font-size: 17px;
+  font-size: 18px;
 }
 
 .vs-group .vs-table tbody tr > :last-child {
-  font-size: 19px;
+  font-size: 18px;
 }
 
 @media (max-width: 820px) {
@@ -422,7 +422,7 @@
   }
 
   .vs-title {
-    font-size: 26px;
+    font-size: 24px;
   }
 
   .vs-stage {
@@ -481,7 +481,7 @@
   }
 
   .vs-table thead th {
-    font-size: 12.5px;
+    font-size: 13px;
   }
 
   .vs-last {
@@ -535,13 +535,14 @@
   }
 
   .vs-group .vs-table tbody tr > :last-child {
-    font-size: 15.5px;
+    font-size: 15px;
   }
 }
 
 /* Numbers are set in the same face on every screen. */
 .vs-table tbody td,
 .vs-gap span {
-  font-family: 'Archivo', 'Pretendard Variable', sans-serif;
+  font-family: var(--num);
   font-stretch: 84%;
+  letter-spacing: 0;
 }

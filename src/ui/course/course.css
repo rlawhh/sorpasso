@@ -14,6 +14,8 @@
   flex-direction: column;
   align-items: stretch;
   padding: 26px 40px 32px;
+  border-right: 1px solid var(--line);
+  background: var(--card);
   overflow: auto;
 }
 
@@ -44,7 +46,7 @@
 
 .cs-facts dd {
   margin: 0;
-  font-size: 21px;
+  font-size: 20px;
   font-weight: 500;
   letter-spacing: -0.025em;
   line-height: 1.3;
@@ -61,8 +63,8 @@
 }
 
 .cs-lead dd {
-  margin-left: -4px;
-  font-size: 76px;
+  margin-left: -2px;
+  font-size: 40px;
   font-weight: 400;
   letter-spacing: -0.03em;
   line-height: 1;
@@ -114,7 +116,7 @@
 
 .cs-splits .cs-pace {
   color: var(--ink);
-  font-size: 19px;
+  font-size: 18px;
   font-weight: 500;
   letter-spacing: -0.02em;
 }
@@ -151,27 +153,6 @@
 .cs-map-box {
   width: 100%;
   height: 100%;
-}
-
-/* The map fades into the page: both have the same ground colour. */
-.cs-map::before,
-.cs-map::after {
-  position: absolute;
-  z-index: 2;
-  content: '';
-  pointer-events: none;
-}
-
-.cs-map::before {
-  inset: 0 auto 0 0;
-  width: 90px;
-  background: linear-gradient(90deg, var(--ground), transparent);
-}
-
-.cs-map::after {
-  inset: auto 0 0;
-  height: 44px;
-  background: linear-gradient(0deg, var(--ground), transparent);
 }
 
 /* What the colours of the course mean. */
@@ -232,7 +213,7 @@
   padding: 3px 8px;
   border-radius: 4px;
   background: var(--ground);
-  font-size: 13.5px;
+  font-size: 13px;
   font-weight: 600;
   pointer-events: none;
 }
@@ -254,7 +235,7 @@
   border-radius: 4px;
   background: var(--ink);
   color: var(--ground);
-  font-size: 14.5px;
+  font-size: 15px;
   font-weight: 500;
   transform: translateX(-50%);
   white-space: nowrap;
@@ -371,7 +352,7 @@
   }
 
   .cs-lead dd {
-    font-size: 64px;
+    font-size: 32px;
   }
 }
 
@@ -379,7 +360,7 @@
 .cs-lead dd,
 .cs-facts dd,
 .cs-splits .cs-pace {
-  font-family: 'Archivo', 'Pretendard Variable', sans-serif;
+  font-family: var(--num);
   font-stretch: 84%;
-  font-weight: 800;
+  font-weight: 650;
 }

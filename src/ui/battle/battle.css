@@ -546,7 +546,7 @@
   color: var(--gold);
   font-size: clamp(44px, 6vw, 76px);
   font-weight: 900;
-  letter-spacing: -0.05em;
+  letter-spacing: -0.04em;
   line-height: 1.05;
   -webkit-text-stroke: 5px #14171f;
   paint-order: stroke fill;

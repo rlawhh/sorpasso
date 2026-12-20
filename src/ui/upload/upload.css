@@ -151,6 +151,8 @@
 
 .up-c {
   color: var(--sub);
+  font-family: var(--num);
+  font-stretch: 84%;
   text-align: right;
   white-space: nowrap;
 }
@@ -158,8 +160,8 @@
 .up-time {
   color: var(--ink);
   font-size: 24px;
-  font-weight: 500;
-  letter-spacing: -0.03em;
+  font-weight: 650;
+  letter-spacing: 0;
 }
 
 .up-off {
@@ -298,7 +300,7 @@
 .hm-view .up-head h1 {
   grid-area: title;
   font-size: 32px;
-  font-weight: 850;
+  font-weight: 800;
 }
 
 .hm-view .up-hint {
@@ -318,8 +320,7 @@
 .hm-view .up-list {
   grid-area: list;
   align-self: start;
-  min-height: 424px;
-  padding: 6px 24px;
+  padding: 0 20px;
   border: 1px solid var(--line);
   border-radius: var(--r-panel);
   background: var(--ground);
@@ -327,15 +328,20 @@
 
 .hm-view .up-dragging .up-list,
 .hm-view .up-dragging .up-add {
-  outline: 2px dashed var(--today);
+  outline: 2px dashed var(--ink);
   outline-offset: -8px;
   border-radius: var(--r-panel);
 }
 
 .hm-view .up-row {
-  min-height: 103px;
+  min-height: 64px;
   margin: 0 -12px;
   padding: 0 12px;
+}
+
+.hm-view .up-glyph {
+  width: 32px;
+  height: 32px;
 }
 
 .hm-view .up-row:last-child {
@@ -343,10 +349,10 @@
 }
 
 .hm-view .up-time {
-  font-family: 'Archivo', 'Pretendard Variable', sans-serif;
+  font-family: var(--num);
   font-stretch: 84%;
   font-variant-numeric: tabular-nums;
-  font-weight: 800;
+  font-weight: 650;
 }
 
 .hm-view .up-empty {
@@ -367,18 +373,17 @@
   align-items: stretch;
   justify-content: space-between;
   gap: 18px;
-  min-height: 168px;
-  padding: 22px 24px 20px;
-  border: 0;
+  min-height: 132px;
+  padding: 16px 18px;
+  border: 1px solid var(--line);
   border-radius: var(--r-panel);
-  background: var(--ink);
-  color: var(--page);
+  background: var(--card);
   overflow: hidden;
 }
 
 .hm-view .up-count {
-  font-size: 26px;
-  font-weight: 900;
+  font-size: 18px;
+  font-weight: 800;
   letter-spacing: -0.03em;
   line-height: 1.2;
 }
@@ -389,13 +394,6 @@
 
 .hm-view .up-start {
   position: relative;
-  background: var(--page);
-  color: var(--ink);
-}
-
-.hm-view .up-start:disabled {
-  background: color-mix(in srgb, var(--page) 14%, transparent);
-  color: color-mix(in srgb, var(--page) 50%, transparent);
 }
 
 /* Where a file goes in: pressed, or dropped anywhere on the screen. */
@@ -410,7 +408,7 @@
   padding: 0 24px;
   border: 1.5px dashed color-mix(in srgb, var(--ink) 28%, transparent);
   border-radius: var(--r-panel);
-  font-size: 17px;
+  font-size: 18px;
   font-weight: 700;
   text-align: left;
 }
