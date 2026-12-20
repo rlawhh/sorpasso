@@ -68,8 +68,22 @@ function nameDays(records: readonly UploadedRecord[], now: number): string[] {
   });
 }
 
-/** Seconds since its start when a run reaches a distance. */
-export function secondsAt({ points }: Run, metres: number): number {
+/** Seconds since its start when a run first reached a distance, or null: not reached, or passed while GPS was lost. */
+export function arrivalAt({ track }: Run, metres: number): number | null {
+  // 김재환's function compares two runs. Set against someone who stands there from the start, it gives the time itself.
+  const there = { lat: 0, lng: 0, speed: 0, elevation: null, distance: metres };
+  return compareArrivalTime(
+    { durationSeconds: 0, samples: [there] },
+    track,
+    metres,
+  );
+}
+
+/** The same for the picture, which needs a time for every spot: where nobody saw when, it is read off the course. */
+export function secondsAt(run: Run, metres: number): number {
+  const seen = arrivalAt(run, metres);
+  if (seen !== null) return seen;
+  const { points } = run;
   const i = Math.min(Math.floor(metres / STEP_M), points.length - 2);
   if (i < 0) return 0;
   const [a, b] = [points[i], points[i + 1]];

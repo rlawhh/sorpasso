@@ -6,8 +6,7 @@ import { readRun, trackRun, type Run } from '../course/run';
 import type { UploadedRecord } from '../upload/records';
 import { tableColumns } from '../versus/splitTable';
 import { SHIRTS } from '../versus/stage';
-import { compareArrivalTime } from '../../align/compareRuns';
-import { secondsAt, setAgainst, type Versus } from '../versus/versusData';
+import { arrivalAt, setAgainst, type Versus } from '../versus/versusData';
 
 /**
  * One person in a battle and what to call them: with a record of my own kind (a GPX or FIT file), or with the twin
@@ -136,13 +135,7 @@ function onCourse(run: Run, total: number): Run {
  * passed that distance while GPS was lost: nobody saw when.
  */
 export const arrivalsOf = ({ runs, total, same }: Versus): (number | null)[] =>
-  runs.map((run) => {
-    if (same) return run.seconds;
-    // 김재환's function answers null where the run passed that distance without GPS; then there is no time to give.
-    return compareArrivalTime(run.track, run.track, total) === null
-      ? null
-      : secondsAt(run, total);
-  });
+  runs.map((run) => (same ? run.seconds : arrivalAt(run, total)));
 
 /** Where one entrant ended up. */
 export interface Standing {
