@@ -597,7 +597,9 @@
   z-index: 3;
   width: 330px;
   height: 196px;
+  padding: 22px;
   border-radius: var(--r-panel);
+  background: #fff;
 }
 
 @media (hover: hover) and (pointer: fine) {

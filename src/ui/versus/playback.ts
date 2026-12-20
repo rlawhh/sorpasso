@@ -3,7 +3,7 @@ import { slideAlong } from '../plot';
 /** The whole course goes by in this many seconds, long or short. */
 export const PLAY_SECONDS = 15;
 /** Jogging steps in pairs per second, as people do at an easy pace. */
-const STRIDES_PER_SECOND = 1.36;
+export const STRIDES_PER_SECOND = 1.36;
 /** Dragging along the graph moves the legs too: one stride per this many metres, or they would be a blur. */
 const METRES_PER_DRAGGED_STRIDE = 90;
 /** A tab that was in the background must not jump ahead when it comes back. */

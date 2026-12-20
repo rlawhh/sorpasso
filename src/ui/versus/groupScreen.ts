@@ -2,6 +2,7 @@ import { openOverlay } from '../overlay';
 import { plain, PLOT_HEIGHT, PLOT_WIDTH, probeAlong } from '../plot';
 import { formatDuration, type UploadedRecord } from '../upload/records';
 import { formatKm } from '../upload/totals';
+import { gapText } from './gapText';
 import { hostStage } from './hostStage';
 import { createMiniMap } from './miniMap';
 import {
@@ -155,14 +156,14 @@ const OWN_RUNS: RaceVoice = {
   aside(moment) {
     const lead = moment.whole.seconds[topOf(shownScore(moment))];
     return lead !== null && lead > 0
-      ? `. ${moment.names[0]}은 ${lead}초 뒤예요`
+      ? `. ${moment.names[0]}은 ${gapText(lead)} 뒤예요`
       : '';
   },
   lane(i, moment) {
     const { metres, seconds } = moment.whole;
     if (i === 0) return '기준';
     const early = moment.finished ? (seconds[i] ?? 0) : 0;
-    if (early > 0) return `${early}초 먼저 도착`;
+    if (early > 0) return `${gapText(early)} 먼저 도착`;
     if (metres[i] === null) return unknownPlace(moment, i);
     if (metres[i] === 0) return '나란히';
     return `${Math.abs(metres[i])} m ${metres[i] > 0 ? '앞' : '뒤'}`;
@@ -327,7 +328,7 @@ export function openRace(
                   ? 'GPS 끊김'
                   : Math.round(lead) === 0
                     ? '나란히'
-                    : `${Math.abs(Math.round(lead))}초 ${lead > 0 ? '앞' : '뒤'}`,
+                    : `${gapText(Math.abs(lead))} ${lead > 0 ? '앞' : '뒤'}`,
             label: names[i],
           };
         }),
@@ -434,7 +435,6 @@ export function openRace(
     if (closed) return;
     closed = true;
     host.close();
-    map?.close();
     closeOverlay();
     onClose?.();
   }

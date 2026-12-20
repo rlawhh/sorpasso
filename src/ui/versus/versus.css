@@ -16,7 +16,7 @@
   background: var(--paper);
 }
 
-/* The stage's ground: a quiet surface under the runners and the small map. */
+/* The stage's ground: a quiet surface under the runners, the words and the course. */
 .versus-screen:not(.vs-battle)::before {
   grid-area: 2 / 1;
   margin-top: 16px;
@@ -46,36 +46,102 @@
   color: var(--sub);
 }
 
-/* The small map lies in the corner of the stage. */
+/* Where everyone is: the course alone, on the stage itself. */
 .vs-map {
   position: absolute;
   /* Both ends are named: an open end would reach to the edge of the screen. */
   grid-area: 2 / 1 / 3 / 2;
-  top: 28px;
-  right: 12px;
-  width: 280px;
-  height: 210px;
-  border-radius: var(--r-ctl);
-  overflow: hidden;
+  top: 44px;
+  right: 32px;
+  width: 230px;
+  height: 190px;
   pointer-events: none;
 }
 
-.vs-map .cs-end,
-.vs-map .maplibregl-control-container {
-  display: none;
+.vs-map svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
 }
 
-.vs-dot {
-  width: 13px;
-  height: 13px;
-  border: 2px solid var(--paper);
-  border-radius: 50%;
-  box-shadow: 0 0 0 1px color-mix(in oklab, var(--ink) 33%, transparent);
+.vs-map path {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 4px;
+  vector-effect: non-scaling-stroke;
+}
+
+.vs-dot path {
+  stroke: #fff;
+  stroke-width: 18px;
+}
+
+.vs-dot path + path {
+  stroke-width: 13px;
+}
+
+/* Two runs: the sentence stands on the stage, as large as home writes its numbers, and turns into the result. */
+.vs-say {
+  position: relative;
+  z-index: 2;
+  grid-area: 2 / 1;
+  justify-self: start;
+  align-self: center;
+  width: 350px;
+  padding: 16px 0 0 36px;
+  opacity: 0;
+  transition: opacity 0.25s var(--ease);
+}
+
+:is(.vs-ready, .vs-alone) > .vs-say {
+  opacity: 1;
+}
+
+.vs-say .vs-title {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  line-height: 1.35;
+}
+
+.vs-say b {
+  display: block;
+  font-size: clamp(52px, 4.2vw, 78px);
+  font-weight: 650;
+  letter-spacing: -0.045em;
+  line-height: 1.12;
+  white-space: nowrap;
+}
+
+.vs-say .vs-first {
+  color: var(--today);
+}
+
+.vs-say .vs-sub {
+  margin-top: 12px;
+  font-size: 16px;
+}
+
+/* It keeps its room all the time, so nothing moves when it comes. */
+.vs-again {
+  min-height: 44px;
+  margin-top: 20px;
+  padding: 0 20px;
+  visibility: hidden;
+  opacity: 0;
+  transition: opacity 0.3s var(--ease);
+}
+
+.vs-done .vs-again {
+  visibility: visible;
+  opacity: 1;
 }
 
 .vs-stage {
   position: relative;
-  z-index: 1; /* a name may reach over the edge of the small map */
+  z-index: 1; /* a name may reach over the course */
   grid-area: 2 / 1;
   min-height: 0;
   margin-top: 16px;
@@ -388,9 +454,9 @@
 
 /* Three or four runs: more rows, so everything else is a little smaller. */
 .vs-group .vs-map {
-  top: 28px;
-  width: 220px;
-  height: 164px;
+  top: 36px;
+  width: 190px;
+  height: 140px;
 }
 
 .vs-group .vs-ahead {
@@ -456,6 +522,14 @@
   }
 }
 
+/* A low window: the lanes lie close together, so a name and what is said of it share a line. */
+@media (max-height: 780px) and (min-width: 821px) {
+  .versus-screen:not(.vs-battle) .vs-lane span {
+    display: inline;
+    margin-left: 8px;
+  }
+}
+
 @media (max-width: 820px) {
   .versus-screen {
     --name: 78px;
@@ -494,7 +568,12 @@
     width: auto;
     height: 250px;
     margin: 20px 0 0;
-    border-radius: var(--r-panel);
+  }
+
+  .vs-say {
+    align-self: auto;
+    width: auto;
+    padding: 0;
   }
 
   .vs-race {

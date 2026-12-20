@@ -9,13 +9,8 @@ import { formatDay, formatDuration } from '../upload/records';
 import { formatKm } from '../upload/totals';
 import { carried, lastPassing } from '../versus/pairScreen';
 import { leadCurve, type Versus } from '../versus/versusData';
-import {
-  cleanName,
-  gapText,
-  lookOf,
-  standingsOf,
-  type Entrant,
-} from './entrants';
+import { cleanName, lookOf, standingsOf, type Entrant } from './entrants';
+import { gapText } from '../versus/gapText';
 
 /** One person in a battle that is over. */
 export interface BattleRunner {

@@ -14,8 +14,6 @@ const SPREAD = 0.062;
 /** Half a stride and an arm, kept free at the sides (metres in the picture). */
 const STRIDE_M = 0.74;
 const DEGREES = Math.PI / 180;
-/** Must match the phone layout in versus.css. */
-const PHONE_PX = 820;
 
 export interface View {
   fov: number;
@@ -143,12 +141,14 @@ export interface Pair {
 /**
  * Two runners side on, the newest first. `widest` is the biggest gap there will be, so every gap fits at one scale.
  * `look` is what was picked for the newest one to wear. Its line and its mark stay red whatever it wears: beside a
- * clay figure and under its own name it cannot be taken for the other.
+ * clay figure and under its own name it cannot be taken for the other. `kept` says how many pixels on the left and on
+ * the right belong to the words and to the course.
  */
 export async function createPair(
   canvas: HTMLCanvasElement,
   widest: number,
   look: PersonLook | null = null,
+  kept: () => readonly [number, number] = () => [0, 0],
 ): Promise<Pair> {
   const tall = 2.42;
   const studio = createStudio(canvas, { fov: 12, tall, eye: 0.93, down: 4.9 });
@@ -171,10 +171,11 @@ export async function createPair(
   });
   return {
     draw(gap, strides) {
-      const room = (tall * studio.width) / studio.height - STRIDE_M * 2;
-      const scale = Math.min(SPREAD, room / Math.max(widest, 1));
-      // On a wide screen the small map sits top right: keep the pair a little left of the middle.
-      const middle = studio.width > PHONE_PX ? -0.32 : 0;
+      const perPixel = tall / studio.height;
+      const [left, right] = kept();
+      const room = (studio.width - left - right) * perPixel - STRIDE_M * 2;
+      const scale = Math.min(SPREAD, Math.max(room, 0) / Math.max(widest, 1));
+      const middle = ((left - right) / 2) * perPixel;
       runners.forEach(({ root, pose }, i) => {
         root.position.x = middle + ((i ? -1 : 1) * gap * scale) / 2;
         pose(0.35 + i * 0.5 + strides * (1 - i * 0.02));

@@ -307,7 +307,16 @@ await test('the screen opens with the result, and the graph goes back along the 
   withScreen([lastWeek, today], async ({ element, ready }) => {
     await ready;
     const title = () => text(element.querySelector('.vs-title'));
+    equal(title(), '나란히 달리고 있어요', 'at the start');
+    press(element.querySelector('.plot')!, 'End');
     equal(title(), '1월 20일이 30초 먼저 들어왔어요', 'result');
+    equal(element.classList.contains('vs-done'), true, 'over');
+    // Level after the first kilometre's loss: the second one made up for it and won the race.
+    equal(
+      text(element.querySelector('.vs-sub')),
+      '2 km 구간에서 가장 크게 벌렸어요, 1분',
+      'where it was won',
+    );
     equal(
       text(element.querySelector('.plot em')),
       '1.5 km에서 앞질렀어요',
@@ -359,7 +368,7 @@ await test('different courses: the finishing times are not set against each othe
     const { element } = screen;
     equal(
       text(element.querySelector('.vs-title')),
-      '1월 20일이 140초 앞서요',
+      '1월 20일이 2분 20초 앞서요',
       'title',
     );
     equal(text(element).includes('같은 거리끼리 비교했어요'), true, 'note');
@@ -437,6 +446,7 @@ await test('three runs: a lane each, set against the newest', async () => {
   ]);
   try {
     await ready;
+    press(element.querySelector('.plot')!, 'End');
     const title = () => text(element.querySelector('.vs-title'));
     const lanes = () => [...element.querySelectorAll('.vs-lane')].map(text);
     equal(title(), '1월 6일이 제일 빨랐어요', 'result');
