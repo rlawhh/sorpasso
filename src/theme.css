@@ -11,17 +11,17 @@
   --hover: rgba(17, 19, 22, 0.05);
   /* Deep enough to be read as small text on white and on the ground (5.5:1 and 4.8:1), and under white text. */
   --today: #c92a17;
-  /* What a panel stands on the ground with, and the grey of a bar that is not the one meant. */
+  /* What a panel stands on the ground with, and the grey of a bar that is not the one meant (3:1 on white). */
   --card: #fff;
-  --bar: #d3d7db;
+  --bar: #8b9399;
   /* The rail of the app. */
   --shell: #111316;
   /* The page's own ground, also where a panel has a ground of its own. */
   --page: var(--ground);
   /* Corners: a panel, a control, a small mark. */
-  --r-panel: 10px;
-  --r-ctl: 8px;
-  --r-chip: 6px;
+  --r-panel: 3px;
+  --r-ctl: 4px;
+  --r-chip: 2px;
   /* Numbers are set in a narrow face, the way a timing sheet sets them. */
   --num: 'Archivo', 'Pretendard Variable', sans-serif;
   --ease: cubic-bezier(0.23, 1, 0.32, 1);
@@ -145,6 +145,7 @@ button:disabled {
 .btn-plain {
   display: inline-flex;
   align-items: center;
+  min-width: 44px;
   min-height: 44px;
   padding: 0;
   color: var(--sub);
@@ -262,6 +263,6 @@ button:disabled {
 /* A button that asks once more before it throws something away. */
 .is-asking {
   opacity: 1 !important;
-  color: var(--today) !important;
+  color: var(--ink) !important;
   font-weight: 700;
 }

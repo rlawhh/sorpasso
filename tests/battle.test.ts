@@ -527,7 +527,7 @@ await test('a twin file from a friend joins the line-up and runs in the race', a
       [
         ...screen.element.querySelectorAll<HTMLElement>('.vs-table tbody th i'),
       ].map((dot) => dot.style.background),
-      ['rgb(255, 77, 46)', 'rgb(47, 125, 91)'],
+      ['rgb(201, 42, 23)', 'rgb(47, 125, 91)'],
       "my lane colour, and the colour of the twin's own shirt",
     );
   } finally {
@@ -553,7 +553,7 @@ await test('a twin wears what its file says, anyone else the colour of their lan
   );
   equal(
     lookOf(MINSU, 1),
-    { character: 'female-a', shirt: '#7190a6' },
+    { character: 'female-a', shirt: '#4f7fa3' },
     'by the lane',
   );
 });

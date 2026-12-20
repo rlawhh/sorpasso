@@ -94,7 +94,7 @@ export function createRouteMap(container: HTMLElement, route: LngLat[][]): Map {
       type: 'line',
       source: ROUTE_SOURCE_ID,
       layout: { 'line-join': 'round', 'line-cap': 'round' },
-      paint: { 'line-color': '#ff4d2e', 'line-width': 5 },
+      paint: { 'line-color': '#c92a17', 'line-width': 5 },
     });
   });
 
