@@ -1,15 +1,17 @@
 /*
- * The shell of the app and its home screen, read the way a photo-finish is read: a black rail, a pale work ground,
- * white panels drawn with one fine line, numbers in a narrow face, and one ruler with one reading line that the
- * runners, the gap and the kilometres all follow. Red is kept for the newest run. Nothing here is a game: the
- * battle brings its own look (battle.css).
+ * The shell of the app and its home screen, read the way a photo-finish is read. One white sheet: a bar of tabs across
+ * the top, then blocks that stand apart by space and, where it is needed, one fine line. Only objects have an edge and
+ * a corner: the stage with the two runners, and the map. The stage, the ruler, the gap and the kilometres share one
+ * distance axis and one reading line. Red is kept for the newest run. Nothing here is a game: the battle brings its
+ * own look (battle.css).
  */
 .home {
+  position: relative;
   display: grid;
-  grid-template-columns: 84px minmax(0, 1fr);
+  grid-template-rows: 60px minmax(0, 1fr);
   height: 100svh;
   overflow: hidden;
-  background: var(--ground);
+  background: var(--paper);
   color: var(--ink);
   font-size: 15px;
 }
@@ -19,102 +21,102 @@
   margin: 0;
 }
 
-.hm-row dd,
-.hm-clock,
-.hm-at,
-.hm-apart,
-.hm-mark small,
-.hm-end,
-.hm-where,
-.hm-split > span,
-.hm-split b,
-.hm-day > b,
-.hm-time,
-.hm-mid {
-  font-family: var(--num);
-  font-stretch: 84%;
-  font-weight: 650;
-  font-variant-numeric: tabular-nums;
-  letter-spacing: 0;
+/* Past the bar with one key. */
+.hm-skip {
+  position: absolute;
+  top: -60px;
+  left: 8px;
+  z-index: 2;
+  padding: 10px 14px;
+  border-radius: var(--r-ctl);
+  background: var(--ink);
+  color: var(--paper);
+  font-weight: var(--label-weight);
 }
 
-/* The rail: the tabs of the app, standing at the side of a wide screen. */
+.hm-skip:focus {
+  top: 8px;
+}
+
+/*
+ * The bar: the tabs of the app as words, and the one thing to do at its end. It keeps the same room for a scroll bar
+ * as the screen under it, so its two ends stand on that screen's edges.
+ */
 .hm-rail {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 4px;
-  padding: 18px 0 14px;
-  background: var(--shell);
-  color: #fff;
+  min-width: 0;
+  overflow: hidden;
+  scrollbar-gutter: stable;
+  padding: 0 32px;
+  border-bottom: 1px solid var(--line);
 }
 
-.hm-rail :focus-visible,
-.hm-rail .hm-upload:focus-within {
-  outline-color: #fff;
+.hm-strip {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  max-width: 1360px;
+  height: 100%;
+  margin: 0 auto;
 }
 
 .hm-logo {
-  margin-bottom: 18px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-right: 20px;
+  font-size: 17px;
+  font-weight: var(--display-weight);
+  letter-spacing: -0.01em;
+}
+
+/* The mark is drawn inside its box: pulled out, its first stroke stands on the page's left edge. */
+.hm-logo svg {
+  margin-left: -3px;
 }
 
 .hm-tab {
-  display: grid;
-  justify-items: center;
-  gap: 4px;
-  width: 68px;
-  padding: 10px 0 9px;
-  border-radius: var(--r-ctl);
-  color: rgba(255, 255, 255, 0.64);
-  font-size: 12px;
-  font-weight: 600;
+  flex: none;
+  min-width: 44px;
+  height: 44px;
+  padding: 0 2px;
+  color: var(--sub);
+  font-size: 15px;
+  font-weight: var(--label-weight);
+  white-space: nowrap;
   transition:
-    background-color 0.15s,
-    color 0.15s;
+    color 0.15s ease,
+    scale 0.1s var(--ease);
 }
 
 .hm-tab[aria-current] {
-  background: rgba(255, 255, 255, 0.13);
-  color: #fff;
+  color: var(--ink);
+  text-decoration-line: underline;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 0.4em;
 }
 
-.hm-tab svg,
-.hm-add svg {
-  width: 22px;
-  height: 22px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.8;
-  stroke-linecap: round;
-  stroke-linejoin: round;
+.hm-tab:disabled {
+  opacity: 0.5;
+}
+
+/* What the last upload said, beside the button that did it: nothing on the screen has to move for it. */
+.hm-note {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  color: var(--sub);
+  font-size: 13px;
+  text-align: right;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .hm-add {
-  display: grid;
-  place-items: center;
-  width: 48px;
-  height: 48px;
-  margin-top: auto;
-  border-radius: var(--r-panel);
-  background: #fff;
-  color: var(--shell);
-  cursor: pointer;
-  transition: transform 0.16s var(--ease);
-}
-
-.hm-add svg {
-  stroke-width: 2.4;
-}
-
-.hm-add:active {
-  transform: scale(0.97);
-}
-
-.hm-add-name {
-  margin-top: 2px;
-  color: rgba(255, 255, 255, 0.64);
-  font-size: 12px;
-  font-weight: 600;
+  flex: none;
+  min-height: 40px;
+  margin-left: auto;
+  padding: 0 16px;
 }
 
 .hm-file {
@@ -131,14 +133,19 @@
 
 .hm-upload:focus-within {
   outline: 2px solid var(--ink);
-  outline-offset: 3px;
+  outline-offset: 2px;
 }
 
-/* The screen beside the rail. */
+/* The screen under the bar. */
 .hm-main {
   min-width: 0;
   overflow-y: auto;
-  padding: 22px 28px 28px;
+  scrollbar-gutter: stable;
+  padding: 28px 32px 48px;
+}
+
+.hm-main:focus {
+  outline: none;
 }
 
 .hm-view {
@@ -146,18 +153,9 @@
   margin: 0 auto;
 }
 
-.hm-panel {
-  position: relative;
-  min-width: 0;
-  border: 1px solid var(--line);
-  border-radius: var(--r-panel);
-  background: var(--card);
-}
-
-/* What a panel holds, said once at its top. */
+/* What a block holds, said once at its top; a count or a note may follow in grey. */
 .hm-k {
-  font-size: 13px;
-  font-weight: 700;
+  font-size: 15px;
   line-height: 1.5;
 }
 
@@ -165,53 +163,45 @@
   margin-left: 6px;
   color: var(--sub);
   font-size: 13px;
-  font-weight: 500;
+  font-weight: 400;
 }
 
-/* What an upload said: a line of words; what went wrong is said louder. */
-.hm-note,
+.hm-khead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.hm-khead > span {
+  color: var(--sub);
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+/* What went wrong with an upload: said loudly, at the top. */
 .hm-problems {
   max-width: 1360px;
-  margin: 0 auto 10px;
-  font-size: 13px;
-  font-weight: 600;
-}
-
-.hm-note {
-  color: var(--sub);
-}
-
-.hm-problems {
+  margin: 0 auto 20px;
   padding: 10px 14px;
-  border-radius: var(--r-panel);
+  border-radius: var(--r-ctl);
   background: var(--ink);
-  color: #fff;
+  color: var(--paper);
+  font-size: 13px;
   list-style: none;
 }
 
-/* What happened, in words; then the run's own numbers in one row. */
+/* What happened, in words; beside it which two runs are meant, and what else can be done with them. */
 .hm-top {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
-  align-items: end;
-  gap: 14px 24px;
-  margin-bottom: 14px;
-}
-
-/* Where it happened: the first words of the verdict. */
-.hm-lead {
-  margin: 0;
-  color: var(--sub);
-  font-size: 15px;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
+  align-items: baseline;
+  gap: 12px 40px;
+  margin-bottom: 24px;
 }
 
 .hm-top h1 {
-  font-size: 32px;
-  font-weight: 800;
-  line-height: 1.2;
-  letter-spacing: -0.03em;
+  letter-spacing: -0.01em;
 }
 
 .hm-say {
@@ -220,143 +210,48 @@
   color: var(--sub);
 }
 
+.hm-scope {
+  display: flex;
+  align-items: baseline;
+  gap: 20px;
+}
+
+.hm-what {
+  margin: 0;
+  white-space: nowrap;
+}
+
 .hm-acts {
   display: flex;
   gap: 8px;
 }
 
-.hm-row {
-  grid-column: 1 / -1;
-  display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: 1fr;
-  margin: 0;
-  border: 1px solid var(--line);
-  border-radius: var(--r-panel);
-  background: var(--card);
-}
-
-.hm-row > div {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 12px;
-  min-width: 0;
-  padding: 9px 16px;
-  border-left: 1px solid var(--line);
-}
-
-.hm-row > div:first-child {
-  border-left: 0;
-}
-
-.hm-row dt {
-  overflow: hidden;
-  color: var(--sub);
-  font-size: 13px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.hm-row dd {
-  margin: 0;
-  font-size: 18px;
-  line-height: 1.25;
-  white-space: nowrap;
-}
-
-.hm-row dd small {
-  font-family: 'Pretendard Variable', sans-serif;
-  font-size: 13px;
-  font-stretch: 100%;
-  font-weight: 600;
-}
-
-.hm-stat-diff.hm-fast {
-  color: var(--today);
-}
-
-/* The desk: the reading panel, and beside it the map and the kilometres. */
+/* The desk: the reading on one distance axis, and beside it the answer, the days and the map. */
 .hm-desk {
   display: grid;
-  grid-template-columns: minmax(0, 2fr) minmax(300px, 1fr);
-  gap: 14px;
-}
-
-.hm-desk.hm-alone {
-  grid-template-columns: minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) 360px;
+  align-items: start;
+  gap: 32px 40px;
 }
 
 .hm-reading {
-  display: flex;
-  flex-direction: column;
-}
-
-.hm-player {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 10px 12px;
-  border-bottom: 1px solid var(--line);
-}
-
-.hm-play {
-  display: grid;
-  place-items: center;
-  flex: none;
-  width: 44px;
-  height: 44px;
-  border-radius: var(--r-ctl);
-  background: var(--ink);
-  color: #fff;
-  transition: transform 0.16s var(--ease);
-}
-
-.hm-play:active {
-  transform: scale(0.97);
-}
-
-.hm-clock {
-  flex: none;
-  min-width: 2.9em;
-  font-size: 24px;
-  line-height: 1;
-}
-
-.hm-at {
-  flex: none;
-  color: var(--sub);
-  font-size: 13px;
-  font-weight: 500;
-}
-
-/* What is going on at the reading line, in words. */
-.hm-now {
-  flex: 1;
   min-width: 0;
-  overflow: hidden;
-  padding-left: 12px;
-  border-left: 1px solid var(--line);
-  font-size: 16px;
-  font-weight: 700;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
-/* The two runners, at the moment the line stands on. */
+/* The two runners, at the moment the line stands on. The one bold thing of the screen. */
 .hm-slot {
   position: relative;
-  flex: 1;
-  min-height: clamp(150px, 24svh, 208px);
+  height: clamp(240px, 38svh, 360px);
   overflow: hidden;
-  background: color-mix(in srgb, var(--ground) 55%, var(--card));
+  border-radius: var(--r-panel);
+  background: var(--wash);
 }
 
 .hm-stage {
   position: absolute;
   inset: 0;
   opacity: 0;
-  transition: opacity 0.3s var(--ease);
+  transition: opacity 0.25s var(--ease);
 }
 
 .hm-stage.hm-ready {
@@ -375,10 +270,10 @@
   top: 0;
   padding: 2px 8px;
   border-radius: var(--r-chip);
-  background: var(--card);
+  background: var(--paper);
   box-shadow: inset 0 0 0 1px var(--line);
   font-size: 12px;
-  font-weight: 650;
+  font-weight: var(--label-weight);
   white-space: nowrap;
 }
 
@@ -390,49 +285,91 @@
 
 .hm-apart {
   position: absolute;
-  right: 14px;
-  bottom: 10px;
+  right: 16px;
+  bottom: 12px;
   font-size: 15px;
+  font-weight: var(--label-weight);
 }
 
-/* The lead changing hands: said once, over the runners. */
+/* The lead changing hands: said once, over the runners. Two states, so it can be said again while it still shows. */
 .hm-flash {
   position: absolute;
   left: 50%;
-  top: 12px;
+  top: 16px;
   padding: 6px 14px;
   border-radius: var(--r-ctl);
   background: var(--today);
   color: #fff;
   font-size: 20px;
-  font-weight: 800;
-  letter-spacing: -0.02em;
+  font-weight: var(--display-weight);
   white-space: nowrap;
   opacity: 0;
   transform: translate(-50%, 6px);
   pointer-events: none;
+  transition:
+    opacity 0.15s var(--ease),
+    transform 0.15s var(--ease);
 }
 
 .hm-flash.hm-said {
-  animation: hm-said 1.8s var(--ease) both;
+  opacity: 1;
+  transform: translate(-50%, 0);
+  transition-duration: 0.2s;
 }
 
-@keyframes hm-said {
-  0% {
-    opacity: 0;
-    transform: translate(-50%, 6px);
-  }
+/* The controls: where the replay stands, in time, distance and words. */
+.hm-player {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-top: 12px;
+}
 
-  10%,
-  82% {
-    opacity: 1;
-    transform: translate(-50%, 0);
-  }
+.hm-play {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: var(--r-ctl);
+  background: var(--ink);
+  color: var(--paper);
+  transition:
+    background-color 0.15s ease,
+    scale 0.1s var(--ease);
+}
 
-  100% {
-    opacity: 0;
-    transform: translate(-50%, 0);
-  }
+.hm-clock {
+  flex: none;
+  min-width: 2.9em;
+  font-size: 24px;
+  font-weight: var(--label-weight);
+  line-height: 1;
+}
+
+.hm-at {
+  flex: none;
+  color: var(--sub);
+  white-space: nowrap;
+}
+
+.hm-at b {
+  color: var(--ink);
+  font-weight: 400;
+}
+
+.hm-at small {
+  font-size: 12px;
+}
+
+/* What is going on at the reading line, in words. */
+.hm-now {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-weight: var(--label-weight);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /*
@@ -443,7 +380,7 @@
   position: relative;
   z-index: 1;
   height: 44px;
-  margin: 0 18px;
+  margin-top: 24px;
   border-top: 1px solid var(--ink);
   background: repeating-linear-gradient(
       90deg,
@@ -470,7 +407,6 @@
   color: var(--sub);
   font-size: 12px;
   font-style: normal;
-  font-weight: 550;
   white-space: nowrap;
 }
 
@@ -485,7 +421,7 @@
   transform: scaleX(0);
 }
 
-/* Where the lead changed hands. */
+/* Where the lead changed hands. It crosses the line, so it carries a ring of the page. */
 .hm-tick {
   position: absolute;
   top: -6px;
@@ -493,31 +429,28 @@
   height: 9px;
   margin-left: -4.5px;
   background: var(--today);
+  box-shadow: 0 0 0 2px var(--paper);
   transform: rotate(45deg);
 }
 
-/* The reading line and its handle. */
+/* The reading line and its handle. Moved with a transform (homePage.ts), so nothing is laid out again for it. */
 .hm-knob {
   position: absolute;
+  left: 0;
   top: -12px;
   bottom: 0;
-  width: 2px;
-  margin-left: -1px;
+  width: 1px;
   background: var(--ink);
 }
 
 .hm-knob::before {
   position: absolute;
-  left: -6px;
+  left: -6.5px;
   top: -4px;
   border: 7px solid transparent;
   border-top: 9px solid var(--ink);
   border-bottom: 0;
   content: '';
-}
-
-.hm-gap {
-  margin: 0 18px;
 }
 
 .hm-plot {
@@ -541,7 +474,8 @@
   pointer-events: none;
 }
 
-.hm-gap svg path {
+.hm-gap svg path,
+.hm-gap svg circle {
   vector-effect: non-scaling-stroke;
 }
 
@@ -549,15 +483,21 @@
   stroke: var(--line);
 }
 
+/* A wash, not a fill: the line is the data. */
 .hm-ahead {
-  fill: color-mix(in srgb, var(--today) 20%, transparent);
+  fill: color-mix(in srgb, var(--today) 10%, transparent);
 }
 
 .hm-behind {
-  fill: color-mix(in srgb, var(--ink) 11%, transparent);
+  fill: color-mix(in srgb, var(--ink) 10%, transparent);
 }
 
-.hm-level,
+/* The level line is the run before: it stays one step off the page. */
+.hm-level {
+  stroke: color-mix(in srgb, var(--ink) 26%, var(--paper));
+  stroke-width: 1;
+}
+
 .hm-stem {
   stroke: var(--ink);
   stroke-width: 1;
@@ -567,23 +507,25 @@
   fill: none;
   stroke: var(--ink);
   stroke-width: 2;
+  stroke-linecap: round;
   stroke-linejoin: round;
 }
 
 .hm-cross {
-  fill: var(--card);
-  stroke: var(--today);
-  stroke-width: 2.5;
+  fill: var(--today);
+  stroke: var(--paper);
+  stroke-width: 2;
 }
 
 .hm-here {
   fill: var(--ink);
   font-size: 15px;
-  font-weight: 750;
+  font-weight: var(--label-weight);
 }
 
+/* Words are never in the colour of a mark: the red point beside them says which run. */
 .hm-where {
-  fill: var(--today);
+  fill: var(--sub);
   font-size: 13px;
 }
 
@@ -595,201 +537,245 @@
 /* What has not been run yet is kept pale, and the line is where the two are now. */
 .hm-veil {
   position: absolute;
-  top: 0;
-  right: 0;
-  bottom: 0;
-  background: color-mix(in srgb, var(--card) 60%, transparent);
+  inset: 0;
+  background: color-mix(in srgb, var(--paper) 50%, transparent);
+  transform-origin: right;
   pointer-events: none;
 }
 
 .hm-cut {
   position: absolute;
+  left: 0;
   top: 0;
   bottom: 0;
-  width: 2px;
-  margin-left: -1px;
+  width: 1px;
   background: var(--ink);
   pointer-events: none;
 }
 
-.hm-key {
-  margin: 0;
-  padding: 8px 18px 12px;
+/*
+ * The kilometres, under the graph and on its axis: one column for each, as wide as its metres. From the top: which
+ * kilometre, my pace, the pace of the run before, and the difference.
+ */
+.hm-splits {
+  margin-top: 16px;
+}
+
+.hm-khead .hm-who {
+  flex: 1;
+}
+
+.hm-who {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+}
+
+.hm-who > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+/* The mark of a run: red is the newest, grey the one it is set against. */
+.hm-keydot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--bar);
+}
+
+.hm-keydot.hm-nowdot {
+  background: var(--today);
+}
+
+.hm-cols {
+  position: relative;
+  display: flex;
+  margin-top: 8px;
+  overflow-x: auto;
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+}
+
+/* The two rows of paces wear their run's mark at the left edge, inside the axis: the columns keep their places. */
+.hm-cols::before,
+.hm-cols::after {
+  position: absolute;
+  left: 0;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  content: '';
+}
+
+.hm-cols::before {
+  top: 42px;
+  background: var(--today);
+}
+
+.hm-cols::after {
+  top: 70px;
+  background: var(--bar);
+}
+
+/* No column is ever narrower than its own words: a short last stretch takes the room it needs. */
+.hm-split {
+  display: grid;
+  grid-template-rows: 32px 28px 28px 32px;
+  align-items: center;
+  justify-items: center;
+  box-shadow: inset 1px 0 0 var(--line);
+  white-space: nowrap;
+}
+
+.hm-split:first-child {
+  box-shadow: none;
+}
+
+.hm-split > * {
+  padding: 0 8px;
+}
+
+.hm-split > span {
   color: var(--sub);
   font-size: 13px;
 }
 
-/* Beside the reading: where it was run, and how each kilometre went. */
-.hm-side {
-  display: grid;
-  grid-template-rows: minmax(230px, 1fr) auto;
-  gap: 14px;
-  min-width: 0;
-}
-
-.hm-mappanel {
-  min-height: 230px;
-  overflow: hidden;
-}
-
-.hm-alone .hm-mappanel {
-  height: min(56svh, 520px);
-}
-
-.hm-mapbox {
-  position: absolute;
-  inset: 0;
-}
-
-.hm-legend {
-  position: absolute;
-  left: 10px;
-  top: 10px;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  width: 184px;
-  padding: 5px 10px;
-  border: 1px solid var(--line);
-  border-radius: var(--r-chip);
-  background: var(--card);
-  font-size: 12px;
-  font-weight: 600;
-}
-
-/* The same two ends as the line on the map (tints.ts). */
-.hm-legend i {
-  flex: 1;
-  height: 5px;
-  border-radius: 3px;
-  background: linear-gradient(90deg, #f0c4bd, #c92a17);
-}
-
-.hm-dot {
-  width: 18px;
-  height: 18px;
-  border: 3px solid #fff;
-  border-radius: 50%;
-  background: #6f757d;
-  box-shadow: 0 0 0 1px rgba(17, 19, 22, 0.35);
-}
-
-.hm-dot.hm-mine {
-  width: 22px;
-  height: 22px;
-  background: var(--today);
-}
-
-.hm-splitpanel {
-  max-height: 318px;
-  overflow-y: auto;
-  padding: 12px 16px 6px;
-}
-
-.hm-split {
-  display: grid;
-  grid-template-columns: 78px minmax(0, 1fr) 46px 70px;
-  align-items: center;
-  gap: 10px;
-  min-height: 34px;
-  border-top: 1px solid var(--line);
-  transition:
-    background-color 0.2s,
-    box-shadow 0.2s;
-}
-
-.hm-split:first-of-type {
-  margin-top: 8px;
-}
-
-/* The kilometre the reading line is in. */
-.hm-split.hm-on {
-  background: var(--hover);
-  box-shadow:
-    -16px 0 0 var(--hover),
-    16px 0 0 var(--hover);
-}
-
-.hm-split > span {
-  font-size: 13px;
-  white-space: nowrap;
-}
-
-.hm-split i {
-  height: 6px;
-  border-radius: 3px;
-  background: var(--bar);
-}
-
-.hm-split.hm-fast i {
-  background: var(--today);
-}
-
 .hm-split b {
-  font-size: 15px;
-  text-align: right;
+  font-weight: var(--label-weight);
+}
+
+.hm-split s {
+  color: var(--sub);
+  text-decoration: none;
 }
 
 .hm-split em {
   color: var(--sub);
-  font-size: 12px;
+  font-size: 13px;
   font-style: normal;
-  text-align: right;
-  white-space: nowrap;
 }
 
+/* A difference is a number with a direction: red where the newest run was the faster one. */
 .hm-split.hm-fast em {
   color: var(--today);
 }
 
-/* Below: the days on this course, the month, and the way into a battle. */
-.hm-below {
-  display: grid;
-  grid-template-columns: minmax(0, 6fr) minmax(0, 3fr) minmax(0, 3fr);
-  gap: 14px;
-  margin-top: 14px;
+/* The kilometre the reading line is in. It follows the replay, so it changes at once. */
+.hm-split.hm-on {
+  background: var(--wash);
 }
 
-.hm-days,
-.hm-month,
-.hm-invite {
-  padding: 12px 16px 14px;
+.hm-key {
+  margin: 12px 0 0;
+  color: var(--sub);
+  font-size: 13px;
+}
+
+/* The way to the same graph as numbers is drawn like the page's other quiet links. */
+.hm-reading .plot-table summary {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.hm-reading .plot-table table {
+  margin-top: 4px;
+}
+
+/* Beside the reading: the answer as numbers, the days on this course, and where it was run. */
+.hm-side {
+  display: grid;
+  gap: 32px;
+  min-width: 0;
+}
+
+.hm-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 20px 16px;
+  margin: 0;
+}
+
+.hm-row dt {
+  color: var(--sub);
+  font-size: 13px;
+}
+
+/* Numbers that stand alone are set with their own widths; only columns of numbers keep equal ones. */
+.hm-row dd,
+.hm-mid {
+  margin: 0;
+  font-size: 24px;
+  font-weight: var(--label-weight);
+  font-variant-numeric: proportional-nums;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+
+.hm-row dd small,
+.hm-mid small {
+  color: var(--sub);
+  font-size: 60%;
+  font-weight: 400;
+}
+
+/* The one big figure: how the newest run stands against the one before. */
+.hm-delta {
+  grid-column: 1 / -1;
+}
+
+.hm-delta dd {
+  font-size: 56px;
+  font-weight: 400;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+}
+
+.hm-delta dd small {
+  color: inherit;
+  letter-spacing: 0;
+}
+
+.hm-stat-diff.hm-fast {
+  color: var(--today);
 }
 
 .hm-days ol {
+  max-height: 309px;
   margin: 8px 0 0;
   padding: 0;
+  overflow-y: auto;
+  border-bottom: 1px solid var(--line);
   list-style: none;
 }
 
 .hm-day {
   display: grid;
-  grid-template-columns: 78px minmax(0, 1fr) 58px 84px 48px;
+  grid-template-columns: 66px minmax(24px, 1fr) 52px 78px 44px;
   align-items: center;
-  gap: 12px;
-  min-height: 44px;
+  gap: 10px;
+  height: 44px;
   border-top: 1px solid var(--line);
+  font-size: 14px;
 }
 
 .hm-day > b {
-  font-size: 15px;
+  font-weight: 400;
 }
 
+/* The bar starts at the left: only its far end is round. */
 .hm-bar > span {
   display: block;
   height: 6px;
-  border-radius: 3px;
-  background: var(--bar);
+  border-radius: 0 3px 3px 0;
+  background: color-mix(in oklab, var(--ink) 26%, var(--paper));
 }
 
 .hm-time {
-  font-size: 15px;
   text-align: right;
-}
-
-.hm-new > b,
-.hm-new .hm-time {
-  color: var(--today);
 }
 
 .hm-new .hm-bar > span {
@@ -797,42 +783,54 @@
 }
 
 .hm-base .hm-bar > span {
-  background: var(--ink);
+  background: var(--bar);
 }
 
+/* What a day is, as a mark and words: only what can be pressed is drawn as a button. */
 .hm-chip {
   display: inline-flex;
   align-items: center;
-  justify-content: center;
-  min-height: 24px;
-  padding: 0 8px;
-  border-radius: var(--r-chip);
+  gap: 6px;
+  justify-self: start;
   font-size: 12px;
-  font-weight: 650;
   white-space: nowrap;
 }
 
-/* What a day is, as words: only what can be pressed is drawn as a button. */
-.hm-chip.hm-good {
-  color: var(--today);
+.hm-chip.hm-good::before,
+.hm-chip.hm-ink::before {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--bar);
+  content: '';
+}
+
+.hm-chip.hm-good::before {
+  background: var(--today);
 }
 
 button.hm-chip {
   position: relative;
-  min-height: 32px;
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 40%, transparent);
-  transition: background-color 0.15s;
+  min-height: 28px;
+  padding: 0 10px;
+  border-radius: var(--r-chip);
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+  font-weight: var(--label-weight);
+  transition:
+    background-color 0.15s ease,
+    scale 0.1s var(--ease);
 }
 
 /* Drawn small, but as tall as its row to the pointer. */
 button.hm-chip::after {
   position: absolute;
-  inset: -6px 0;
+  inset: -8px 0;
   content: '';
 }
 
 .hm-forget,
 .hm-pick {
+  min-width: 44px;
   min-height: 44px;
   color: var(--sub);
   font-size: 13px;
@@ -841,21 +839,104 @@ button.hm-chip::after {
   white-space: nowrap;
 }
 
+/*
+ * Asked once more, its longer words run out to the left, over the place of the day's state, which steps aside for
+ * them: the row itself keeps its columns.
+ */
+.hm-forget {
+  justify-self: end;
+  padding: 0;
+}
+
+.hm-day:has(.is-asking) .hm-chip {
+  visibility: hidden;
+}
+
+.hm-forget.ask-labels > [data-hidden] {
+  display: none;
+}
+
 .hm-more {
-  margin: 8px 0 0;
+  margin: 4px 0 0;
   color: var(--sub);
   font-size: 13px;
 }
 
+/* The map is an object: it has an edge and a corner. Its legend stands under it, in words and marks. */
+.hm-mappanel {
+  min-width: 0;
+}
+
+.hm-mapbox {
+  height: 240px;
+  overflow: hidden;
+  border-radius: var(--r-panel);
+  background: var(--wash);
+}
+
+.hm-alone .hm-mapbox {
+  height: clamp(320px, 48svh, 480px);
+}
+
+.hm-legend {
+  display: grid;
+  gap: 4px;
+  margin-top: 10px;
+  color: var(--sub);
+  font-size: 12px;
+}
+
+.hm-ramp {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+}
+
+/* The same two ends as the line on the map (tints.ts). */
+.hm-ramp i {
+  flex: 1;
+  min-width: 48px;
+  height: 5px;
+  border-radius: 3px;
+  background: linear-gradient(90deg, #e8a59c, var(--today));
+}
+
+.hm-dot {
+  width: 18px;
+  height: 18px;
+  border: 3px solid #fff;
+  border-radius: 50%;
+  background: var(--bar);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--ink) 35%, transparent);
+}
+
+.hm-dot.hm-mine {
+  width: 22px;
+  height: 22px;
+  background: var(--today);
+}
+
+/* Below, under one line: the month, and the way into a battle. */
+.hm-below {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 360px;
+  gap: 32px 40px;
+  margin-top: 40px;
+  padding-top: 28px;
+  border-top: 1px solid var(--line);
+}
+
 .hm-month {
   display: flex;
-  flex-direction: column;
+  align-items: flex-end;
+  gap: 64px;
 }
 
 .hm-mid {
-  margin-top: 6px;
+  margin-top: 4px;
   font-size: 32px;
-  line-height: 1.15;
+  font-weight: 400;
 }
 
 .hm-count {
@@ -864,12 +945,22 @@ button.hm-chip::after {
   font-size: 13px;
 }
 
+/* Four weeks as columns from one line: each carries its own number, so nothing has to be pointed at. */
+.hm-weekly {
+  width: 280px;
+  margin: 0;
+}
+
+.hm-weekly figcaption {
+  color: var(--sub);
+  font-size: 12px;
+}
+
 .hm-weeks {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
-  flex: 1;
-  min-height: 96px;
-  margin-top: 12px;
+  height: 112px;
+  padding-top: 24px;
 }
 
 .hm-weeks div {
@@ -877,14 +968,12 @@ button.hm-chip::after {
   grid-template-rows: 1fr auto;
   justify-items: center;
   align-items: end;
-  gap: 6px;
 }
 
 .hm-weeks i {
-  /* A week without a run is a line on the ground, not a bar. */
-  min-height: 1px;
+  position: relative;
   width: 22px;
-  border-radius: 3px 3px 0 0;
+  border-radius: 4px 4px 0 0;
   background: var(--bar);
 }
 
@@ -892,9 +981,28 @@ button.hm-chip::after {
   background: var(--ink);
 }
 
-.hm-weeks small {
+.hm-weeks i::before {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 4px);
+  transform: translateX(-50%);
   color: var(--sub);
   font-size: 12px;
+  font-style: normal;
+  content: attr(data-km);
+}
+
+.hm-weeks i.hm-this::before {
+  color: var(--ink);
+}
+
+.hm-weeks small {
+  width: 100%;
+  padding-top: 6px;
+  border-top: 1px solid color-mix(in srgb, var(--ink) 26%, var(--paper));
+  color: var(--sub);
+  font-size: 12px;
+  text-align: center;
 }
 
 /* The way into the game is said quietly: only the battle itself looks like a game. */
@@ -905,47 +1013,58 @@ button.hm-chip::after {
 }
 
 .hm-invite p {
-  margin: 4px 0 14px;
+  max-width: 36em;
+  margin: 4px 0 16px;
   color: var(--sub);
   font-size: 13px;
 }
 
-.hm-invite .btn-line {
-  margin-top: auto;
-}
-
-/* The empty home: two ways in, and where a file comes from. */
+/* The empty home: what this is, two ways in, and a drawing of what an upload turns into. */
 .hm-start {
   display: grid;
-  grid-template-columns: minmax(0, 2fr) minmax(260px, 1fr);
-  gap: 14px;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+  align-items: center;
+  gap: 40px 64px;
+  padding-top: clamp(16px, 7svh, 72px);
 }
 
 .hm-first {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 340px);
-  align-content: center;
   justify-items: start;
-  gap: 14px 40px;
-  min-height: min(calc(100svh - 50px), 640px);
-  padding: 40px;
+  gap: 16px;
+}
+
+.hm-first .hm-say {
+  max-width: 30em;
+  margin: 0;
+  font-size: 16px;
+}
+
+.hm-ways {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.hm-howto {
+  max-width: 36em;
+  margin: 0;
+  color: var(--sub);
+  font-size: 13px;
 }
 
 .hm-start .hm-invite {
-  align-self: start;
-  min-height: 168px;
+  grid-column: 1 / -1;
+  margin-top: clamp(16px, 7svh, 64px);
+  padding-top: 28px;
+  border-top: 1px solid var(--line);
 }
 
-.hm-first > * {
-  grid-column: 1;
-}
-
-/* What an upload turns into, as a drawing: the ruler, the gap along it and the reading line. */
+/* What an upload turns into, as a drawing: the ruler, the gap along it and the reading line. It says it is one. */
 .hm-sketch {
-  grid-column: 2;
-  grid-row: 1 / span 4;
-  align-self: center;
   width: 100%;
+  max-width: 640px;
   overflow: visible;
 }
 
@@ -957,41 +1076,17 @@ button.hm-chip::after {
 }
 
 .hm-sketch .hm-faint {
-  stroke: color-mix(in srgb, var(--ink) 30%, transparent);
+  stroke: color-mix(in srgb, var(--ink) 26%, var(--paper));
 }
 
 .hm-sketch .hm-drawn {
   stroke-width: 2;
+  stroke-linecap: round;
 }
 
-.hm-sketch .hm-read {
-  stroke-width: 2;
-}
-
-.hm-first h1 {
-  font-size: 40px;
-  font-weight: 800;
-  line-height: 1.2;
-  letter-spacing: -0.03em;
-}
-
-.hm-first .hm-say {
-  max-width: 28em;
-  margin: 0;
-  font-size: 16px;
-}
-
-.hm-ways {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.hm-howto {
-  max-width: 36em;
-  margin: 0;
-  color: var(--sub);
-  font-size: 13px;
+.hm-sketch text {
+  fill: var(--sub);
+  font-size: 12px;
 }
 
 /* My twin: which record's it is. */
@@ -1001,7 +1096,7 @@ button.hm-chip::after {
   /* Under the title of the twin screen, in the row that screen keeps for it. */
   grid-area: whose;
   gap: 8px;
-  margin-bottom: 14px;
+  margin-bottom: 16px;
 }
 
 .hm-whose button {
@@ -1011,40 +1106,58 @@ button.hm-chip::after {
   min-height: 44px;
   padding: 6px 12px;
   border-radius: var(--r-ctl);
-  background: var(--card);
-  box-shadow: inset 0 0 0 1px var(--line);
+  background: var(--paper);
+  box-shadow: inset 0 0 0 1px var(--line-strong);
   color: var(--sub);
   font-size: 12px;
-  font-weight: 600;
   text-align: left;
   transition:
-    background-color 0.15s,
-    color 0.15s;
+    background-color 0.15s ease,
+    color 0.15s ease,
+    scale 0.1s var(--ease);
 }
 
 .hm-whose b {
   color: var(--ink);
   font-size: 15px;
-  font-weight: 700;
+  font-weight: var(--label-weight);
 }
 
 .hm-whose [aria-pressed='true'] {
   background: var(--ink);
   box-shadow: none;
-  color: rgba(255, 255, 255, 0.7);
+  color: color-mix(in srgb, var(--paper) 72%, transparent);
 }
 
 .hm-whose [aria-pressed='true'] b {
-  color: #fff;
+  color: var(--paper);
+}
+
+/* A press is answered at once, by everything that can be pressed. */
+@media (prefers-reduced-motion: no-preference) {
+  .hm-tab:active:not(:disabled),
+  .hm-play:active,
+  button.hm-chip:active,
+  .hm-whose button:active {
+    scale: 0.97;
+  }
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .hm-tab:hover {
-    color: #fff;
+  .hm-tab:not(:disabled):hover {
+    color: var(--ink);
+  }
+
+  .hm-play:hover {
+    background: color-mix(in oklab, var(--ink) 86%, var(--paper));
+  }
+
+  .hm-day:hover {
+    background: var(--hover);
   }
 
   button.hm-chip:hover {
-    background: var(--hover);
+    background: var(--wash);
   }
 
   .hm-forget:hover,
@@ -1053,35 +1166,32 @@ button.hm-chip::after {
   }
 
   .hm-whose button:not([aria-pressed='true']):hover {
-    background: var(--hover);
+    background: var(--wash);
   }
 }
 
-/* A narrow window: the rail goes back to where an app has it, at the bottom, and everything stands in one column. */
+/* A narrow window: everything stands in one column, and the bar may be pushed sideways. */
 @media (max-width: 1000px) {
-  .home {
-    grid-template-columns: 1fr;
-    grid-template-rows: minmax(0, 1fr) auto;
-  }
-
   .hm-rail {
-    grid-row: 2;
-    flex-direction: row;
-    justify-content: space-around;
-    padding: 6px 10px;
+    overflow-x: auto;
+    padding: 0 14px;
   }
 
-  .hm-logo,
-  .hm-add-name {
+  .hm-strip {
+    gap: 8px;
+  }
+
+  .hm-logo {
+    margin-right: 4px;
+    font-size: 0;
+  }
+
+  .hm-note {
     display: none;
   }
 
-  .hm-add {
-    margin: 0;
-  }
-
   .hm-main {
-    padding: 16px 14px;
+    padding: 16px 14px 32px;
   }
 
   .hm-top,
@@ -1091,26 +1201,31 @@ button.hm-chip::after {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .hm-row {
-    grid-auto-flow: row;
-    grid-template-columns: 1fr 1fr;
+  .hm-scope,
+  .hm-player,
+  .hm-acts {
+    flex-wrap: wrap;
   }
 
-  .hm-player {
-    flex-wrap: wrap;
+  .hm-what {
+    white-space: normal;
+  }
+
+  .hm-month {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 20px;
+  }
+
+  .hm-weekly {
+    width: 100%;
+    max-width: 280px;
   }
 }
 
+/* Less motion: the words that flash no longer move, and still fade. */
 @media (prefers-reduced-motion: reduce) {
-  .hm-flash.hm-said {
-    animation: none;
-    opacity: 1;
+  .hm-flash {
     transform: translate(-50%, 0);
-  }
-
-  .hm-stage,
-  .hm-add,
-  .hm-play {
-    transition: none;
   }
 }

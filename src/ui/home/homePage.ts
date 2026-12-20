@@ -3,7 +3,7 @@ import { readRun, type RecordRun, type Run } from '../course/run';
 import { colourOf, paceTint } from '../course/tints';
 import type { LngLat } from '../../map/routeMap';
 import { Marker } from 'maplibre-gl';
-import { isWholeKm, STEP_M, type Split } from '../course/courseProfile';
+import { STEP_M } from '../course/courseProfile';
 import {
   formatDay,
   formatDuration,
@@ -13,8 +13,9 @@ import {
   type UploadProblem,
 } from '../upload/records';
 import { formatKm, formatPace } from '../upload/totals';
-import { slideAlong } from '../plot';
+import { plain, probeAlong, slideAlong } from '../plot';
 import { carried } from '../versus/pairScreen';
+import { gapTable } from '../versus/splitTable';
 import { createPair, type Pair } from '../versus/stage';
 import {
   clockAt,
@@ -25,6 +26,7 @@ import {
 import {
   formatGap,
   matesOf,
+  stretchesOf,
   verdictOf,
   weeksOf,
   type Verdict,
@@ -62,15 +64,19 @@ const NOT_KEPT =
   '이 브라우저에 저장하지 못했어요. 창을 닫으면 이 기록은 사라져요.';
 const NOT_FORGOTTEN = '지우지 못했어요. 아직 이 브라우저에 남아 있어요.';
 const ICON_UP =
-  '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M5 20h14"/></svg>';
+  '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M5 20h14"/></svg>';
 const ICON_MARK =
-  '<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6l6 6-6 6" stroke="currentColor" opacity=".4"/><path d="M12 6l6 6-6 6" style="stroke:var(--today)"/></svg>';
+  '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6l6 6-6 6" stroke="currentColor" opacity=".4"/><path d="M12 6l6 6-6 6" style="stroke:var(--today)"/></svg>';
 /** Made-up runs that come with the app (public/samples). */
 const SAMPLES = ['sample-run-1.gpx', 'sample-run-2.gpx'];
+// The same two drawings as the comparison screens (versus/playback.ts).
 const ICON_PAUSE =
-  '<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg>';
+  '<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14" stroke="currentColor" stroke-width="3"/></svg>';
 const ICON_PLAY =
-  '<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg>';
+  '<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5l11 7-11 7z" fill="currentColor"/></svg>';
+/** A figure with its unit: whatever is not a number is set smaller beside it. */
+const figure = (words: string) =>
+  words.replace(/[^\d\s.:'"–]+/g, '<small>$&</small>');
 
 /**
  * The gap along the course as a picture: the run before is the level line, above it the newest is ahead. The level
@@ -126,6 +132,22 @@ export function gapPicture(
     ahead === null || Math.round(Math.abs(ahead)) === 0
       ? ''
       : `<text x="${W - 6}" y="${Math.min(Math.max(MID - last * scale + (last > 0 ? -10 : 22), 14), H - 6).toFixed(1)}" text-anchor="end" class="hm-end">${formatGap(ahead)} ${ahead > 0 ? '앞' : '뒤'}</text>`;
+  // The far side of the level line is named too, at its furthest point: read from what is known, never from what
+  // was carried over a gap in the GPS.
+  let far: number | null = null;
+  let farAt = 0;
+  leads.forEach((lead, k) => {
+    if (lead !== null && (far === null || (last > 0 ? lead < far : lead > far)))
+      [far, farAt] = [lead, k];
+  });
+  const farX = (farAt / (leads.length - 1)) * W;
+  const extreme =
+    far === null ||
+    Math.abs(far) < 1 ||
+    far * last >= 0 ||
+    (cross !== null && Math.abs(farX - cross) < 150)
+      ? ''
+      : `<text x="${Math.min(Math.max(farX, 40), W - 40).toFixed(1)}" y="${(MID - far * scale + (far > 0 ? -10 : 22)).toFixed(1)}" text-anchor="middle" class="hm-end">${formatGap(far)} ${far > 0 ? '앞' : '뒤'}</text>`;
   return `<svg viewBox="0 -10 ${W} ${H + 20}" role="img" aria-label="${names[1]}과 비교한 차이">
     <defs>
       <clipPath id="hm-up"><rect x="0" y="-10" width="${W}" height="${(MID + 10).toFixed(1)}"/></clipPath>
@@ -138,20 +160,15 @@ export function gapPicture(
     <path d="${line}" class="hm-line"/>
     ${mark}
   </svg>
-  <svg viewBox="0 -10 ${W} ${H + 20}" class="hm-words" aria-hidden="true">${words}${ending}</svg>`;
+  <svg viewBox="0 -10 ${W} ${H + 20}" class="hm-words" aria-hidden="true">${words}${ending}${extreme}</svg>`;
 }
-
-/** "3 km", or what is left at the end: "마지막 0.62 km". */
-const splitName = (split: Split, i: number, every: number, last: boolean) =>
-  isWholeKm(split) || !last
-    ? `${(i + 1) * every} km`
-    : `마지막 ${formatKm(split.metres)}`;
 
 /**
  * The app's shell and its home screen. Home is the reading of the newest run against my past self, the way a
- * photo-finish is read: what happened in words, then one panel with the two runners, a ruler of the course and the
- * gap along it, all standing at the same moment and moved by one line. Beside it the map and the kilometres; below
- * it the days I ran this course. The other tabs (records, battle, my twin) are shown in the same shell.
+ * photo-finish is read: what happened in words and which two runs are meant, then one column with the two runners,
+ * a ruler of the course, the gap along it and the kilometres under it, all on one distance axis and moved by one
+ * line. Beside it the answer as numbers, the days I ran this course and the map. The other tabs (records, battle,
+ * my twin) are shown in the same shell.
  */
 export function createHomePage(options: HomeOptions = {}): HTMLElement {
   const { storage } = options;
@@ -198,6 +215,9 @@ export function createHomePage(options: HomeOptions = {}): HTMLElement {
 
   async function take(files: File[]): Promise<void> {
     if (files.length === 0) return;
+    // Reading takes a moment: it is said where the upload's own words will stand.
+    const note = page.querySelector('.hm-note');
+    if (note) note.textContent = '파일을 읽는 중이에요.';
     const read = await readRecordFiles(
       files,
       new Set(records.map(({ id }) => id)),
@@ -256,43 +276,33 @@ export function createHomePage(options: HomeOptions = {}): HTMLElement {
     show();
   }
 
-  const icon = (path: string) =>
-    `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${path}"/></svg>`;
-  /** The app's tab bar, stood on its side for a wide screen; the round button is the main thing to do. */
+  /**
+   * The bar across the top: the tabs of the app as words, what the last upload said, and the one thing to do. A tab
+   * that cannot be opened yet stays in its place and says why.
+   */
   const rail = (some: boolean) => `
+    <a class="hm-skip" href="#hm-main">본문으로 건너뛰기</a>
     <nav class="hm-rail" aria-label="화면">
-      <span class="hm-logo" aria-label="Sorpasso">${ICON_MARK}</span>
-      <button type="button" class="hm-tab hm-to-home" aria-current="page">${icon('M4 11l8-7 8 7v9H4z M10 20v-6h4v6')}홈</button>
-      ${some ? `<button type="button" class="hm-tab hm-to-records">${icon('M8 6h12 M8 12h12 M8 18h12 M4 6h.01 M4 12h.01 M4 18h.01')}기록</button>` : ''}
-      <button type="button" class="hm-tab hm-battle hm-to-battle">${icon('M5 21V4 M5 4h11l-2 4 2 4H5')}대결</button>
-      ${some ? `<button type="button" class="hm-tab hm-twin hm-to-me">${icon('M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8z M4 21c1-4 4.5-6 8-6s7 2 8 6')}내 분신</button>` : ''}
-      <label class="hm-upload hm-add" aria-label="기록 올리기">${icon('M12 5v14M5 12h14')}
-        <input type="file" class="hm-file" multiple accept=".gpx,.fit" />
-      </label>
-      <span class="hm-add-name" aria-hidden="true">올리기</span>
+      <div class="hm-strip">
+        <span class="hm-logo">${ICON_MARK}Sorpasso</span>
+        <button type="button" class="hm-tab hm-to-home" aria-current="page">홈</button>
+        <button type="button" class="hm-tab hm-to-records">기록</button>
+        <button type="button" class="hm-tab hm-battle hm-to-battle">대결</button>
+        <button type="button" class="hm-tab hm-twin hm-to-me"${some ? '' : ' disabled title="기록을 올리면 열려요"'}>내 분신</button>
+        <p class="hm-note" role="status">${notice}</p>
+        <label class="hm-upload hm-add btn-main">${ICON_UP}기록 올리기
+          <input type="file" class="hm-file" multiple accept=".gpx,.fit" />
+        </label>
+      </div>
     </nav>`;
-  /** A file's name is whatever its owner called it: shown as text, never read as markup. */
-  const plain = (words: string) =>
-    words.replace(
-      /[&<>"']/g,
-      (sign) =>
-        ({
-          '&': '&amp;',
-          '<': '&lt;',
-          '>': '&gt;',
-          '"': '&quot;',
-          "'": '&#39;',
-        })[sign]!,
-    );
+  /** What went wrong with an upload, said at the top of the screen. A file's name is shown as text, never read as markup. */
   const trouble = () =>
-    `${
-      problems.length
-        ? `<ul class="hm-problems" aria-live="polite">${problems.map(({ fileName, message }) => `<li>${plain(fileName)}: ${plain(message)}</li>`).join('')}</ul>`
-        : ''
-    }${notice ? `<p class="hm-note" role="status">${notice}</p>` : ''}`;
+    problems.length
+      ? `<ul class="hm-problems" role="alert">${problems.map(({ fileName, message }) => `<li>${plain(fileName)}: ${plain(message)}</li>`).join('')}</ul>`
+      : '';
   /** The way into the game. Quiet here: only the battle itself looks like a game. */
   const battleCard = () => `
-    <section class="hm-panel hm-invite">
+    <section class="hm-invite">
       <h2 class="hm-k">친구랑 붙어 보기</h2>
       <p>친구의 기록이나 분신 파일을 올리면 네 명까지 같이 달려요.</p>
       <button type="button" class="btn-line hm-battle">대결하러 가기</button>
@@ -307,27 +317,28 @@ export function createHomePage(options: HomeOptions = {}): HTMLElement {
     if (!newest) {
       page.innerHTML = `
         ${rail(false)}
-        <div class="hm-main">
+        <div class="hm-main" id="hm-main" tabindex="-1">
           ${trouble()}
           <section class="hm-view hm-home">
             <div class="hm-start">
-              <div class="hm-panel hm-first">
+              <div class="hm-first">
                 <h1>과거의 나를 추월하다</h1>
-                <p class="hm-say">시계나 러닝 앱에서 내보낸 GPX·FIT 파일을 올리면, 지난 나와 나란히 달리게 해 줘요.</p>
+                <p class="hm-say">시계나 러닝 앱에서 내보낸 GPX나 FIT 파일을 올리면, 지난 나와 나란히 달리게 해 줘요.</p>
                 <div class="hm-ways">
                   <label class="hm-upload btn-main">${ICON_UP}첫 기록 올리기
                     <input type="file" class="hm-file" multiple accept=".gpx,.fit" />
                   </label>
                   <button type="button" class="btn-line hm-sample">샘플 기록으로 먼저 보기</button>
                 </div>
-                <p class="hm-howto">파일은 이렇게 받아요. 스트라바와 가민 커넥트는 웹에서 활동을 열고, 내보내기 메뉴에서 GPX를 고르면 돼요. 샘플은 지어낸 기록 두 개이고, 기록 탭에서 지울 수 있어요.</p>
-                <svg class="hm-sketch" viewBox="0 0 360 190" aria-hidden="true">
-                  <path d="M0 30H360M0 30v12M90 30v12M180 30v12M270 30v12M360 30v12M45 30v6M135 30v6M225 30v6M315 30v6"/>
-                  <path d="M0 120H360" class="hm-faint"/>
-                  <path d="M0 120C50 138 110 150 160 142S230 104 270 90S335 74 360 70" class="hm-drawn"/>
-                  <path d="M226 18V178" class="hm-read"/>
-                </svg>
+                <p class="hm-howto">스트라바나 가민 커넥트에서 활동을 열고 GPX로 내보내면 돼요. 샘플은 지어낸 기록 두 개예요.</p>
               </div>
+              <svg class="hm-sketch" viewBox="0 0 360 190" aria-hidden="true">
+                <path d="M0 30H360M0 30v12M90 30v12M180 30v12M270 30v12M360 30v12M45 30v6M135 30v6M225 30v6M315 30v6"/>
+                <path d="M0 120H360" class="hm-faint"/>
+                <path d="M0 120C50 138 110 150 160 142S230 104 270 90S335 74 360 70" class="hm-drawn"/>
+                <path d="M226 18V160" class="hm-read"/>
+                <text x="360" y="186" text-anchor="end">예시 그림</text>
+              </svg>
               ${battleCard()}
             </div>
           </section>
@@ -352,7 +363,6 @@ export function createHomePage(options: HomeOptions = {}): HTMLElement {
     const versus = base ? setAgainst([newest, base], days) : null;
     const said = versus ? verdictOf(versus, days) : null;
     const slowest = Math.max(...mates.map(({ seconds }) => seconds));
-    const [km, unit] = formatKm(newest.metres).split(' ');
     const today = new Date();
     const weeks = weeksOf(
       all.map(({ record, metres }) => ({ startMs: record.startMs, metres })),
@@ -367,13 +377,6 @@ export function createHomePage(options: HomeOptions = {}): HTMLElement {
       );
     });
     const fastestDay = Math.min(...mates.map(({ seconds }) => seconds));
-    const fastest = versus
-      ? Math.min(...versus.splits[0].map(({ pace }) => pace))
-      : 1;
-    // The bars run from the slowest kilometre (short) to the fastest (full), so they can be told apart.
-    const slowestSplit = versus
-      ? Math.max(...versus.splits[0].map(({ pace }) => pace))
-      : 1;
 
     const kms = versus ? Math.ceil(versus.total / 1000) - 1 : 0;
     // On a long course every kilometre keeps its line on the ruler, but only some keep their name: names must not lie on each other.
@@ -382,7 +385,8 @@ export function createHomePage(options: HomeOptions = {}): HTMLElement {
       ? Array.from(
           { length: kms },
           (_, k) =>
-            `<i class="hm-mark" style="left:${(((k + 1) * 1000) / versus.total) * 100}%">${(k + 1) % named === 0 ? `<small>${k + 1} km</small>` : ''}</i>`,
+            // A name beside a line near the end would run out of the ruler: that line goes without one.
+            `<i class="hm-mark" style="left:${(((k + 1) * 1000) / versus.total) * 100}%">${(k + 1) % named === 0 && (k + 1) * 1000 < versus.total * 0.95 ? `<small>${k + 1} km</small>` : ''}</i>`,
         ).join('')
       : '';
     // The ruler's small lines, every 200 m, where a kilometre is wide enough to hold them.
@@ -391,46 +395,57 @@ export function createHomePage(options: HomeOptions = {}): HTMLElement {
         ? ` style="--km:${((1000 / versus.total) * 100).toFixed(3)}%"`
         : '';
     const even = said?.ahead != null && Math.round(Math.abs(said.ahead)) === 0;
+    // Which run is set against which, in words: the scope of everything below.
+    const scope = versus
+      ? `${days[0]}과 ${days[1]}, ${versus.same ? '같은 길' : `같이 달린 ${formatKm(versus.total)}`}`
+      : formatLongDay(newest.record.startMs);
+    // The two runs wear the same two marks everywhere: on the stage, the map, the list and the table.
+    const keys = `<span><i class="hm-keydot hm-nowdot"></i>${days[0]}</span><span><i class="hm-keydot hm-then"></i>${days[1]}</span>`;
+    const tint = paceTint(newest.paces);
+    // The colours stop at the 5th and 95th part of the paces, so the ends of the scale are bounds, not the extremes.
+    const mapPanel = `
+      <section class="hm-mappanel" aria-label="코스 지도">
+        <div class="hm-mapbox"></div>
+        <div class="hm-legend">
+          <span class="hm-ramp">느림 ${tint.text(tint.range[0])} 이상<i></i>${tint.text(tint.range[1])} 이하 빠름</span>
+          ${versus ? `<span class="hm-who">${keys}</span>` : ''}
+        </div>
+      </section>`;
     page.innerHTML = `
       ${rail(true)}
-      <div class="hm-main">
+      <div class="hm-main" id="hm-main" tabindex="-1">
         ${trouble()}
         <section class="hm-view hm-home">
           <header class="hm-top">
             <div class="hm-verdict">
-              <p class="hm-lead">${said ? said.lead : days[0]}</p>
               <h1>${said ? said.head : `${formatKm(newest.metres)}를 달렸어요`}</h1>
-              <p class="hm-say">${said ? said.say : '같은 길을 한 번 더 달리면 지난 나와 나란히 달리게 할 수 있어요.'}</p>
+              <p class="hm-say">${
+                said
+                  ? `${said.say}${said.passed !== null && said.lead ? ` <span class="hm-lead">${said.lead}</span> 순서가 바뀌었어요.` : ''}`
+                  : '같은 길을 한 번 더 달리면 지난 나와 나란히 달리게 할 수 있어요.'
+              }</p>
             </div>
-            <div class="hm-acts">
-              <button type="button" class="btn-line hm-course">코스 보기</button>
-              <button type="button" class="btn-line hm-twin">기록과 분신 내보내기</button>
+            <div class="hm-scope">
+              <p class="hm-what">${scope}</p>
+              <div class="hm-acts">
+                <button type="button" class="btn-line hm-course">코스 보기</button>
+                <button type="button" class="btn-line hm-twin">기록과 분신 내보내기</button>
+              </div>
             </div>
-            <dl class="hm-row">
-              ${
-                said && said.ahead !== null
-                  ? `<div><dt>${days[1]}보다</dt><dd class="hm-stat-diff${said.ahead > 0 && !even ? ' hm-fast' : ''}">${even ? '같음' : `${formatGap(said.ahead)} ${said.ahead > 0 ? '빠름' : '느림'}`}</dd></div>`
-                  : ''
-              }
-              <div><dt>${formatLongDay(newest.record.startMs)}</dt><dd>${km}<small> ${unit}</small></dd></div>
-              <div><dt>시간</dt><dd>${formatDuration(newest.seconds * 1000)}</dd></div>
-              <div><dt>1 km 페이스</dt><dd>${formatPace(newest.pace)}</dd></div>
-              <div><dt>이 길을 달린 횟수</dt><dd>${mates.length}<small> 번</small></dd></div>
-            </dl>
           </header>
           <div class="hm-desk${versus ? '' : ' hm-alone'}">
             ${
               versus && said
-                ? `<section class="hm-panel hm-reading" aria-label="다시 보기">
+                ? `<section class="hm-reading" aria-label="다시 보기">
+                    <div class="hm-slot"><div class="hm-stage"><canvas aria-hidden="true"></canvas><span class="hm-tag"></span><span class="hm-tag"></span><b class="hm-apart"></b><b class="hm-flash" aria-hidden="true"></b></div></div>
                     <div class="hm-player" role="group" aria-label="재생">
                       <button type="button" class="hm-play" aria-label="달리기"></button>
                       <b class="hm-clock">0:00</b>
-                      <span class="hm-at"></span>
+                      <span class="hm-at"><b>0.00</b> / ${(versus.total / 1000).toFixed(2)}<small> km</small></span>
                       <span class="hm-now"></span>
                       <button type="button" class="btn-line hm-go">처음부터 같이 달리기</button>
                       <button type="button" class="btn-line hm-speed">천천히 보기</button>
                     </div>
-                    <div class="hm-slot"><div class="hm-stage"><canvas aria-hidden="true"></canvas><span class="hm-tag"></span><span class="hm-tag"></span><b class="hm-apart"></b><b class="hm-flash" aria-hidden="true"></b></div></div>
                     <div class="hm-scrub" tabindex="0" role="slider" aria-label="달린 거리" aria-valuemin="0" aria-valuemax="100"${fine}>${marks}<i class="hm-fill"></i>${said.passed ? `<i class="hm-tick" style="left:${(said.passed * 100).toFixed(1)}%"></i>` : ''}<i class="hm-knob"></i></div>
                     <div class="hm-gap">
                       <div class="hm-plot" tabindex="0" role="slider" aria-label="달린 거리" aria-valuemin="0" aria-valuemax="100">
@@ -438,67 +453,76 @@ export function createHomePage(options: HomeOptions = {}): HTMLElement {
                         <i class="hm-veil"></i><i class="hm-cut"></i>
                       </div>
                     </div>
-                    <p class="hm-key">선이 위에 있으면 ${days[0]}의 내가 앞, 아래면 뒤예요. 눈금자나 그래프를 끌면 그 지점으로 가요.</p>
+                    <div class="hm-splits">
+                      <div class="hm-khead"><h2 class="hm-k">구간별 페이스</h2><span class="hm-who">${keys}</span></div>
+                      <div class="hm-cols" role="list" aria-label="구간별 페이스">
+                        ${stretchesOf(versus)
+                          .map(({ name, metres, pace, before }) => {
+                            const seconds =
+                              before === null
+                                ? null
+                                : Math.round(((pace - before) * metres) / 1000);
+                            const note =
+                              seconds === null
+                                ? ''
+                                : seconds === 0
+                                  ? '같음'
+                                  : `${formatGap(seconds)} ${seconds < 0 ? '빠름' : '느림'}`;
+                            // As wide as its metres, so it stands under its own stretch of the ruler.
+                            return `<div class="hm-split${seconds !== null && seconds < 0 ? ' hm-fast' : ''}" role="listitem" style="flex:${metres.toFixed(0)} 1 0"><span>${name}</span><b>${formatPace(pace)}</b><s>${before === null ? '' : formatPace(before)}</s><em>${note}</em></div>`;
+                          })
+                          .join('')}
+                      </div>
+                    </div>
+                    <p class="hm-key">그래프의 선이 위에 있으면 ${days[0]}의 내가 앞, 아래면 뒤예요. 눈금자나 그래프를 끌면 그 지점으로 가요.</p>
+                    ${gapTable([`${days[0]}의 나`], [said.leads], versus.total)}
                   </section>`
-                : ''
+                : mapPanel
             }
             <div class="hm-side">
-              <section class="hm-panel hm-mappanel" aria-label="코스 지도">
-                <div class="hm-mapbox"></div>
-                <div class="hm-legend">느림<i></i>빠름</div>
+              <dl class="hm-row">
+                ${
+                  said
+                    ? `<div class="hm-delta"><dt>${days[1]}보다</dt><dd class="hm-stat-diff${said.ahead !== null && said.ahead > 0 && !even ? ' hm-fast' : ''}">${figure(said.ahead === null ? '알 수 없음' : even ? '같음' : `${formatGap(said.ahead)} ${said.ahead > 0 ? '빠름' : '느림'}`)}</dd></div>`
+                    : ''
+                }
+                <div><dt>시간</dt><dd>${formatDuration(newest.seconds * 1000)}</dd></div>
+                <div><dt>1 km 페이스</dt><dd>${formatPace(newest.pace)}</dd></div>
+                <div><dt>거리</dt><dd>${figure(formatKm(newest.metres))}</dd></div>
+              </dl>
+              <section class="hm-days">
+                <div class="hm-khead"><h2 class="hm-k">이 길을 달린 날 <small>${mates.length}번</small></h2><span>빠를수록 막대가 길어요</span></div>
+                <ol>
+                  ${mates
+                    .map((run) => {
+                      const state =
+                        run === newest ? 'new' : run === base ? 'base' : '';
+                      return `<li class="hm-day${state ? ` hm-${state}` : ''}">
+                        <b>${formatDay(run.record.startMs)}</b>
+                        <span class="hm-bar"><span style="width:${(slowest > fastestDay ? 40 + ((slowest - run.seconds) / (slowest - fastestDay)) * 60 : 100).toFixed(1)}%"></span></span>
+                        <span class="hm-time">${formatDuration(run.seconds * 1000)}</span>
+                        ${state === 'new' ? '<span class="hm-chip hm-good">가장 최근</span>' : state === 'base' ? '<span class="hm-chip hm-ink">비교 중</span>' : '<button type="button" class="hm-chip hm-with">이 날과 비교</button>'}
+                        <button type="button" class="hm-forget" aria-label="${formatDay(run.record.startMs)} 기록 지우기">지우기</button>
+                      </li>`;
+                    })
+                    .join('')}
+                </ol>
+                <p class="hm-more">${all.length > mates.length ? `다른 길 기록 ${all.length - mates.length}개.` : '기록은 이 브라우저에만 저장돼요.'} <button type="button" class="hm-pick">여러 기록 비교하기</button></p>
               </section>
-              ${
-                versus && said
-                  ? `<section class="hm-panel hm-splitpanel">
-                      <h2 class="hm-k">구간별 페이스 <small>${days[1]}과 비교</small></h2>
-                      ${versus.splits[0]
-                        .map((split, i, list) => {
-                          const other = versus.splits[1][i];
-                          const seconds = other
-                            ? Math.round(
-                                ((split.pace - other.pace) * split.metres) /
-                                  1000,
-                              )
-                            : null;
-                          const note =
-                            seconds === null
-                              ? ''
-                              : seconds === 0
-                                ? '같음'
-                                : `${formatGap(seconds)} ${seconds < 0 ? '빠름' : '느림'}`;
-                          return `<div class="hm-split${seconds !== null && seconds < 0 ? ' hm-fast' : ''}"><span>${splitName(split, i, versus.every, i === list.length - 1)}</span><i style="width:${(slowestSplit > fastest ? 40 + ((slowestSplit - split.pace) / (slowestSplit - fastest)) * 60 : 100).toFixed(0)}%"></i><b>${formatPace(split.pace)}</b><em>${note}</em></div>`;
-                        })
-                        .join('')}
-                    </section>`
-                  : ''
-              }
+              ${versus && said ? mapPanel : ''}
             </div>
           </div>
           <div class="hm-below">
-            <section class="hm-panel hm-days">
-              <h2 class="hm-k">이 길을 달린 날 <small>빠를수록 막대가 길어요</small></h2>
-              <ol>
-                ${mates
-                  .map((run) => {
-                    const state =
-                      run === newest ? 'new' : run === base ? 'base' : '';
-                    return `<li class="hm-day${state ? ` hm-${state}` : ''}">
-                      <b>${formatDay(run.record.startMs)}</b>
-                      <span class="hm-bar"><span style="width:${(slowest > fastestDay ? 40 + ((slowest - run.seconds) / (slowest - fastestDay)) * 60 : 100).toFixed(1)}%"></span></span>
-                      <span class="hm-time">${formatDuration(run.seconds * 1000)}</span>
-                      ${state === 'new' ? '<span class="hm-chip hm-good">가장 최근</span>' : state === 'base' ? '<span class="hm-chip hm-ink">비교 중</span>' : '<button type="button" class="hm-chip hm-with">이 날과 비교</button>'}
-                      <button type="button" class="hm-forget" aria-label="${formatDay(run.record.startMs)} 기록 지우기">지우기</button>
-                    </li>`;
-                  })
-                  .join('')}
-              </ol>
-              <p class="hm-more">${all.length > mates.length ? `다른 길 기록 ${all.length - mates.length}개.` : '기록은 이 브라우저에만 저장돼요.'} <button type="button" class="hm-pick">여러 기록 비교하기</button></p>
-            </section>
-            <section class="hm-panel hm-month">
-              <h2 class="hm-k">${month + 1}월에 달린 거리</h2>
-              <div class="hm-mid">${formatKm(inMonth.reduce((sum, { metres }) => sum + metres, 0))}</div>
-              <p class="hm-count">${inMonth.length}번 달렸어요</p>
-              <div class="hm-weeks">${weeks.map((metres, i) => `<div><i style="height:${((metres / most) * 100).toFixed(0)}%"${i === 3 ? ' class="hm-this"' : ''}></i><small>${['3주 전', '2주 전', '지난주', '이번 주'][i]}</small></div>`).join('')}</div>
+            <section class="hm-month">
+              <div>
+                <h2 class="hm-k">${month + 1}월에 달린 거리</h2>
+                <div class="hm-mid">${figure(formatKm(inMonth.reduce((sum, { metres }) => sum + metres, 0)))}</div>
+                <p class="hm-count">${inMonth.length}번 달렸어요</p>
+              </div>
+              <figure class="hm-weekly">
+                <figcaption>최근 4주 (km)</figcaption>
+                <div class="hm-weeks">${weeks.map((metres, i) => `<div><i data-km="${metres ? (metres / 1000).toFixed(1) : '0'}" style="height:${((metres / most) * 100).toFixed(0)}%"${i === 3 ? ' class="hm-this"' : ''}></i><small>${['3주 전', '2주 전', '지난주', '이번 주'][i]}</small></div>`).join('')}</div>
+              </figure>
             </section>
             ${battleCard()}
           </div>
@@ -560,7 +584,8 @@ export function createHomePage(options: HomeOptions = {}): HTMLElement {
         problems = [];
         notice = '';
         page.querySelector('.hm-problems')?.remove();
-        page.querySelector('.hm-note')?.remove();
+        const note = page.querySelector('.hm-note');
+        if (note) note.textContent = '';
       }
       if (to === 'battle') {
         lineup ??= options.battle?.() ?? null;
@@ -615,7 +640,13 @@ export function createHomePage(options: HomeOptions = {}): HTMLElement {
       // Under the screen's own title, where one is: the title comes first on every tab.
       screen.querySelector('.twin-head')?.after(choice);
     };
-    on('.hm-sample', () => void trySamples());
+    on('.hm-sample', () => {
+      // Two files are on their way: the button says so and cannot be pressed again.
+      const button = page.querySelector<HTMLButtonElement>('.hm-sample')!;
+      button.disabled = true;
+      button.textContent = '샘플을 불러오는 중이에요';
+      void trySamples();
+    });
     on('.hm-pick', () =>
       options.records ? go('records') : options.onPick?.(),
     );
@@ -738,7 +769,7 @@ export function createHomePage(options: HomeOptions = {}): HTMLElement {
       '.hm-apart',
       '.hm-flash',
       '.hm-clock',
-      '.hm-at',
+      '.hm-at b',
       '.hm-now',
       '.hm-fill',
       '.hm-knob',
@@ -749,7 +780,9 @@ export function createHomePage(options: HomeOptions = {}): HTMLElement {
     ].map((selector) => find(selector));
     const tags = page.querySelectorAll<HTMLElement>('.hm-tag');
     const splits = page.querySelectorAll<HTMLElement>('.hm-split');
-    const ends = versus.splits[0].map(
+    const scrub = find('.hm-scrub');
+    const sliders = [scrub, find('.hm-plot')];
+    const ends = stretchesOf(versus).map(
       ({ to }) => runs[0].points[to]?.distance ?? total,
     );
     const gapAt = (metres: number) => {
@@ -765,6 +798,11 @@ export function createHomePage(options: HomeOptions = {}): HTMLElement {
     let side = 0;
     let flashing = 0;
     let marked = -2;
+    /** What the play button and the sliders said last: they are written again only when it changes. */
+    let shown = '';
+    let read = '';
+    /** The ruler's width in pixels: the reading line is moved by it, not laid out again every frame. */
+    let wide = scrub.clientWidth;
     /** Half of each name's width and a little air, known once the names are written. */
     let halves = [0, 0];
 
@@ -779,12 +817,13 @@ export function createHomePage(options: HomeOptions = {}): HTMLElement {
       const ahead = said.leads[Math.round(share * (said.leads.length - 1))];
       const done = metres >= total;
 
-      // The first screen: the runners, and one line that says what is going on right now.
+      // The stage: the runners, and one line that says what is going on right now.
       const spots = pair?.draw(gap, still ? 0.3 : made.strides);
       // Side by side the two names would lie on each other: each keeps to its own side of the middle.
       if (spots) {
         const middle = (spots[0].x + spots[1].x) / 2;
-        spots.forEach(({ x, head }, i) => {
+        for (let i = 0; i < 2; i++) {
+          const { x, head } = spots[i];
           const other = spots[1 - i].x;
           const centre =
             x < other || (x === other && i === 1)
@@ -792,10 +831,8 @@ export function createHomePage(options: HomeOptions = {}): HTMLElement {
               : Math.max(x, middle + halves[i]);
           tags[i].style.transform =
             `translate(${centre}px, ${head}px) translate(-50%, -160%)`;
-        });
+        }
       }
-      const who = (seconds: number) =>
-        `${names[seconds > 0 ? 0 : 1]}이 ${formatGap(seconds)} 앞`;
       const live =
         metres <= 0
           ? '출발선'
@@ -809,60 +846,73 @@ export function createHomePage(options: HomeOptions = {}): HTMLElement {
               ? 'GPS가 끊긴 곳'
               : Math.abs(ahead) < 0.5
                 ? '나란히'
-                : who(ahead);
+                : `${names[ahead > 0 ? 0 : 1]}이 ${formatGap(ahead)} 앞`;
       apart.textContent =
         Math.abs(gap) < 1 ? '나란히' : `${Math.round(Math.abs(gap))} m 차이`;
       now.textContent = live;
 
-      // The lead changing hands is the moment the whole app is about: say it once, loudly.
+      // The lead changing hands is the moment the whole app is about: say it once, loudly. It is one of two states,
+      // so a second change while the first is still shown goes on from where the words are, not from nothing.
       const sign = Math.sign(
         shape[Math.round(share * (shape.length - 1))] ?? 0,
       );
       if (made.playing && side !== 0 && sign !== 0 && sign !== side) {
         flash.textContent = sign > 0 ? '앞질렀어요' : '따라잡혔어요';
-        flash.classList.remove('hm-said');
-        void flash.offsetWidth;
         flash.classList.add('hm-said');
         clearTimeout(flashing);
         flashing = window.setTimeout(
           () => flash.classList.remove('hm-said'),
-          1800,
+          1500,
         );
       }
       if (sign !== 0) side = sign;
 
       // The bar, the graph and the kilometres.
       clock.textContent = formatDuration(time * 1000);
-      at.textContent = `${formatKm(metres)} / ${formatKm(total)}`;
+      at.textContent = (metres / 1000).toFixed(2);
       fill.style.transform = `scaleX(${share})`;
-      knob.style.left = cut.style.left = `${share * 100}%`;
-      veil.style.left = `${share * 100}%`;
+      // Whole pixels: a hairline that stands between two of them is drawn grey and twice as wide.
+      knob.style.transform =
+        cut.style.transform = `translateX(${Math.round(share * wide)}px)`;
+      veil.style.transform = `scaleX(${1 - share})`;
       veil.hidden = done;
       const current = done ? -1 : ends.findIndex((end) => metres < end);
-      splits.forEach((split, i) =>
-        split.classList.toggle('hm-on', i === current),
-      );
-      // A long course has more kilometres than the list shows at once: the one being run is kept in sight.
       if (current !== marked) {
+        splits[marked]?.classList.remove('hm-on');
+        const column = splits[current];
+        column?.classList.add('hm-on');
         marked = current;
-        const row = splits[current];
-        const list = row?.parentElement;
-        if (row && list && list.scrollHeight > list.clientHeight)
-          list.scrollTop =
-            row.offsetTop - (list.clientHeight - row.offsetHeight) / 2;
+        // In a narrow window the columns scroll sideways: the one being run is kept in sight.
+        const row = column?.parentElement;
+        if (column && row && row.scrollWidth > row.clientWidth)
+          row.scrollLeft =
+            column.offsetLeft - (row.clientWidth - column.offsetWidth) / 2;
       }
-      play.innerHTML = made.playing ? ICON_PAUSE : ICON_PLAY;
-      play.setAttribute(
-        'aria-label',
-        made.playing ? '멈추기' : done ? '처음부터 달리기' : '이어서 달리기',
-      );
-      for (const slider of [find('.hm-scrub'), find('.hm-plot')]) {
-        slider.setAttribute('aria-valuenow', String(Math.round(share * 100)));
-        slider.setAttribute('aria-valuetext', `${formatKm(metres)}, ${live}`);
+      const state = made.playing
+        ? '멈추기'
+        : done
+          ? '처음부터 달리기'
+          : '이어서 달리기';
+      if (state !== shown) {
+        shown = state;
+        play.innerHTML = made.playing ? ICON_PAUSE : ICON_PLAY;
+        play.setAttribute('aria-label', state);
+      }
+      const reading = `${formatKm(metres)}, ${live}`;
+      if (reading !== read) {
+        read = reading;
+        for (let i = 0; i < sliders.length; i++) {
+          sliders[i].setAttribute(
+            'aria-valuenow',
+            String(Math.round(share * 100)),
+          );
+          sliders[i].setAttribute('aria-valuetext', reading);
+        }
       }
 
       // The map: both where they were at this moment.
-      dots.forEach((dot, i) => dot.setLngLat(spotOf(runs[i ? 0 : 1], time)));
+      for (let i = 0; i < dots.length; i++)
+        dots[i].setLngLat(spotOf(runs[i ? 0 : 1], time));
     };
 
     play.addEventListener('click', () =>
@@ -877,14 +927,43 @@ export function createHomePage(options: HomeOptions = {}): HTMLElement {
       made.pace = made.pace > 30 ? 24 : 72;
       speed.textContent = made.pace > 30 ? '빠르게 보기' : '천천히 보기';
     });
-    for (const slider of [find('.hm-scrub'), find('.hm-plot')]) {
-      slideAlong(slider, {
-        onSlide: (share) => made.seek(share),
-        now: () => (total > 0 ? made.metres / total : 0),
-      });
-    }
+    const where = () => (total > 0 ? made.metres / total : 0);
+    for (const slider of sliders)
+      slideAlong(slider, { onSlide: (share) => made.seek(share), now: where });
+    // Pointing at the graph reads the gap there, without moving anything.
+    probeAlong(
+      sliders[1],
+      (share) => {
+        const lead = said.leads[Math.round(share * (said.leads.length - 1))];
+        return [
+          {
+            value:
+              lead == null
+                ? 'GPS 끊김'
+                : Math.abs(lead) < 0.5
+                  ? '나란히'
+                  : `${formatGap(lead)} ${lead > 0 ? '앞' : '뒤'}`,
+            label: formatKm(share * total),
+          },
+        ];
+      },
+      where,
+    );
     // It waits at a telling moment, just after the lead changed hands, where the two still fit in one picture.
     made.seek(Math.min((said.passed ?? 0.4) + 0.06, 1));
+
+    const ruler = new ResizeObserver(() => {
+      wide = scrub.clientWidth;
+      moved?.();
+    });
+    ruler.observe(scrub);
+    const earlier = watching;
+    watching = {
+      disconnect() {
+        ruler.disconnect();
+        earlier?.disconnect();
+      },
+    } as IntersectionObserver;
 
     const canvas = page.querySelector<HTMLCanvasElement>('.hm-stage canvas');
     if (canvas) {
@@ -928,7 +1007,10 @@ export function createHomePage(options: HomeOptions = {}): HTMLElement {
     show();
   }
 
-  show();
-  if (storage) void restore();
+  // Until the store has answered, only the bar is drawn: whoever has records never sees the empty home first.
+  if (storage) {
+    page.innerHTML = `${rail(false)}<div class="hm-main" id="hm-main" tabindex="-1"></div>`;
+    void restore();
+  } else show();
   return page;
 }

@@ -99,6 +99,70 @@ export function verdictOf(
   };
 }
 
+/** One column of the kilometres under the gap. */
+export interface Stretch {
+  /** "3 km", or what is left at the end: "마지막 0.62 km". */
+  name: string;
+  metres: number;
+  /** Index of its last course point in the newest run. */
+  to: number;
+  /** Seconds per km of the newest run, and of the run before where it has this stretch. */
+  pace: number;
+  before: number | null;
+}
+
+/** A last stretch under this share of the course is too narrow a column for its own words. */
+const TOO_SHORT = 0.08;
+/** From this share on a last stretch has room to be called "마지막". */
+const ROOMY = 0.15;
+
+/**
+ * The stretches of the newest run with the pace of the run before beside each, for columns as wide as their metres.
+ * A rest at the end that would be too narrow to read is counted with the stretch before it: nothing is left out, and
+ * every column still stands under its own part of the course.
+ */
+export function stretchesOf({
+  splits: [mine, theirs],
+  total,
+  every,
+}: Versus): Stretch[] {
+  const parts = mine.map(({ metres, pace, to }, i) => {
+    const other = theirs[i];
+    return {
+      metres,
+      to,
+      seconds: (pace * metres) / 1000,
+      // The run before is measured over its own metres.
+      before: other
+        ? { metres: other.metres, seconds: (other.pace * other.metres) / 1000 }
+        : null,
+    };
+  });
+  const rest = parts[parts.length - 1];
+  if (parts.length > 1 && rest.metres / total < TOO_SHORT) {
+    parts.pop();
+    const into = parts[parts.length - 1];
+    into.metres += rest.metres;
+    into.seconds += rest.seconds;
+    into.to = rest.to;
+    if (into.before && rest.before) {
+      into.before.metres += rest.before.metres;
+      into.before.seconds += rest.before.seconds;
+    }
+  }
+  return parts.map(({ metres, to, seconds, before }, i) => ({
+    // GPS distances rarely end on a round number: 1.997 km is a whole 2 km too.
+    name:
+      i < parts.length - 1 || Math.abs(metres - every * 1000) < 5
+        ? `${(i + 1) * every} km`
+        : `${metres / total < ROOMY ? '' : '마지막 '}${formatKm(metres)}`,
+    metres,
+    to,
+    pace: (seconds / metres) * 1000,
+    before: before ? (before.seconds / before.metres) * 1000 : null,
+  }));
+}
+
 /**
  * Metres run in each of the last four calendar weeks, Monday first: three weeks ago, two weeks ago, last week and
  * this week, counted from `nowMs` (today). A week bar must mean the week its label says.

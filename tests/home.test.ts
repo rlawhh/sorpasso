@@ -1,7 +1,12 @@
 import { createHomePage, gapPicture } from '../src/ui/home/homePage';
-import { matesOf, verdictOf, weeksOf } from '../src/ui/home/homeData';
+import {
+  matesOf,
+  stretchesOf,
+  verdictOf,
+  weeksOf,
+} from '../src/ui/home/homeData';
 import { readRun } from '../src/ui/course/run';
-import { setAgainst } from '../src/ui/versus/versusData';
+import { setAgainst, type Versus } from '../src/ui/versus/versusData';
 import type { UploadedRecord } from '../src/ui/upload/records';
 
 const results: string[] = [];
@@ -143,6 +148,23 @@ await test('with nothing uploaded the page says what it is and asks for a record
     'a way to upload',
   );
   equal(page.querySelector('.hm-days'), null, 'no list of days');
+  // The bar keeps its tabs: the records tab is there, and my twin says why it cannot be opened yet.
+  equal(
+    page.querySelector('.hm-rail .hm-to-records') !== null,
+    true,
+    'the records tab is not hidden',
+  );
+  const twin = page.querySelector<HTMLButtonElement>('.hm-rail .hm-to-me')!;
+  equal(
+    [twin.disabled, twin.title],
+    [true, '기록을 올리면 열려요'],
+    'my twin waits for a record, and says so',
+  );
+  equal(
+    text(page.querySelector('.hm-rail .hm-upload')),
+    '기록 올리기',
+    'the upload action is named in words',
+  );
   page.remove();
 });
 
@@ -156,7 +178,9 @@ await test('with nothing uploaded there is a way in without a file: where files 
     true,
     'it says where a file comes from',
   );
-  page.querySelector<HTMLButtonElement>('.hm-sample')!.click();
+  const sample = page.querySelector<HTMLButtonElement>('.hm-sample')!;
+  sample.click();
+  equal(sample.disabled, true, 'it cannot be pressed twice while it loads');
   // The two made-up runs are fetched and read like any upload.
   for (let k = 0; k < 60 && !page.querySelector('.hm-day'); k++) await settle();
   equal(page.querySelectorAll('.hm-day').length, 2, 'both sample runs came');
@@ -188,6 +212,55 @@ await test('two runs on one course: the verdict, the days, the gap and the kilom
     text(page.querySelector('.hm-stat-diff')).includes('30초'),
     true,
     'the difference',
+  );
+  equal(
+    text(page.querySelector('.hm-top .hm-what')),
+    '12월 13일과 12월 6일, 같은 길',
+    'which run is set against which, in words',
+  );
+  equal(
+    text(page.querySelector('.hm-days h2')).includes('2번'),
+    true,
+    'how often this course was run, at the head of its list',
+  );
+  equal(
+    page.querySelector('.hm-reading .plot-table') !== null,
+    true,
+    'the gap can be read as a table too',
+  );
+  page.remove();
+});
+
+await test('the kilometres stand under the gap as columns, as wide as their metres, with both paces', async () => {
+  const page = createHomePage({
+    storage: memory([
+      madeUp(NOON - 7 * DAY, [330, 360]),
+      madeUp(NOON, [360, 300]),
+    ]),
+  });
+  document.body.append(page);
+  await settle();
+  const columns = [
+    ...page.querySelectorAll<HTMLElement>('.hm-reading .hm-split'),
+  ];
+  equal(columns.length, 2, 'one column for each kilometre');
+  const grown = columns.map(({ style }) => Number(style.flexGrow));
+  equal(
+    grown.every((metres) => metres > 900 && metres < 1100),
+    true,
+    `each is as wide as its metres: ${grown.join(', ')}`,
+  );
+  equal(
+    [`6'00"`, `5'30"`, '30초 느림'].map((words) =>
+      text(columns[0]).includes(words),
+    ),
+    [true, true, true],
+    `the first kilometre: my pace, the pace before, the difference: ${text(columns[0])}`,
+  );
+  equal(
+    columns[1].classList.contains('hm-fast'),
+    true,
+    'the kilometre I was faster in is marked',
   );
   page.remove();
 });
@@ -428,6 +501,7 @@ await test('a file name is shown as text: it cannot bring markup onto the page',
   await settle();
   await settle();
   const problems = page.querySelector('.hm-problems')!;
+  equal(problems.getAttribute('role'), 'alert', 'said as an alert');
   equal(problems.querySelector('b'), null, 'no element came out of the name');
   equal(text(problems).includes('<b>x</b>.gpx'), true, 'the name as it is');
   page.remove();
@@ -469,6 +543,63 @@ await test('the gap picture stays inside its frame also when the newest run was 
     'all of it is in the picture',
   );
   equal(picture.includes('초 뒤'), true, 'and it says by how much at the end');
+});
+
+await test('a last stretch too short to hold its own words is counted with the one before', () => {
+  /** A course of whole kilometres at `pace`, then `tail` metres, against a run that was 30 s per km slower. */
+  const course = (kms: number, tail: number): Versus => {
+    const lengths = [...Array<number>(kms).fill(1000), tail];
+    const splits = (pace: number) =>
+      lengths.map((metres, i) => ({
+        from: i * 100,
+        to: i * 100 + metres / 10,
+        metres,
+        pace: i < kms ? pace : pace + 60,
+        rise: null,
+      }));
+    return {
+      total: kms * 1000 + tail,
+      every: 1,
+      splits: [splits(300), splits(330)],
+    } as unknown as Versus;
+  };
+  const short = stretchesOf(course(3, 50));
+  equal(
+    short.map(({ name }) => name),
+    ['1 km', '2 km', '마지막 1.05 km'],
+    '50 m at the end of 3 km have no column of their own',
+  );
+  // 1000 m at 5:00 and 50 m at 6:00 took 318 s: 5:03 per km over the 1050 m.
+  equal(
+    [Math.round(short[2].metres), Math.round(short[2].pace), short[2].to],
+    [1050, 303, 305],
+    'the two are one stretch: their metres, their time, and where they end',
+  );
+  equal(Math.round(short[2].before ?? NaN), 333, 'the run before as well');
+  equal(
+    stretchesOf(course(3, 620)).map(({ name }) => name),
+    ['1 km', '2 km', '3 km', '마지막 0.62 km'],
+    'a longer rest keeps its column and its name',
+  );
+  equal(
+    stretchesOf(course(10, 900))[10].name,
+    '0.90 km',
+    'in a narrow column the name is only the distance',
+  );
+});
+
+await test('the gap picture names the far side too: how far behind I was before I passed', () => {
+  // 30 s behind after 1 km, level at 1.5 km, 30 s ahead at the end.
+  const said = against(
+    madeUp(NOON, [360, 300]),
+    madeUp(NOON - 7 * DAY, [330, 360]),
+  );
+  const picture = gapPicture(said, 2000, ['12월 13일', '12월 6일']);
+  equal(
+    [picture.includes('30초 앞'), picture.includes('30초 뒤')],
+    [true, true],
+    'the end and the lowest point are both written',
+  );
 });
 
 await test('running together starts at the start, not after the passing', async () => {
