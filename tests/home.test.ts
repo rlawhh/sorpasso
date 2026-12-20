@@ -178,6 +178,13 @@ await test('two runs on one course: the verdict, the days, the gap and the kilom
   equal(page.querySelectorAll('.hm-split').length, 2, 'kilometres');
   equal(page.querySelector('.hm-gap svg') !== null, true, 'the gap is drawn');
   equal(
+    ['.hm-stage', '.hm-scrub', '.hm-gap'].map(
+      (part) => page.querySelector(`.hm-reading ${part}`) !== null,
+    ),
+    [true, true, true],
+    'the runners, the ruler and the gap are read in one panel',
+  );
+  equal(
     text(page.querySelector('.hm-stat-diff')).includes('30초'),
     true,
     'the difference',
@@ -362,20 +369,24 @@ await test('the records tab lists all my records; the replay is not what it open
   equal(
     [
       page.querySelector<HTMLElement>('.hm-records')!.hidden,
-      page.querySelector<HTMLElement>('.hm-run')!.hidden,
+      page.querySelector<HTMLElement>('.hm-home')!.hidden,
     ],
     [false, true],
     'the list, not the replay',
   );
-  // The replay against my past self is asked for where the comparison is: on the home card.
+  // The replay against my past self is the home screen itself: there is no second screen for it.
   page.querySelector<HTMLElement>('.hm-to-home')!.click();
   await settle();
+  equal(page.querySelector('.hm-run'), null, 'no screen of its own');
   page.querySelector<HTMLElement>('.hm-home .hm-go')!.click();
-  equal(page.querySelector<HTMLElement>('.hm-run')!.hidden, false, 'replay');
   equal(
-    page.querySelector('.hm-rail [aria-current]')?.textContent?.trim(),
-    '기록',
-    'still under records',
+    [
+      page.querySelector<HTMLElement>('.hm-home')!.hidden,
+      page.querySelector('.hm-play')!.getAttribute('aria-label'),
+      page.querySelector('.hm-rail [aria-current]')?.textContent?.trim(),
+    ],
+    [false, '멈추기', '홈'],
+    'it plays where it stands, on the home screen',
   );
   page.remove();
 });
@@ -453,7 +464,7 @@ await test('the gap picture stays inside its frame also when the newest run was 
   );
   equal(heights.length > 10, true, 'there is a line');
   equal(
-    [Math.min(...heights) >= 0, Math.max(...heights) <= 330],
+    [Math.min(...heights) >= 0, Math.max(...heights) <= 170],
     [true, true],
     'all of it is in the picture',
   );
