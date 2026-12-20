@@ -1,4 +1,4 @@
-import { STEP_M } from '../course/courseProfile';
+import { STEP_M, stretches } from '../course/courseProfile';
 import type { Run } from '../course/run';
 
 /** How many units the longer side of the course is drawn in; the strokes are given in pixels (versus.css). */
@@ -34,17 +34,18 @@ export function createMiniMap(
   const place = ([lng, lat]: readonly [number, number]) =>
     `${((lng * shrink - box[0]) * scale).toFixed(2)} ${((-lat - box[1]) * scale).toFixed(2)}`;
 
-  // One path per stretch of one colour, each beginning where the one before it ends.
+  // One path per stretch of one colour, each beginning where the one before it ends. Where GPS was lost no line is drawn.
   let lines = '';
-  for (let from = 0; from < route.length - 1;) {
-    let to = from + 1;
-    while (to < route.length - 1 && lineColours[to] === lineColours[from]) to++;
-    lines += `<path style="stroke:${lineColours[from]}" d="M${route
-      .slice(from, to + 1)
-      .map(place)
-      .join('L')}" />`;
-    from = to;
-  }
+  for (const [start, end] of stretches(run.points))
+    for (let from = start; from < end;) {
+      let to = from + 1;
+      while (to < end && lineColours[to] === lineColours[from]) to++;
+      lines += `<path style="stroke:${lineColours[from]}" d="M${route
+        .slice(from, to + 1)
+        .map(place)
+        .join('L')}" />`;
+      from = to;
+    }
   const wide = (box[2] - box[0]) * scale;
   const tall = (box[3] - box[1]) * scale;
   // The newest run goes on last, so its dot lies on top. A dot is a line of no length with round ends: those keep

@@ -14,6 +14,8 @@ import {
   metresAt,
   readVersus,
 } from '../src/ui/versus/versusData';
+import { createMiniMap } from '../src/ui/versus/miniMap';
+import { readRun } from '../src/ui/course/run';
 import { gapTable } from '../src/ui/versus/splitTable';
 import type { UploadedRecord } from '../src/ui/upload/records';
 
@@ -178,6 +180,33 @@ await test('the table asks at the kilometre itself, not at the nearest point of 
   equal(lead(997.5) === null, false, 'known just before');
   equal(lead(1000), null, 'not known at 1 km');
   equal(cells(), ['GPS 끊김', '같음', '같음'], '1 km was not seen');
+});
+
+await test('the course on the comparison has a hole where GPS was lost, also in one colour', () => {
+  const lines = (record: UploadedRecord) => {
+    const run = readRun(record);
+    const box = document.createElement('div');
+    createMiniMap(
+      box,
+      run,
+      run.points.map(() => '#888888'),
+      [],
+    );
+    return [...box.querySelectorAll('path')]
+      .map((path) => path.getAttribute('d')!)
+      .join('');
+  };
+  equal(lines(whole).split('M').length - 1, 1, 'one line without a gap');
+  // 100 m northwards drawn from 100 (the start) to 0: seen up to 20 m, and again from 80 m on.
+  const seen = lines(broken)
+    .split('M')
+    .slice(1)
+    .map((line) =>
+      line.split('L').map((spot) => Math.round(Number(spot.split(' ')[1]))),
+    );
+  equal(seen.length, 2, 'two lines');
+  equal(Math.min(...seen[0]) >= 70, true, `the first ends at 20 m: ${seen[0]}`);
+  equal(Math.max(...seen[1]) <= 30, true, `then on from 80 m: ${seen[1]}`);
 });
 
 await test('a graph line stops where the lead is not known', () => {
