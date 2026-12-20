@@ -12,6 +12,9 @@ import {
   type Outfit,
   type OutfitPart,
 } from '../src/outfit/kenneyOutfit';
+import { readLook, readPerson, writePerson } from '../src/ui/battle/looks';
+import { createTwinPanel } from '../src/ui/battle/twinExport';
+import { readRun } from '../src/ui/course/run';
 
 const results: string[] = [];
 let failed = 0;
@@ -303,6 +306,110 @@ await test('glasses replace each other and come off', async () => {
   wearAccessory(root, undefined);
   assert(head.children.length === 0, 'glasses did not come off');
 });
+
+/** The twin screen of a record, on the page, with what is kept for it taken away afterwards. */
+async function withPanel(
+  check: (panel: HTMLElement, id: string) => void | Promise<void>,
+): Promise<void> {
+  const id = 'made-up-for-the-twin-screen';
+  const points = Array.from({ length: 61 }, (_, second) => ({
+    lat: 33 + second * 0.00003,
+    lng: 125.5,
+    timestampMs: second * 1000,
+    elevationMeters: null,
+  }));
+  const run = readRun({
+    id,
+    fileName: 'made-up.gpx',
+    startMs: 0,
+    endMs: 60_000,
+    segments: [points],
+  });
+  const panel = createTwinPanel(run, '2026-01-20', id);
+  document.body.append(panel);
+  try {
+    await check(panel, id);
+  } finally {
+    panel.remove();
+    localStorage.removeItem(`sorpasso.look.${id}`);
+    localStorage.removeItem(`sorpasso.person.${id}`);
+  }
+}
+const kindButton = (panel: HTMLElement, kind: string) =>
+  panel.querySelector<HTMLButtonElement>(`.twin-kinds [value="${kind}"]`)!;
+const simple = (panel: HTMLElement, part: string, colour: string) =>
+  panel.querySelector<HTMLButtonElement>(
+    `[data-part="${part}"] button[aria-label="${colour}"]`,
+  )!;
+const picker = (panel: HTMLElement, part: string) =>
+  panel.querySelector<HTMLInputElement>(`input[name="${part}"]`)!;
+
+await test('what the human twin wears is kept by record, and nothing else is taken for it', () => {
+  const id = 'made-up-person';
+  const look = { shirt: '#112233', bottom: '#445566', shoes: '#778899' };
+  try {
+    assert(readPerson(id) === null, 'something before anything was picked');
+    writePerson(id, look);
+    assert(
+      JSON.stringify(readPerson(id)) === JSON.stringify(look),
+      JSON.stringify(readPerson(id)),
+    );
+    assert(readLook(id) === null, 'the battle character got it too');
+    for (const bad of ['{', '[]', '{"shirt":"red"}']) {
+      localStorage.setItem(`sorpasso.person.${id}`, bad);
+      assert(readPerson(id) === null, `taken: ${bad}`);
+    }
+  } finally {
+    localStorage.removeItem(`sorpasso.person.${id}`);
+  }
+});
+
+await test('the person and the battle character each keep their own clothes', () =>
+  withPanel((panel, id) => {
+    const who = panel.querySelector<HTMLElement>('.twin-who')!;
+    kindButton(panel, 'person').click();
+    assert(who.hidden, 'the person is asked for a character');
+    simple(panel, 'shirt', '파랑').click();
+    kindButton(panel, 'game').click();
+    assert(!who.hidden, 'no characters to pick from');
+    simple(panel, 'shirt', '노랑').click();
+    simple(panel, 'shoes', '분홍').click();
+    const [person, game] = [readPerson(id), readLook(id)];
+    const value = (colour: string) => simple(panel, 'shirt', colour).value;
+    assert(person?.shirt === value('파랑'), `person ${person?.shirt}`);
+    assert(game?.shirt === value('노랑'), `game ${game?.shirt}`);
+    assert(game?.shoes === value('분홍'), `game shoes ${game?.shoes}`);
+    assert(person?.shoes !== game?.shoes, 'the person got the shoes too');
+    kindButton(panel, 'person').click();
+    assert(
+      picker(panel, 'shirt').value === value('파랑'),
+      'the form still shows the other one',
+    );
+  }));
+
+await test('a colour is shown on every move in the picker and kept when it is settled', () =>
+  withPanel((panel, id) => {
+    kindButton(panel, 'person').click();
+    const names = [
+      ...panel.querySelectorAll('[data-part="bottom"] button'),
+    ].map((button) => button.getAttribute('aria-label'));
+    assert(
+      names.join() === '빨강,주황,노랑,초록,하늘,파랑,보라,분홍,흰색,검정',
+      names.join(),
+    );
+    const red = simple(panel, 'bottom', '빨강');
+    red.click();
+    assert(red.getAttribute('aria-pressed') === 'true', 'red is not marked');
+    const input = picker(panel, 'bottom');
+    assert(input.value === red.value, 'the picker stands at another colour');
+    input.value = '#123456';
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    assert(red.getAttribute('aria-pressed') === 'false', 'red still marked');
+    assert(input.classList.contains('twin-on'), 'the picker is not marked');
+    assert(readPerson(id)?.bottom === red.value, 'kept on the way');
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+    assert(readPerson(id)?.bottom === '#123456', 'not kept at the end');
+  }));
 
 // Picture for checking new models or rules by eye: every character from the front and from behind.
 const renderer = new THREE.WebGLRenderer({ antialias: true });
