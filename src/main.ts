@@ -6,6 +6,7 @@ import { createTwinPanel } from './ui/battle/twinExport';
 import { openCourseScreen } from './ui/course/courseScreen';
 import { createHomePage } from './ui/home/homePage';
 import { RunStorage } from './store/runStorage';
+import { createPassage } from './ui/passage';
 import { createUploadPanel } from './ui/upload/uploadPanel';
 import { openGroupScreen } from './ui/versus/groupScreen';
 import { openPairScreen } from './ui/versus/pairScreen';
@@ -22,6 +23,7 @@ const root = app;
 function showStartScreen(): void {
   const home = createHomePage({
     storage: new RunStorage(),
+    passage: createPassage(root),
     onCourse: (record, records) => {
       const course = openCourseScreen(root, record, {
         records,

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { MINI_TALL_M, type MiniRunner } from '../../twin/miniRunner';
-import { createGround, LANE_M, LIGHTS, skyline, type Hour } from '../stadium';
+import { createBlockWorld, GAME } from '../blockWorld';
+import { createGround, LANE_M } from '../stadium';
 import type { RaceTrack } from '../versus/groupScreen';
 
 /** Picture metres one real metre takes at most: a close pack still shows who leads, and the way does not blur by. */
@@ -18,7 +19,7 @@ const ROUND_M = [10, 20, 25, 50, 100, 200, 250, 500, 1000];
 const JUMP_M = 150;
 /** The start line lies this far in front of everyone's feet, and lane numbers are painted beyond it (picture metres). */
 const LINE_M = 0.42;
-const NUMBER_M = 2.2;
+const NUMBER_M = 1.75;
 /** Behind the finish everyone runs on this far (picture metres): in lanes of their own, so nobody stands before another. */
 const RUN_OUT_M = 3.2;
 /** Seconds in which that run gets slower, and in which running turns into standing. */
@@ -35,12 +36,15 @@ export const LEAP_S = 0.9;
 /** The camera at the start line: in front of everyone, this far off and this high (metres). */
 const FRONT_M = 7.5;
 const FRONT_HIGH_M = 0.8;
-/** Where the middle of the four lanes is in the picture: the words have the left. Then the horizon, from the top. */
-const FRONT_X = 0.655;
-const FRONT_HORIZON = 0.57;
-/** The lanes take this share of the width, and nobody is taller than this share of the height. */
-const FRONT_WIDE = 0.64;
-const FRONT_TALL = 0.42;
+/** Where the middle of those who stand there is in the picture, for the words have the left, and where their feet are. */
+const FRONT_X = 0.67;
+const FRONT_FEET = 0.8;
+/** They take this share of the width, the room beside the outer two included (lanes), or this one of the height. */
+const FRONT_WIDE = 0.61;
+const FRONT_ROOM = 1.1;
+const FRONT_TALL = 0.5;
+/** They stand there bigger than they run: this is how they are met. */
+const FRONT_BIG = 1.28;
 /** The camera of the race: behind and beside the pack. Angle round from the front, distance, height (metres). */
 const RACE_ROUND = (133 * Math.PI) / 180;
 const RACE_M = 10.6;
@@ -53,8 +57,6 @@ const FITS_M = 6.4;
 const RACE_FOV = (30 * Math.PI) / 180;
 
 const INK = '#1c2a33';
-/** The picture of the trees and lamps repeats after this many pixels (stadium.ts). */
-const SKYLINE_PX = 1600;
 
 /** Height of a name over a head, and the room to the next one above it (pixels). */
 const TAG_PX = 30;
@@ -78,31 +80,32 @@ export interface Place {
   scene: THREE.Scene;
   readonly width: number;
   readonly height: number;
-  /** Points the camera. The sky, the trees and the floodlights go along with it. */
+  /** Points the camera. The sky goes along with it. */
   look(shot: Shot): void;
-  /** Lets the trees go by (pixels). */
-  drift(pixels: number): void;
+  /** How far one sees (metres): from where it gets hazy to where nothing is left. */
+  haze(from: number, to: number): void;
+  /** Lets the track and everything beside it go by: metres run so far. */
+  pass(metres: number): void;
   /** Where a spot of the scene is in the picture, in pixels. */
   pixel(spot: THREE.Vector3): { x: number; y: number };
-  ground: ReturnType<typeof createGround>;
+  /** The track, and the world around it. */
+  ground: THREE.Group;
   render(): void;
   resize(): void;
   close(): void;
 }
 
 /**
- * The stadium of the app (stadium.ts) around a picture: its track and light are drawn on `canvas`, its sky, trees and
- * floodlights are laid behind the canvas, the way home does it. `skyTall` is how many pixels the sky reaches up.
+ * The world of the battle (blockWorld.ts) around a picture: its track, its stands and its light are drawn on `canvas`,
+ * its sky is laid behind the canvas. `skyTall` is how many pixels the sky reaches up.
  */
 export function createPlace(
   canvas: HTMLCanvasElement,
-  hour: Hour,
   skyTall: () => number,
   /** Lanes beyond the one at z = 0, and before it. */
   [beyond, before] = [6, 2],
 ): Place {
-  const light = LIGHTS[hour];
-  // As home draws it, so the same colours come out.
+  // As the gate draws it, so the same colours come out.
   const renderer = new THREE.WebGLRenderer({
     canvas,
     antialias: true,
@@ -114,15 +117,11 @@ export function createPlace(
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.12;
   const scene = new THREE.Scene();
-  // Seen from higher up than on home, the far ground is a wide band: it goes into the foot of the trees.
-  const far = new THREE.Color(light.trees).lerp(
-    new THREE.Color(light.haze),
-    0.3,
-  );
-  scene.fog = new THREE.Fog(far, 14, 80);
-  const air = new THREE.HemisphereLight(...light.air);
-  const sun = new THREE.DirectionalLight(light.sun[0], light.sun[1]);
-  sun.position.set(...light.sun[2]);
+  const fog = new THREE.Fog(GAME.haze);
+  scene.fog = fog;
+  const air = new THREE.HemisphereLight(...GAME.air);
+  const sun = new THREE.DirectionalLight(GAME.sun[0], GAME.sun[1]);
+  sun.position.set(...GAME.sun[2]);
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
   sun.shadow.radius = 3;
@@ -136,41 +135,27 @@ export function createPlace(
     near: 0.5,
     far: 60,
   });
-  const front = new THREE.DirectionalLight(light.front[0], light.front[1]);
+  const front = new THREE.DirectionalLight(GAME.front[0], GAME.front[1]);
   front.position.set(7, 2.5, 5);
   const ground = createGround(beyond, before);
-  ground.light(light);
+  ground.light(GAME);
+  const blocks = createBlockWorld((0.5 - beyond) * LANE_M);
+  ground.root.add(blocks.root);
   scene.add(air, sun, front, ground.root);
 
   const sky = document.createElement('div');
   sky.className = 'bt-sky';
   sky.setAttribute('aria-hidden', 'true');
-  sky.innerHTML = '<b></b><i class="bt-lamps"></i><i class="bt-trees"></i>';
-  const [air2d, lamps, trees] = sky.children as unknown as HTMLElement[];
-  const pictures = skyline(light);
-  sky.style.background = light.horizon;
+  sky.style.background = GAME.sky;
   // Where the canvas ends in haze, the page under it must not show through.
-  sky.style.setProperty('--far', `#${far.getHexString()}`);
-  air2d.style.background = light.sky;
+  sky.style.setProperty('--far', GAME.haze);
   // And over the sky, should the horizon stand low, it goes on as it ends.
-  sky.style.setProperty('--high', /#\w+/.exec(light.sky)?.[0] ?? '');
-  lamps.style.backgroundImage = pictures.lamps;
-  trees.style.backgroundImage = pictures.trees;
+  sky.style.setProperty('--high', /#\w+/.exec(GAME.sky)?.[0] ?? '');
   canvas.before(sky);
 
   const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 400);
   let width = 1;
   let height = 1;
-  let drifted = 0;
-  let turned = 0;
-  const strip = (element: HTMLElement, pixels: number) => {
-    const by = ((pixels % SKYLINE_PX) + SKYLINE_PX) % SKYLINE_PX;
-    element.style.transform = `translateX(${-by.toFixed(1)}px)`;
-  };
-  const shift = (): void => {
-    strip(trees, turned + drifted);
-    strip(lamps, turned + drifted * 1.5);
-  };
   function resize(): void {
     width = canvas.clientWidth || 1;
     height = canvas.clientHeight || 1;
@@ -181,7 +166,7 @@ export function createPlace(
   resize();
   return {
     scene,
-    ground,
+    ground: ground.root,
     get width() {
       return width;
     },
@@ -203,16 +188,16 @@ export function createPlace(
       const flat = Math.hypot(to.x - from.x, to.z - from.z);
       const horizon = y - (lens * (from.y - to.y)) / flat;
       const tall = skyTall();
-      // The ground ends in haze a little under the horizon; the trees stand in that haze.
+      // The ground ends in haze a little under the horizon, and so does the sky.
       sky.style.height = `${tall}px`;
       sky.style.transform = `translateY(${(horizon - tall + 3).toFixed(1)}px)`;
-      // Turning the camera right moves what is far off to the left, by the lens.
-      turned = Math.atan2(to.z - from.z, to.x - from.x) * lens;
-      shift();
     },
-    drift(pixels) {
-      drifted = pixels;
-      shift();
+    haze(from, to) {
+      [fog.near, fog.far] = [from, to];
+    },
+    pass(metres) {
+      ground.pass(metres);
+      blocks.pass(metres);
     },
     pixel(spot) {
       const { x, y } = spot.clone().project(camera);
@@ -223,17 +208,12 @@ export function createPlace(
     close() {
       sky.remove();
       ground.dispose();
+      blocks.dispose();
       renderer.dispose();
       // A browser keeps only so many 3D pictures alive, and the maps need some too.
       renderer.forceContextLoss();
     },
   };
-}
-
-/** Where on the page the cover of the line-up is: the race opens on the very same picture. */
-export interface Cover {
-  top: number;
-  height: number;
 }
 
 export interface ArenaOptions {
@@ -245,9 +225,7 @@ export interface ArenaOptions {
   cast: (lane: number) => Promise<MiniRunner>;
   /** Told after every drawing where each runner is in the picture, for what is written over their heads, and where the gate's sign is. */
   onDraw?: (spots: ArenaSpot[], sign: { top: number; bottom: number }) => void;
-  /** Where the picture from the front lies; left out, it fills the canvas. */
-  cover?: Cover;
-  /** Shown from the front, as on the cover, until it is told to open. */
+  /** Shown from the front, as on the line-up, until it is told to open. */
   fromFront?: boolean;
 }
 
@@ -303,31 +281,21 @@ export function gladness(since: number, leaps: number): number {
 }
 
 /**
- * The battle's picture: the stadium of the app at noon. Before the start it is seen from the front, everyone in their
- * lane (the cover of the line-up shows exactly this); the race is seen from behind the pack. The way goes by under
+ * The battle's picture: a track in the world of blocks. Before the start it is seen from the front, everyone in their
+ * lane (the line-up shows exactly this); the race is seen from behind the pack. The way goes by under
  * the runners, the start lies behind them and the finish gate comes towards them, so it reads as a race and not as a
  * diagram. Who is ahead is to scale; how fast the ground passes follows from that scale.
  */
 export async function createArena(
   canvas: HTMLCanvasElement,
-  {
-    count,
-    widest,
-    total,
-    cast,
-    onDraw,
-    cover,
-    fromFront = false,
-  }: ArenaOptions,
+  { count, widest, total, cast, onDraw, fromFront = false }: ArenaOptions,
 ): Promise<Arena> {
   const runners = await Promise.all(
     Array.from({ length: count }, (_, lane) => cast(lane)),
   );
-  const front = (): Cover => cover ?? { top: 0, height: place.height };
-  const place = createPlace(canvas, 'noon', () =>
-    Math.max(front().height * FRONT_HORIZON, 1),
-  );
+  const place = createPlace(canvas, () => Math.max(place.height * 0.6, 1));
   const { scene, ground } = place;
+  const sizes = runners.map(({ root }) => root.scale.x);
 
   const made: (THREE.BufferGeometry | THREE.Material | THREE.Texture)[] = [];
   const keep = <
@@ -340,9 +308,8 @@ export async function createArena(
   };
   /** Lanes are counted from the one nearest to the race camera; the four of them lie around z = 0. */
   const laneZ = (lane: number) => (1.5 - lane) * LANE_M;
-  ground.root.position.z = laneZ(0);
+  ground.position.z = laneZ(0);
   const wide = 8 * LANE_M;
-  const { lamps } = LIGHTS.noon;
   /** A flat piece of ground, `long` along the way and `across` it. */
   const lay = (
     long: number,
@@ -360,7 +327,11 @@ export async function createArena(
   };
   const paint = (opacity: number) =>
     keep(
-      new THREE.MeshBasicMaterial({ color: lamps, transparent: true, opacity }),
+      new THREE.MeshBasicMaterial({
+        color: GAME.lamps,
+        transparent: true,
+        opacity,
+      }),
     );
   const white = paint(0.9);
 
@@ -398,7 +369,7 @@ export async function createArena(
     );
     number.rotation.z = Math.PI / 2;
     // Drawn out along the way, as on a real track: seen from so low it looks right.
-    number.scale.y = 2.8;
+    number.scale.y = 2.4;
     number.position.set(NUMBER_M, PAINT_M, laneZ(lane));
     start.add(number);
   }
@@ -457,19 +428,20 @@ export async function createArena(
    * are in the picture (metres): when the first waits behind the line, it sees wider, so the last stays in sight.
    */
   function shot(turn: number, spread: number): Shot {
-    const { top, height } = front();
-    const lens =
-      Math.min(
-        (height * FRONT_TALL) / MINI_TALL_M,
-        (place.width * FRONT_WIDE) / (4.45 * LANE_M),
-      ) * FRONT_M;
+    // With nobody there yet, all four lanes are seen.
+    const lanes = (count || 4) - 1 + FRONT_ROOM;
+    const metre = Math.min(
+      (place.height * FRONT_TALL) / (MINI_TALL_M * FRONT_BIG),
+      (place.width * FRONT_WIDE) / (lanes * LANE_M),
+    );
+    const lens = metre * FRONT_M;
     const raceLens =
       (place.height / 2 / Math.tan(RACE_FOV / 2)) *
       Math.min(1, FITS_M / Math.max(spread, 1));
     const between = (a: number, b: number) => a + (b - a) * turn;
     const round = RACE_ROUND * turn;
     const away = between(FRONT_M, RACE_M);
-    const middle = between(0, count ? (laneZ(0) + laneZ(count - 1)) / 2 : 0);
+    const middle = count ? (laneZ(0) + laneZ(count - 1)) / 2 : 0;
     return {
       from: new THREE.Vector3(
         Math.cos(round) * away,
@@ -479,7 +451,10 @@ export async function createArena(
       to: new THREE.Vector3(0, between(FRONT_HIGH_M, RACE_LOOK_M), middle),
       lens: lens * (raceLens / lens) ** turn,
       x: place.width * between(FRONT_X, 0.5),
-      y: between(top + height * FRONT_HORIZON, place.height * RACE_Y),
+      y: between(
+        place.height * FRONT_FEET - FRONT_HIGH_M * metre,
+        place.height * RACE_Y,
+      ),
     };
   }
 
@@ -526,8 +501,10 @@ export async function createArena(
     const middle = count ? (Math.min(...places) + Math.max(...places)) / 2 : 0;
     // The picture rides with the race itself, so the pack stays in the middle however fast the way goes by.
     const centre = at + middle / scale;
+    const big = FRONT_BIG + (1 - FRONT_BIG) * eased(turn);
     runners.forEach(({ root, pose }, i) => {
       root.position.x = places[i] - middle;
+      root.scale.setScalar(sizes[i] * big);
       const seconds = since?.[i] ?? null;
       const turned = ramp(seconds ?? 0, TURN_AFTER_S, TURN_S);
       // Round by the side the camera is on, until they look back at the line.
@@ -554,16 +531,19 @@ export async function createArena(
     const seen = Math.min(Math.max((finish.position.x + 2.6) / 1.8, 0), 1);
     for (const part of [dark, sign]) part.opacity = seen;
     gate.visible = seen > 0;
-    ground.pass(centre * scale);
+    place.pass(centre * scale);
+    // From the front one looks down the track; in the race the crowd is right behind the runners and must not be as
+    // loud as they are.
+    const round = eased(turn);
+    place.haze(22 - 12 * round, 120 - 62 * round);
     place.look(
       shot(eased(turn), count ? Math.max(...places) - Math.min(...places) : 0),
     );
-    place.drift(centre * scale * 4);
     place.render();
     onDraw?.(
       runners.map(({ root: { position } }) => {
         const head = place.pixel(
-          new THREE.Vector3(position.x, MINI_TALL_M + 0.1, position.z),
+          new THREE.Vector3(position.x, MINI_TALL_M * big + 0.1, position.z),
         );
         return { x: head.x, head: head.y };
       }),

@@ -1,4 +1,4 @@
-import { LIGHTS, skyline } from '../stadium';
+import { GAME } from '../blockWorld';
 import { formatLongDay } from '../upload/records';
 import { formatKm } from '../upload/totals';
 import { resultText, timeText, wordsOf, type Battle } from './battleHistory';
@@ -24,13 +24,6 @@ function stops(gradient: string): [number, string][] {
     at ? Number(at) / 100 : k / (found.length - 1),
     colour,
   ]);
-}
-
-async function picture(url: string): Promise<HTMLImageElement> {
-  const image = new Image();
-  image.src = url;
-  await image.decode();
-  return image;
 }
 
 /**
@@ -75,37 +68,32 @@ export async function makePicture(battle: Battle): Promise<Blob> {
       () => ({ ground: GROUND, tall: FIGURES, wide: WIDE - 40 }),
     );
     try {
-      const { sky, trees, horizon } = LIGHTS.noon;
-      const far = skyline(LIGHTS.noon);
-      const [wood, posts] = await Promise.all(
-        [far.trees, far.lamps].map((url) => picture(url.slice(5, -2))),
-      );
       const spots = stage.draw(stage.won + POSED_S);
       const line = stage.horizon;
       const air = pen.createLinearGradient(0, 0, 0, line);
-      for (const [at, colour] of stops(sky)) air.addColorStop(at, colour);
-      pen.fillStyle = horizon;
-      pen.fillRect(0, 0, WIDE, TALL);
+      for (const [at, colour] of stops(GAME.sky)) air.addColorStop(at, colour);
       pen.fillStyle = air;
-      pen.fillRect(0, 0, WIDE, line + 4);
-      // Out of focus, as far things are.
-      pen.filter = 'blur(5px)';
-      pen.globalAlpha = 0.8;
-      pen.drawImage(posts, -190, line - 420, 2240, 420);
-      pen.globalAlpha = 1;
-      pen.drawImage(wood, -300, line - 124, 2240, 126);
-      pen.filter = 'none';
-      // The ground ends in haze: what shows through it is the foot of the trees.
-      pen.fillStyle = trees;
-      pen.fillRect(0, line - 12, WIDE, 40);
+      pen.fillRect(0, 0, WIDE, line);
+      // The sky and the far ground end in the same haze.
+      const haze = pen.createLinearGradient(0, line * 0.8, 0, line);
+      haze.addColorStop(0, `${GAME.haze}00`);
+      haze.addColorStop(1, GAME.haze);
+      pen.fillStyle = haze;
+      pen.fillRect(0, line * 0.8, WIDE, TALL);
       drawRays(pen, spots[0].x, spots[0].head + 70, TALL * 0.72);
       pen.drawImage(scene, 0, 0, WIDE, TALL);
 
-      // Darker at the foot, so that white can be read there.
+      // Hazy behind the mark and the date and at the foot, so that ink can be read there.
+      const top = pen.createLinearGradient(0, 0, 0, 170);
+      top.addColorStop(0, 'rgb(240 250 250 / 0.8)');
+      top.addColorStop(0.6, 'rgb(240 250 250 / 0.6)');
+      top.addColorStop(1, 'rgb(240 250 250 / 0)');
+      pen.fillStyle = top;
+      pen.fillRect(0, 0, WIDE, 170);
       const foot = pen.createLinearGradient(0, GROUND - 60, 0, TALL);
-      foot.addColorStop(0, 'rgb(28 42 51 / 0)');
-      foot.addColorStop(0.35, 'rgb(28 42 51 / 0.5)');
-      foot.addColorStop(1, 'rgb(28 42 51 / 0.66)');
+      foot.addColorStop(0, 'rgb(240 250 250 / 0)');
+      foot.addColorStop(0.35, 'rgb(240 250 250 / 0.46)');
+      foot.addColorStop(1, 'rgb(240 250 250 / 0.56)');
       pen.fillStyle = foot;
       pen.fillRect(0, GROUND - 60, WIDE, TALL);
       drawPaper(
@@ -132,7 +120,7 @@ export async function makePicture(battle: Battle): Promise<Blob> {
         pixels: number,
         {
           weight = 600,
-          colour = '#ffffff',
+          colour = INK,
           align = 'center' as CanvasTextAlign,
           most = WIDE - EDGE * 2,
           edge = 0,
@@ -162,7 +150,7 @@ export async function makePicture(battle: Battle): Promise<Blob> {
         [0, 0.6],
         [16, 1],
       ]) {
-        pen.strokeStyle = `rgb(255 255 255 / ${opacity})`;
+        pen.strokeStyle = `rgb(28 42 51 / ${opacity})`;
         pen.beginPath();
         pen.moveTo(EDGE + left + 4, 66);
         pen.lineTo(EDGE + left + 16, 78);

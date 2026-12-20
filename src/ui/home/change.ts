@@ -108,6 +108,11 @@ export async function createChange(
             loadRunner(wears),
             loadMini({ ...wears, character: who, tall: SMALL_TALL_M }),
           ]);
+          small.root.traverse((node) => {
+            // The head's material belongs to every copy of the figure: only this one is cut.
+            if (node instanceof THREE.Mesh)
+              node.material = (node.material as THREE.Material).clone();
+          });
           clip(person, left);
           clip(small, right);
           for (const { root } of [person, small]) {

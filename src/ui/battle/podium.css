@@ -1,5 +1,5 @@
 /*
- * The ceremony after a battle: the same stadium, in full daylight. The headline stands in the middle over the podium,
+ * The ceremony after a battle: the same world, in full daylight. The headline stands in the middle over the podium,
  * and who it was and how long they took is written on the ground under each of them. No boxes: the picture is enough.
  */
 .podium-screen {
@@ -7,8 +7,8 @@
   z-index: var(--z-podium);
   inset: 0;
   overflow: hidden;
-  background: linear-gradient(#2f7fc4, #6fb0e0 24%, #cfe6f3 46%, #c25a43 46%);
-  color: #fff;
+  background: linear-gradient(#4fa8dc, #86c9ea 24%, #c9eaf2 46%, #e27456 46%);
+  color: var(--ink);
   animation: pd-in 0.45s var(--ease) both;
 }
 
@@ -61,18 +61,18 @@
   opacity: 1;
 }
 
-/* Darker at the foot, so that white can be read there. */
+/* Hazy at the foot, so that ink can be read there. */
 .pd-stage::after {
   position: absolute;
   z-index: 2;
   inset: auto 0 0;
   height: 34%;
-  background: linear-gradient(transparent, rgb(28 42 51 / 0.58) 52%);
+  background: linear-gradient(transparent, rgb(var(--haze) / 0.5) 46%);
   content: '';
 }
 
 .podium-screen .vs-wait {
-  color: #fff;
+  color: var(--ink);
   font-size: 18px;
 }
 
@@ -90,7 +90,9 @@
 }
 
 .pd-what {
-  margin: 0;
+  width: fit-content;
+  margin: 0 auto;
+  color: var(--ink);
   font-size: 15px;
   font-weight: 500;
 }
@@ -166,8 +168,16 @@
   list-style: none;
 }
 
+.podium-screen.vs-alone {
+  background: linear-gradient(#4fa8dc, #86c9ea 24%, #c9eaf2 46%, #e8937a 46%);
+}
+
 .vs-alone > .pd-list {
-  top: 48%;
+  top: 54%;
+}
+
+.podium-screen.vs-alone .vs-wait {
+  inset: auto 0 18%;
 }
 
 /* As tall as its lines are, although they are placed one by one. */
@@ -247,19 +257,9 @@
   border-radius: 24px;
 }
 
-/* On a picture the choices are a white pill and plain words, as on home. */
-.pd-actions .btn-main {
-  background: #fff;
-  color: var(--ink);
-}
-
 .pd-actions .btn-line {
   border-color: transparent;
   background: none;
-}
-
-.podium-screen .pd-back {
-  color: #fff;
 }
 
 .podium-screen > :focus-visible,

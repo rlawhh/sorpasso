@@ -1,20 +1,23 @@
 /*
- * Who runs in a battle. The screen opens as home does, with the stadium from edge to edge, and everyone entered
- * stands on its start line. Under it, on the page itself, the same people as a list with a name to type in each row.
+ * Who runs in a battle: the first thing seen of the world of blocks. That world fills the window, everyone entered
+ * stands on its start line, and the same people are written beside them as plain rows, in ink on a light haze.
  */
-.lu-panel {
-  container-type: inline-size;
-}
-
 .lu-cover {
   position: relative;
-  height: clamp(440px, 62svh, 760px);
-  overflow: hidden;
-  background: #cfe6f3;
-  color: #fff;
+  min-height: 100svh;
+  color: var(--ink);
 }
 
-.lu-stage,
+/* Exactly the window, also where the rows need more than that: the race opens on this very picture. */
+.lu-stage {
+  position: sticky;
+  top: 0;
+  height: 100svh;
+  margin-bottom: -100svh;
+  overflow: hidden;
+  background: linear-gradient(#4fa8dc, #c9eaf2 55%, #93c86b 62%);
+}
+
 .lu-stage canvas {
   position: absolute;
   inset: 0;
@@ -22,14 +25,13 @@
   height: 100%;
 }
 
-/* Darker at the top, where the app's own bar is, on the left and at the foot, so that white can be read there. */
-.lu-cover::after {
+/* Hazy round the rows, so that ink can be read there. */
+.lu-stage::after {
   position: absolute;
   inset: 0;
   background:
-    linear-gradient(rgb(28 42 51 / 0.34), transparent 26%),
-    linear-gradient(0deg, rgb(28 42 51 / 0.5), transparent 50%),
-    linear-gradient(90deg, rgb(28 42 51 / 0.42), transparent 46%);
+    linear-gradient(rgb(240 250 250 / 0.5), transparent 140px),
+    radial-gradient(40% 76% at 0 56%, rgb(240 250 250 / 0.62) 40%, transparent);
   content: '';
   pointer-events: none;
 }
@@ -39,130 +41,101 @@
 }
 
 .lu-words {
-  position: absolute;
-  bottom: 40px;
-  left: max(40px, calc((100% - 1920px) / 2 + 40px));
-  z-index: 1;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  width: clamp(340px, 35vw - 24px, 620px);
+  min-height: 100svh;
+  padding: 84px 0 32px 40px;
 }
 
-.lu-words .lu-back {
-  color: #fff;
+/* What opens over the rows lies in their place. */
+.lu-words {
+  transition: opacity 0.2s var(--ease);
+}
+
+.lu-panel:has(.lu-sheet[open]) .lu-words {
+  opacity: 0;
 }
 
 .lu-words h1 {
   margin: 0;
-  font-size: clamp(40px, 6.6svh, 60px);
-  font-weight: 650;
-  letter-spacing: -0.025em;
-  line-height: 1.2;
+  font-size: clamp(44px, 8svh, 84px);
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1.15;
 }
 
 .lu-standing {
-  margin: 6px 0 0;
-  font-size: 18px;
+  margin: 8px 0 0;
+  font-size: 17px;
+  font-weight: 500;
 }
 
-/* The list on the left, and beside it what can be done: start, and put in someone more. */
-.lu-body {
-  display: grid;
-  grid-template:
-    'head side' auto
-    'problems side' auto
-    'list side' auto
-    'past side' 1fr
-    'note note' auto / minmax(0, 1fr) 320px;
-  gap: 0 64px;
-  max-width: 1920px;
-  margin: 0 auto;
-  padding: 40px 40px 64px;
-}
-
-.lu-head {
-  display: flex;
-  grid-area: head;
-  align-items: baseline;
-  gap: 16px;
-  margin-bottom: 14px;
-}
-
-.lu-head h2 {
-  margin: 0;
-  font-size: 26px;
-  font-weight: 650;
-  letter-spacing: -0.02em;
-}
-
-.lu-head p {
-  margin: 0;
-  color: var(--sub);
-}
-
-.lu-body .up-problems {
-  grid-area: problems;
+.lu-words .up-problems {
+  margin: 14px 0 0;
+  padding: 10px 14px;
+  background: var(--ink);
+  color: #fff;
+  font-size: 14px;
 }
 
 .lu-list {
-  grid-area: list;
-  align-self: start;
-  margin: 0;
+  margin: 20px 0 0;
   padding: 0;
-  border-top: 1px solid var(--line);
+  border-top: 1px solid rgb(28 42 51 / 0.34);
   counter-reset: lane;
   list-style: none;
 }
 
+/* The number painted on their lane, the colour they run in, the name over what they ran, their time. */
 .lu-row {
   display: grid;
-  grid-template-columns: 52px minmax(0, 1fr) 88px 64px 72px auto;
+  grid-template-columns: 18px 12px minmax(0, 1fr) auto auto;
   align-items: center;
-  gap: 24px;
-  min-height: 92px;
-  border-bottom: 1px solid var(--line);
+  gap: 0 14px;
+  min-height: 72px;
+  border-bottom: 1px solid rgb(28 42 51 / 0.34);
   counter-increment: lane;
 }
 
-/* The number painted on their lane, and the colour they run in. */
 .lu-row::before {
-  grid-row: 1;
-  grid-column: 1;
-  font-size: 26px;
-  font-weight: 600;
+  grid-row: 1 / 3;
+  font-size: 22px;
+  font-weight: 650;
   content: counter(lane);
 }
 
 .lu-row > i {
-  grid-row: 1;
-  grid-column: 1;
-  justify-self: end;
-  width: 12px;
-  height: 12px;
+  grid-row: 1 / 3;
+  width: 14px;
+  height: 14px;
   border-radius: 50%;
-  box-shadow: 0 0 0 1px var(--line-strong);
+  box-shadow: 0 0 0 1.5px #fff;
 }
 
-/* The field says what it is and how long a name may be; the name itself is the line under it. */
-.lu-label {
-  display: grid;
-  width: min(100%, 15em);
-  color: var(--sub);
-  font-size: 12px;
-  line-height: 1.3;
+.lu-row > span {
+  grid-row: 1 / 3;
+  grid-column: 4;
+  font-size: 20px;
+  font-weight: 600;
 }
 
 .lu-name {
-  display: block;
+  align-self: end;
+  grid-column: 3;
   width: 100%;
-  min-height: 34px;
+  min-height: 30px;
   padding: 0;
   border: 0;
-  border-bottom: 1px solid var(--line-strong);
+  border-bottom: 1px dashed rgb(28 42 51 / 0.5);
   border-radius: 0;
   background: none;
   color: var(--ink);
   font: inherit;
-  font-size: 18px;
-  font-weight: 550;
-  transition: border-color 0.15s;
+  font-size: 19px;
+  font-weight: 600;
 }
 
 .lu-name::placeholder {
@@ -171,45 +144,166 @@
 }
 
 .lu-name:focus {
-  border-color: var(--ink);
+  border-bottom-style: solid;
 }
 
 .lu-name:focus::placeholder {
-  color: var(--sub);
+  opacity: 0.55;
 }
 
-.lu-row .up-main small {
-  margin-top: 3px;
+.lu-row small {
+  align-self: start;
+  grid-column: 3;
+  overflow: hidden;
+  margin-top: 2px;
   font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-/* What can still be put in (my own records, friends' twins kept from earlier): a plain list under its heading. */
-.lu-shelf {
-  margin-top: 32px;
-}
-
-.lu-shelf h2 {
-  margin: 0 0 8px;
+.lu-row .lu-leave {
+  grid-row: 1 / 3;
+  grid-column: 5;
+  justify-content: flex-end;
+  color: var(--ink);
   font-size: 15px;
+}
+
+.lu-acts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 24px;
+}
+
+.lu-acts button {
+  min-height: 52px;
+  font-size: 17px;
+}
+
+.lu-acts :is(.btn-main, .btn-line) {
+  padding: 0 24px;
+  border-radius: 26px;
+}
+
+.lu-acts .btn-line {
+  border-color: transparent;
+}
+
+/* Not yet: it waits in the same place, and the line over the rows says what for. */
+.lu-acts .up-start:disabled {
+  background: rgb(28 42 51 / 0.2);
+  color: rgb(28 42 51 / 0.8);
+}
+
+.lu-acts .lu-older {
+  margin-left: 12px;
+  color: var(--ink);
+  font-size: 16px;
+  font-weight: 500;
+}
+
+.lu-words :focus-visible,
+.lu-sheet :focus-visible {
+  outline-color: var(--ink);
+}
+
+/* A file held over the screen. */
+.up-dragging .lu-words::after {
+  position: fixed;
+  inset: 16px;
+  border: 3px dashed #fff;
+  border-radius: 20px;
+  content: '';
+  pointer-events: none;
+}
+
+/* Putting people in, and the battles before: over the rows, so that whoever comes in is seen to take their place. */
+.lu-sheet {
+  inset: 80px auto auto 24px;
+  width: min(460px, calc(100vw - 48px));
+  max-height: calc(100svh - 104px);
+  margin: 0;
+  padding: 26px 30px 24px;
+  overflow-y: auto;
+  border: 0;
+  border-radius: 16px;
+  background: var(--paper);
+  color: var(--ink);
+}
+
+.lu-sheet[open] {
+  display: flex;
+  flex-direction: column;
+  animation: lu-in 0.28s var(--ease);
+}
+
+.lu-past {
+  width: min(600px, calc(100vw - 48px));
+}
+
+.lu-sheet::backdrop {
+  background: none;
+}
+
+@keyframes lu-in {
+  from {
+    opacity: 0;
+    transform: translateX(-32px);
+  }
+}
+
+.lu-sheet h2 {
+  padding-bottom: 16px;
+  font-size: 28px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+}
+
+.lu-sheet .up-add {
+  flex: none;
+  width: 100%;
+  margin: 0;
+}
+
+.lu-sheet .up-add::after {
+  content: 'GPX, FIT, 친구가 보낸 분신 파일. 끌어다 놓아도 돼요.';
+}
+
+.lu-shelf {
+  margin-top: 30px;
+}
+
+.lu-shelf h3 {
+  margin: 0 0 8px;
+  font-size: 16px;
   font-weight: 600;
 }
 
-.lu-shelf ul {
+.lu-sheet ul {
   margin: 0;
   padding: 0;
-  border-top: 1px solid var(--line);
   list-style: none;
 }
 
-/* Beside the list there is less room: the name over what it ran, then what can be done with it. */
+.lu-sheet .up-problems {
+  margin: 0 0 16px;
+  padding: 10px 14px;
+}
+
+.lu-shelf ul,
+.lu-past ul {
+  border-top: 1px solid var(--line);
+}
+
 .lu-shelf li {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto auto;
   align-items: center;
-  gap: 0 12px;
-  min-height: 60px;
+  gap: 0 16px;
+  min-height: 62px;
   border-bottom: 1px solid var(--line);
-  font-size: 15px;
 }
 
 .lu-shelf b {
@@ -225,13 +319,11 @@
   grid-column: 1;
   align-self: start;
   color: var(--sub);
-  font-size: 13px;
-  white-space: nowrap;
+  font-size: 14px;
 }
 
 .lu-shelf li > button {
   grid-row: 1 / 3;
-  font-size: 14px;
 }
 
 .lu-join {
@@ -240,58 +332,55 @@
 }
 
 /* The last word of a row ends on the row's own right edge, like the lines between the rows. */
-.lu-leave,
 .lu-shelf li > button:last-child {
+  grid-column: 3;
   justify-content: flex-end;
 }
 
-.lu-side {
-  grid-area: side;
+.lu-past .lu-forget {
+  justify-content: flex-end;
 }
 
-/* The battles before this one: a line each, pressed to see its ceremony again. */
-.lu-past {
-  grid-area: past;
-  margin-top: 56px;
+.lu-note {
+  margin: 20px 0 24px;
+  color: var(--sub);
+  font-size: 13px;
 }
 
-.lu-past h2 {
-  margin: 0 0 14px;
-  font-size: 26px;
-  font-weight: 650;
-  letter-spacing: -0.02em;
+.lu-close {
+  flex: none;
+  align-self: flex-start;
 }
 
 .lu-past ul {
-  margin: 0;
-  padding: 0;
-  border-top: 1px solid var(--line);
-  list-style: none;
+  margin-bottom: 24px;
 }
 
 .lu-past li {
   display: flex;
   align-items: center;
-  gap: 24px;
+  gap: 20px;
   border-bottom: 1px solid var(--line);
 }
 
+/* One battle: who won, beside when; under it everyone's time, and how far it was. */
 .lu-result {
   display: grid;
   flex: 1;
-  grid-template-columns: 84px minmax(0, 0.8fr) minmax(0, 1.6fr) auto;
-  align-items: center;
-  gap: 24px;
+  grid-template-columns: 76px minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 2px 16px;
   min-width: 0;
-  min-height: 60px;
-  padding: 10px 0;
+  min-height: 72px;
+  padding: 12px 0;
+  align-content: center;
   text-align: left;
 }
 
 .lu-result b {
   overflow: hidden;
-  font-size: 16px;
-  font-weight: 550;
+  font-size: 17px;
+  font-weight: 600;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -301,81 +390,48 @@
   font-size: 14px;
 }
 
-.lu-result span:last-child {
-  text-align: right;
-  white-space: nowrap;
+.lu-result span:nth-child(3) {
+  grid-row: 2;
+  grid-column: 2 / 4;
 }
 
 .lu-past .lu-forget {
-  justify-content: flex-end;
   font-size: 14px;
 }
 
-/* How many there are, and the one button. */
-.lu-body .up-foot {
-  position: static;
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  justify-content: flex-start;
-  gap: 12px;
-  padding: 0;
-  border: 0;
-  background: none;
-}
-
-.lu-body .up-count {
-  color: var(--ink);
-  font-size: 26px;
-  font-weight: 650;
-  letter-spacing: -0.02em;
-  line-height: 1.5;
-}
-
-/* Why it cannot start is a sentence, not a number. */
-.lu-body .up-count:empty::before,
-.lu-body .up-count.lu-why {
-  color: var(--sub);
-  font-size: 15px;
-  font-weight: 400;
-  letter-spacing: 0;
-  content: '두 명부터 시작할 수 있어요';
-}
-
-.lu-body .up-start {
-  min-height: 52px;
-  border-radius: 26px;
-  font-size: 17px;
-}
-
-.lu-body .up-add {
-  width: 100%;
-  margin-top: 20px;
-}
-
-.lu-body .up-add::after {
-  content: 'GPX, FIT, 친구가 보낸 분신 파일. 끌어다 놓아도 돼요.';
-}
-
-.lu-body .up-note {
-  grid-area: note;
-}
-
 @media (hover: hover) and (pointer: fine) {
+  .lu-acts .btn-main:not(:disabled):hover {
+    background: #0f1b22;
+  }
+
+  .lu-acts .btn-line:not(:disabled):hover {
+    background: rgb(255 255 255 / 0.8);
+  }
+
   .lu-result:hover b,
-  .lu-join:hover {
+  .lu-join:hover,
+  .lu-leave:hover,
+  .lu-older:hover {
     text-decoration: underline;
-    text-underline-offset: 3px;
+    text-underline-offset: 4px;
   }
 }
 
-@container (max-width: 900px) {
-  .lu-body {
-    display: block;
+/* Narrow: the rows lie over the whole picture. */
+@media (max-width: 900px) {
+  .lu-words {
+    width: auto;
+    padding: 84px 20px 32px;
   }
 
-  .lu-body > :is(.lu-list, .lu-side) {
-    margin-top: 24px;
+  .lu-stage::after {
+    background: rgb(240 250 250 / 0.6);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lu-sheet[open] {
+    animation: none;
   }
 }
 

@@ -300,10 +300,14 @@
   top: 0;
   grid-area: stage;
   height: var(--stage);
-  border-radius: var(--r-panel);
-  /* The grass of the stadium at noon, until the ground is drawn over it. */
-  background: #7fa650;
-  overflow: hidden;
+  isolation: isolate;
+  /* Light behind the twin, gone before the edge: it stands on the page and not in a picture. */
+  background: radial-gradient(
+    50% 52% at 50% 50%,
+    #cfd9de,
+    #dde5e8 46%,
+    transparent
+  );
   cursor: grab;
   touch-action: pan-y;
 }
@@ -312,30 +316,20 @@
   cursor: grabbing;
 }
 
-/* The stadium's sky with its lamps and trees (twinStage.ts sets their pictures and moves them). */
-.twin-sky {
+/* How far this twin ran, as large as the light behind it. */
+.twin-far {
   position: absolute;
-  inset: 0 0 auto;
-  overflow: hidden;
-}
-
-.twin-sky i {
-  position: absolute;
-  bottom: 0;
-  left: 0;
-  width: calc(100% + 1600px);
-  background: repeat-x 0 100%;
-}
-
-.twin-sky i:first-child {
-  height: 300px;
-  opacity: 0.8;
-  filter: blur(4px);
-}
-
-.twin-sky i:last-child {
-  height: 90px;
-  filter: blur(3px);
+  inset: 0;
+  z-index: -1;
+  display: grid;
+  margin: 0;
+  color: #fff;
+  font-size: clamp(120px, min(31svh, 12.5vw), 310px);
+  font-weight: 700;
+  letter-spacing: -0.05em;
+  line-height: 1;
+  white-space: nowrap;
+  place-content: center;
 }
 
 .twin-stage .vs-wait {
@@ -344,13 +338,10 @@
 
 .twin-hint {
   position: absolute;
-  bottom: 16px;
-  left: 16px;
+  bottom: 8px;
+  left: 0;
   margin: 0;
-  padding: 6px 14px;
-  border-radius: var(--r-chip);
-  background: color-mix(in srgb, var(--ink) 62%, transparent);
-  color: #fff;
+  color: var(--sub);
   font-size: 13px;
   pointer-events: none;
 }
@@ -364,6 +355,8 @@
   inset: 0;
   width: 100%;
   height: 100%;
+  /* The lines of the floor end nowhere in particular. */
+  mask-image: linear-gradient(90deg, transparent, #000 16% 84%, transparent);
 }
 
 .twin-form {

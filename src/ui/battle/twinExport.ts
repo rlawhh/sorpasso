@@ -5,6 +5,7 @@ import {
 import { serializeTwinFile, TwinFileError } from '../../parse/twinFile';
 import { MINI_BOTTOM, MINI_SHOES } from '../../twin/miniRunner';
 import type { Run } from '../course/run';
+import { formatKm } from '../upload/totals';
 import { SHIRTS } from '../versus/stage';
 import {
   PLAIN_PERSON,
@@ -262,6 +263,7 @@ export function createTwinPanel(
       <p>기록마다 옷을 따로 정할 수 있어요.</p>
     </header>
     <div class="twin-stage" tabindex="0" role="slider" aria-label="분신 돌려 보기" aria-valuemin="0" aria-valuemax="359">
+      <p class="twin-far" aria-hidden="true">${formatKm(run.metres)}</p>
       <p class="vs-wait" role="status">분신을 불러오는 중이에요</p>
       <p class="twin-hint">끌어서 돌려 보세요</p>
     </div>

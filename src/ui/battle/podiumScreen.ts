@@ -82,8 +82,9 @@ export function openPodium(
   const find = <T extends HTMLElement>(selector: string) =>
     element.querySelector<T>(selector)!;
   const closeOverlay = openOverlay(root, element);
-  const [head, say, list, actions] = [
+  const [head, what, say, list, actions] = [
     '.pd-head',
+    '.pd-what',
     '.pd-say',
     '.pd-list',
     '.pd-actions',
@@ -130,12 +131,12 @@ export function openPodium(
       spots[0].head + (ground - spots[0].head) * 0.4,
       [
         ...spots.map(({ face }) => face),
-        {
+        ...[what, say].map((line) => ({
           x: paper.width / 2,
-          y: head.offsetTop + say.offsetTop + say.offsetHeight / 2,
-          wide: say.offsetWidth / 2 + 24,
-          tall: say.offsetHeight,
-        },
+          y: head.offsetTop + line.offsetTop + line.offsetHeight / 2,
+          wide: line.offsetWidth / 2 + 24,
+          tall: line.offsetHeight,
+        })),
       ],
     );
   }

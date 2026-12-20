@@ -303,8 +303,6 @@ export function openBattleScreen(
     entrants.map(({ name }, lane) => cleanName(name, lane)),
     colours,
   );
-  // The line-up shows everyone on the start line already: the race opens on that very picture.
-  const cover = document.querySelector('.lu-cover')?.getBoundingClientRect();
   let arena: Arena | null = null;
 
   /** The race screen, once it is there: the first moments are shown while it is still being made. */
@@ -375,7 +373,6 @@ export function openBattleScreen(
         total,
         cast: (lane) => loadMini(lookOf(entrants[lane], lane)),
         onDraw: hud.place,
-        cover: cover?.height ? cover : undefined,
       })),
     launch: countdown,
     // Everyone is in; then the ceremony comes without being asked for.
