@@ -1,9 +1,15 @@
-import { compareArrivalTime } from '../../align/compareRuns';
 import { openOverlay } from '../overlay';
 import { formatDuration } from '../upload/records';
 import { formatKm } from '../upload/totals';
-import { secondsAt, type Versus } from '../versus/versusData';
-import { behindText, lookOf, raceOf, ranks, type Entrant } from './entrants';
+import type { Versus } from '../versus/versusData';
+import {
+  arrivalsOf,
+  behindText,
+  lookOf,
+  raceOf,
+  ranks,
+  type Entrant,
+} from './entrants';
 import { createPodium, type PodiumStage } from './podiumStage';
 import './podium.css';
 
@@ -24,14 +30,9 @@ export interface Standing {
 }
 
 /** The result of a race, the winner first. */
-export function standingsOf({ runs, names, total, same }: Versus): Standing[] {
-  const seconds = runs.map((run) => {
-    if (same) return run.seconds;
-    // 김재환's function answers null where the run passed that distance without GPS; then there is no time to give.
-    return compareArrivalTime(run.track, run.track, total) === null
-      ? null
-      : secondsAt(run, total);
-  });
+export function standingsOf(versus: Versus): Standing[] {
+  const { runs, names } = versus;
+  const seconds = arrivalsOf(versus);
   const place = ranks(seconds.map((taken) => (taken === null ? null : -taken)));
   const best = Math.min(...seconds.filter((taken) => taken !== null));
   return runs
@@ -56,7 +57,7 @@ export const standings = (entrants: readonly Entrant[]) =>
   standingsOf(raceOf(entrants));
 
 /** Bits of paper that come down once when the podium opens: how many, and how long the last one takes (seconds). */
-const CONFETTI = 28;
+const CONFETTI = 36;
 const CONFETTI_S = 2.6;
 
 export interface PodiumScreen {
@@ -71,32 +72,37 @@ export function openPodium(
   root: HTMLElement,
   entrants: readonly Entrant[],
   versus: Versus = raceOf(entrants),
-  /** What can be done next, as buttons under the result: both take the ceremony away first. */
+  /**
+   * What can be done next, as buttons under the result: both take the ceremony away first. Going back is leaving:
+   * the race is over, so nothing of it is waiting behind the ceremony.
+   */
   next: { again?: () => void; leave?: () => void } = {},
+  /** What the way back leads to. */
+  backTo = '참가자',
 ): PodiumScreen {
   const result = standingsOf(versus);
   const looks = result.map(({ lane }) => lookOf(entrants[lane], lane));
   const winners = result.filter(({ place }) => place === 1);
   // The runners' own colours, and the gold and white of a ceremony between them.
-  const festive = [...looks.map(({ shirt }) => shirt), '#ffd43b', '#ffffff'];
+  const festive = [...looks.map(({ shirt }) => shirt), '#e0b23c', '#ffffff'];
 
   const element = document.createElement('section');
   element.className = 'podium-screen';
   element.setAttribute('aria-label', '시상대');
   element.innerHTML = `
     <header class="pd-head">
-      <button type="button" class="pd-back btn-plain btn-back">대결로</button>
-      <h1>${winners.map(({ name }) => name).join('·')} ${winners.length > 1 ? '공동 우승' : '우승'}</h1>
+      <button type="button" class="pd-back btn-plain btn-back">${backTo}</button>
+      <h1>${winners.map(({ name }) => name).join(', ')} ${winners.length > 1 ? '공동 우승' : '우승'}</h1>
       <p class="pd-sub">${
         versus.same
           ? `${formatKm(versus.total)} 대결`
-          : `코스가 서로 달라서, ${formatKm(versus.total)}까지 걸린 시간으로 순위를 매겼어요.`
+          : `코스가 서로 달라서 ${formatKm(versus.total)}까지 걸린 시간으로 순위를 매겼어요.`
       }</p>
     </header>
     <div class="pd-stage">
       <canvas aria-hidden="true"></canvas>
       ${result.map(({ place }) => (place >= 1 && place <= 3 ? `<b class="pd-step" aria-hidden="true">${place}</b>` : '<b class="pd-step" hidden></b>')).join('')}
-      ${result.map(({ name }) => `<span class="pd-name" aria-hidden="true">${name}</span>`).join('')}
+      ${result.map(({ name, lane }) => `<span class="pd-name${lane ? '' : ' pd-mine'}" aria-hidden="true">${name}</span>`).join('')}
       <div class="pd-confetti" aria-hidden="true">${Array.from(
         { length: CONFETTI },
         (_, k) =>
@@ -160,6 +166,8 @@ export function openPodium(
     find<HTMLCanvasElement>('canvas'),
     looks,
     result.map(({ place }) => place),
+    // The day in the stadium ends with the ceremony.
+    'sunset',
   ).then(
     (made) => {
       if (closed) {
@@ -174,7 +182,7 @@ export function openPodium(
       // The list below says everything the picture would.
       console.error(error);
       find('.vs-wait').textContent =
-        '분신을 불러오지 못했어요. 순위는 아래에서 볼 수 있어요.';
+        '분신을 불러오지 못했어요. 순위는 옆에서 볼 수 있어요.';
     },
   );
 
@@ -186,7 +194,10 @@ export function openPodium(
     stage?.close();
     closeOverlay();
   }
-  find('.pd-back').addEventListener('click', close);
+  find('.pd-back').addEventListener('click', () => {
+    close();
+    next.leave?.();
+  });
   element.querySelector('.pd-again')?.addEventListener('click', () => {
     close();
     next.again?.();

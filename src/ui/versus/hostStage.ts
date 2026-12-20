@@ -46,7 +46,11 @@ export function hostStage<T extends Stage>(
       stage = made;
       screen.classList.add('vs-ready');
       show();
-      if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        // Nothing starts by itself: what would have been launched stands at its start and waits to be played.
+        if (launch) playback.seek(0);
+        return;
+      }
       if (launch) {
         callOff = launch(() => playback.start());
         return;
@@ -58,6 +62,7 @@ export function hostStage<T extends Stage>(
     },
     (error: unknown) => {
       console.error(error);
+      screen.classList.add('vs-alone');
       screen.querySelector('.vs-wait')!.textContent =
         '분신을 불러오지 못했어요. 그래프와 표는 볼 수 있어요.';
     },

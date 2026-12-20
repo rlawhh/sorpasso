@@ -1,5 +1,4 @@
 import { loadMini } from '../../twin/miniRunner';
-import { formatKm } from '../upload/totals';
 import {
   openRace,
   raceScore,
@@ -9,8 +8,9 @@ import {
   type RaceVoice,
 } from '../versus/groupScreen';
 import type { VersusOptions } from '../versus/pairScreen';
-import { createArena, type ArenaSpot } from './arena';
+import { createArena, nameHeads, type Arena } from './arena';
 import {
+  arrivalsOf,
   behindText,
   cleanName,
   lookOf,
@@ -23,37 +23,44 @@ import './battle.css';
 
 export * from './entrants';
 
-/** Must match the phone layout in versus.css. There the lanes are short, so the characters are smaller. */
-const PHONE_PX = 820;
-const PHONE_TALL_M = 0.86;
-
 /** A battle: everyone has a place, and what is said is how far behind the first one they are. */
-const BATTLE: Omit<RaceVoice, 'cast' | 'after' | 'colours'> = {
+const BATTLE = {
   label: '대결',
-  title(moment, distance) {
-    const { names, starting, atEnd, finished } = moment;
+  /** `place`: the places as the board shows them, so that both say the same. */
+  title(
+    moment: RaceMoment,
+    distance: string,
+    place: readonly number[],
+  ): string {
+    const { names, starting, atEnd, since, finished } = moment;
     if (starting) return '다 같이 출발해요';
-    const place = ranks(raceScore(moment));
     const first = names.filter((_, i) => place[i] === 1);
     if (first.length === 0) return 'GPS가 끊긴 곳이라 순위를 알 수 없어요';
-    if (first.length > 1) return `${first.join('·')}, 나란히 1등이에요`;
-    if (finished) return `${first[0]}, 1등으로 들어왔어요`;
-    // Different courses end where the shortest one does: nobody has "come in" there.
-    return atEnd
+    if (first.length > 1) return `${first.join(', ')} 나란히 1등이에요`;
+    if (since[place.indexOf(1)] === null)
+      return `${first[0]}, 1등으로 달리고 있어요`;
+    // Different courses end where the shortest one does: that is said once everyone has covered it.
+    return atEnd && !finished
       ? `${first[0]}, ${distance}까지 1등이에요`
-      : `${first[0]}, 1등으로 달리고 있어요`;
+      : `${first[0]}, 1등으로 들어왔어요`;
   },
   aside: () => '',
-  lane(i, moment) {
+  lane(i: number, moment: RaceMoment): string {
     if (moment.starting) return '출발';
     const score = raceScore(moment);
     const own = score[i];
-    if (own === null) return unknownPlace(moment, i);
+    // In, but nobody saw when: there is no time to give a place for.
+    if (own === null)
+      return moment.since[i] === null ? unknownPlace(moment, i) : '순위 없음';
     const place = ranks(score)[i];
+    if (place === 1) return '1등';
+    // Once the first one is in, the others have so much of the course before them; in the end only the time counts.
+    if (moment.since[i] === null && moment.since.some((in_) => in_ !== null)) {
+      const left = moment.total - moment.covered[i];
+      return `${place}등, ${left < 1 ? '곧 도착' : `${Math.round(left)} m 남음`}`;
+    }
     const best = Math.max(...score.map((value) => value ?? -Infinity));
-    return place === 1
-      ? '1등'
-      : `${place}등 · ${behindText(best - own, moment.finished)}`;
+    return `${place}등, ${behindText(best - own, moment.since[i] !== null)}`;
   },
 };
 
@@ -66,9 +73,13 @@ export interface BattleOptions extends VersusOptions {
 
 const BEAT_MS = 800;
 const COUNT = ['3', '2', '1', '출발!'];
-/** A short course is over quickly, a long one takes its time, and none outstays the patience of whoever watches. */
-const raceSeconds = (total: number) =>
-  Math.min(60, Math.max(24, 16 + total / 250));
+/** The camera is round at the race this many beats after the count began, just before they are off. */
+const SWING_BEATS = 2.8;
+/** A short course is over in 18 seconds, 10 km and more in 30: none outstays the patience of whoever watches. */
+export const raceSeconds = (total: number) =>
+  Math.min(30, Math.max(18, 16.5 + total / 740));
+/** How fast a race may be watched. */
+const RATES = [1, 2, 4];
 
 /**
  * Keeps an order of places until a new one has stood for `ms`: two runners side by side swap places many times a
@@ -101,14 +112,15 @@ const HOLD_MS = 400;
  * What a game writes over its picture: my place in large, everyone on the way from start to finish, the standings,
  * a name over every head, and the words shouted in the middle (the count, an overtaking, the finish).
  */
+const ROW_PX = 44;
 function createHud(names: readonly string[], colours: readonly string[]) {
   const element = document.createElement('div');
   element.className = 'bt-hud';
   // The title and the lanes say the same in words.
   element.setAttribute('aria-hidden', 'true');
   element.innerHTML = `
-    <div class="bt-me"><b>–</b><span>등 / ${names.length}</span></div>
-    <div class="bt-way">${names.map(() => '<i class="bt-pin"></i>').join('')}<em></em></div>
+    <div class="bt-me"><small>${names.length}명 중</small><b>–</b><span>등</span></div>
+    <div class="bt-way"><small>출발</small><div>${names.map(() => '<i class="bt-pin"></i>').join('')}</div><small>도착</small></div>
     <aside class="bt-board"><h2>지금 순위</h2><ol style="--n:${names.length}">${names
       .map(() => '<li><b></b><i></i><span></span><small></small></li>')
       .join('')}</ol></aside>
@@ -139,8 +151,13 @@ function createHud(names: readonly string[], colours: readonly string[]) {
     return tag;
   });
   /** Says a word in the middle with a pop; said again, it pops again. */
-  const say = (where: HTMLElement, word: string): void => {
+  const say = (where: HTMLElement, word: string, who = ''): void => {
     where.textContent = word;
+    if (who) {
+      const name = document.createElement('small');
+      name.textContent = who;
+      where.prepend(name);
+    }
     where.classList.remove('bt-pop');
     where.classList.toggle('bt-word', word.length > 1);
     if (!word) return;
@@ -158,38 +175,23 @@ function createHud(names: readonly string[], colours: readonly string[]) {
   };
   /** My place the last time it was shown, to shout when it changes. */
   let before = 0;
+  /** Who was in the last time it was shown, to call out who comes in. */
+  let arrived = names.map(() => true);
   const settle = holdPlaces(HOLD_MS);
-  /** How wide each name is, measured once they are on the page. */
-  let widths: number[] | null = null;
-
   return {
     element,
     tags,
     count: (word: string) => say(find('.bt-count'), word),
-    /** Puts the names over the heads. */
-    place(spots: readonly ArenaSpot[]): void {
-      if (!widths && tags[0].offsetWidth > 0)
-        widths = tags.map((tag) => tag.offsetWidth);
-      // Left to right: a name that would lie on the one before it goes up a line.
-      const order = spots
-        .map((_, i) => i)
-        .sort((a, b) => spots[a].x - spots[b].x);
-      let right = -Infinity;
-      let lift = 0;
-      for (const i of order) {
-        const half = (widths?.[i] ?? 0) / 2;
-        lift = spots[i].x - half < right + 6 ? lift + 26 : 0;
-        right = spots[i].x + half;
-        tags[i].style.transform =
-          `translate(${spots[i].x}px, ${spots[i].head - lift}px) translate(-50%, -100%)`;
-      }
-    },
+    place: nameHeads(tags),
     /** `playing`: the race is running by itself, so an order must stand a moment before it is taken up. */
-    show(moment: RaceMoment, playing: boolean): void {
-      const { at, total, starting } = moment;
+    show(moment: RaceMoment, playing: boolean): number[] {
+      const { total, starting, since } = moment;
       const places = settle(
         starting ? names.map(() => 0) : ranks(raceScore(moment)),
-        !playing || starting || moment.atEnd,
+        !playing ||
+          starting ||
+          moment.atEnd ||
+          since.some((in_) => in_ !== null),
       );
       // By place, those without one last; people who share a place keep the order they were entered in.
       const order = names
@@ -200,31 +202,79 @@ function createHud(names: readonly string[], colours: readonly string[]) {
             a - b,
         );
       rows.forEach(({ row, place, note }, i) => {
-        row.style.transform = `translateY(${order.indexOf(i) * 50}px)`;
+        row.style.transform = `translateY(${order.indexOf(i) * ROW_PX}px)`;
         row.classList.toggle('bt-first', places[i] === 1);
         place.textContent = places[i] ? String(places[i]) : '–';
         // The distance is of this very moment; who is called the leader follows the place that is shown.
-        const behind = BATTLE.lane(i, moment).replace(/^\d+등( · )?/, '');
-        note.textContent = places[i] === 1 ? '선두' : behind || '바로 뒤';
+        const behind = BATTLE.lane(i, moment).replace(/^\d+등(, )?/, '');
+        note.textContent =
+          places[i] !== 1
+            ? behind || '바로 뒤'
+            : since[i] === null
+              ? '선두'
+              : '도착';
       });
-      // The way back into the ceremony shows once the race is over.
-      element.classList.toggle('bt-over', moment.atEnd);
       const mine = places[0];
       const me = find('.bt-me b');
       if (me.textContent !== (mine ? String(mine) : '–'))
         me.textContent = mine ? String(mine) : '–';
       find('.bt-me').classList.toggle('bt-none', !mine);
       pins.forEach((pin, i) => {
-        const share = (at + (moment.metres[i] ?? 0)) / total;
-        pin.style.left = `${(Math.min(Math.max(share, 0), 1) * 100).toFixed(1).replace(/\.0$/, '')}%`;
+        const share = total ? moment.covered[i] / total : 0;
+        pin.style.left = `${(share * 100).toFixed(1).replace(/\.0$/, '')}%`;
       });
-      find('.bt-way em').textContent = `${formatKm(at)} / ${formatKm(total)}`;
       // My place changed while the race was running: that is shouted.
-      if (playing && mine > 0 && before > 0 && mine !== before && at < total)
+      if (
+        playing &&
+        mine > 0 &&
+        before > 0 &&
+        mine !== before &&
+        since[0] === null
+      )
         shout(mine < before ? `추월! ${mine}등` : `${mine}등으로 밀렸어요`);
       before = mine;
+      // The first one in gets the middle of the screen, everyone after them a line of their own.
+      since.forEach((in_, i) => {
+        if (playing && in_ !== null && !arrived[i]) {
+          if (since.every((other) => other === null || other <= in_))
+            say(find('.bt-count'), '도착!', names[i]);
+          else
+            shout(
+              places[i]
+                ? `${names[i]}, ${places[i]}등 도착`
+                : `${names[i]} 도착`,
+            );
+        }
+      });
+      arrived = since.map((in_) => in_ !== null);
+      return places;
     },
   };
+}
+
+/** How fast the race is played: pressed, or reached with Tab. It stays as it is set, also for another go. */
+function speeds(playback: RaceScreen['playback']): HTMLElement {
+  const group = document.createElement('div');
+  group.className = 'bt-rates';
+  group.setAttribute('role', 'group');
+  group.setAttribute('aria-label', '재생 속도');
+  const buttons = RATES.map((rate) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = `${rate}배속`;
+    button.addEventListener('click', () => {
+      playback.rate = rate;
+      show();
+    });
+    return button;
+  });
+  const show = (): void =>
+    buttons.forEach((button, k) =>
+      button.setAttribute('aria-pressed', String(playback.rate === RATES[k])),
+    );
+  show();
+  group.append(...buttons);
+  return group;
 }
 
 /** Two to four people run side by side, in the order they were entered. The first one is me. */
@@ -240,12 +290,9 @@ export function openBattleScreen(
     entrants.map(({ name }, lane) => cleanName(name, lane)),
     colours,
   );
-  const cast = (lane: number) =>
-    loadMini({
-      ...lookOf(entrants[lane], lane),
-      // ponytail: sized once, when the screen opens; turning a phone or resizing across the limit keeps that size.
-      tall: window.innerWidth <= PHONE_PX ? PHONE_TALL_M : undefined,
-    });
+  // The line-up shows everyone on the start line already: the race opens on that very picture.
+  const cover = document.querySelector('.lu-cover')?.getBoundingClientRect();
+  let arena: Arena | null = null;
 
   /** The race screen, once it is there: the first moments are shown while it is still being made. */
   let live: RaceScreen | undefined = undefined;
@@ -257,14 +304,21 @@ export function openBattleScreen(
     coming.forEach((timer) => clearTimeout(timer));
     coming = [];
     hud.count('');
+    screen.element.classList.remove('bt-opening');
   };
   /** Everyone to the start line, the count, and off. */
   const countdown = (go: () => void): (() => void) => {
     callOff();
     screen.playback.seek(0);
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      screen.element.classList.add('bt-opening');
+      arena?.open(beat * SWING_BEATS);
+    }
     COUNT.forEach((word, k) => {
       const call = (): void => {
         hud.count(word);
+        // First the place as it was on the line-up and the count; then what a race has to say slides in.
+        if (k === 1) screen.element.classList.remove('bt-opening');
         if (k === COUNT.length - 1) go();
       };
       if (k) later(call, k * beat);
@@ -277,7 +331,8 @@ export function openBattleScreen(
     // Asked for while the finish was still being shown: the one that was coming by itself is called off.
     callOff();
     if (screen.element.querySelector('.podium-screen')) return;
-    screen.playback.stop();
+    // Nothing of the race goes on behind it.
+    screen.playback.seek(1);
     openPodium(screen.element, entrants, versus, {
       again: () => countdown(() => screen.playback.start()),
       leave: () => screen.close(),
@@ -286,21 +341,31 @@ export function openBattleScreen(
 
   const voice: RaceVoice = {
     ...BATTLE,
+    finish: arrivalsOf(versus),
     // Asked once for every moment shown, so the game's writing follows the same moments as the title.
     title(moment, distance) {
-      hud.show(moment, live?.playback.playing ?? false);
-      return BATTLE.title(moment, distance);
+      return BATTLE.title(
+        moment,
+        distance,
+        hud.show(moment, live?.playback.playing ?? false),
+      );
     },
     colours,
     seconds: seconds ?? raceSeconds(versus.total),
-    after: { label: '결과 보기', open: ceremony },
-    cast,
-    track: (canvas, count, widest, total) =>
-      createArena(canvas, { count, widest, total, cast, onDraw: hud.place }),
+    after: { label: '결과 바로 보기', open: ceremony },
+    track: async (canvas, count, widest, total) =>
+      (arena = await createArena(canvas, {
+        count,
+        widest,
+        total,
+        cast: (lane) => loadMini(lookOf(entrants[lane], lane)),
+        onDraw: hud.place,
+        cover: cover?.height ? cover : undefined,
+      })),
     launch: countdown,
-    // The finish is a moment of its own; then the ceremony comes without being asked for.
+    // Everyone is in; then the ceremony comes without being asked for.
     ended() {
-      hud.count('도착!');
+      hud.count('경기 끝');
       later(() => {
         hud.count('');
         ceremony();
@@ -319,11 +384,18 @@ export function openBattleScreen(
   // The look of a game (battle.css); the podium opens inside it and shares it.
   screen.element.classList.add('vs-battle');
   screen.element.append(hud.element);
+  screen.element.querySelector('.vs-race')?.append(speeds(screen.playback));
   screen.element.querySelector('.vs-stage')?.append(...hud.tags);
-  // Whoever takes the race in hand is not counted at.
-  const plot = screen.element.querySelector('.plot');
-  for (const taking of ['pointerdown', 'keydown'])
-    plot?.addEventListener(taking, callOff, true);
+  // Whoever takes the race in hand is not counted at. Passing the graph with Tab is not taking it.
+  const plot = screen.element.querySelector<HTMLElement>('.plot');
+  plot?.addEventListener('pointerdown', callOff, true);
+  plot?.addEventListener(
+    'keydown',
+    ({ key }) => {
+      if (/^(Arrow(Left|Right)|Home|End)$/.test(key)) callOff();
+    },
+    true,
+  );
   // Pressing play during the count means "go": the race starts, and the count stops with it.
   const play = screen.element.querySelector<HTMLElement>('.vs-play');
   play?.addEventListener('click', callOff, true);

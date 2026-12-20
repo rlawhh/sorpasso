@@ -1,29 +1,33 @@
-/* The ceremony after a battle, laid over the race screen: the same page, the same type, a little more play. */
+/*
+ * The ceremony after a battle: the same stadium, at the end of the day. Who won stands on the left as home writes over
+ * its picture; everyone's time is a list on white paper, as lists are in the app.
+ */
 .podium-screen {
   position: fixed;
   z-index: var(--z-podium);
   inset: 0;
   display: grid;
-  grid-template: auto minmax(280px, 1fr) auto / minmax(0, 1fr);
-  padding: 24px 60px 32px;
-  overflow: auto;
-  background: var(--ground);
+  grid-template:
+    'head list' auto
+    '.    acts' auto
+    '.    .' minmax(0, 1fr) / minmax(0, 1fr) 400px;
+  gap: 16px 40px;
+  padding: 84px 40px 32px;
+  overflow: hidden;
+  background: #34466c;
+  color: #fff;
+  animation: pd-in 0.6s var(--ease) both;
 }
 
-.pd-head h1 {
-  margin-top: 8px;
-  font-size: 36px;
-}
-
-.pd-sub {
-  margin: 4px 0 0;
-  color: var(--sub);
+@keyframes pd-in {
+  from {
+    opacity: 0;
+  }
 }
 
 .pd-stage {
-  position: relative;
-  min-height: 0;
-  margin: 0 -60px;
+  position: absolute;
+  inset: 0;
   overflow: hidden;
 }
 
@@ -32,52 +36,100 @@
   inset: 0;
   width: 100%;
   height: 100%;
-  filter: saturate(0.84);
-  opacity: 0;
-  transition: opacity 0.25s var(--ease);
 }
 
-.vs-ready .pd-stage canvas {
+.pd-stage > :is(canvas, .bt-sky) {
+  opacity: 0;
+  transition: opacity 0.4s var(--ease);
+}
+
+.podium-screen.vs-ready .pd-stage > :is(canvas, .bt-sky) {
   opacity: 1;
+}
+
+/* Darker towards the top and the left, so that white can be read on it. */
+.pd-stage::after {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, rgb(38 34 56 / 0.42), transparent 46%);
+  content: '';
+}
+
+.podium-screen .vs-wait {
+  color: #fff;
+}
+
+/* The race under it is "ready" already: the podium's own waiting and failing words still have to show. */
+.podium-screen:not(.vs-ready) .vs-wait {
+  display: grid;
+}
+
+.pd-head {
+  z-index: 1;
+  grid-area: head;
+}
+
+.pd-head h1 {
+  font-size: clamp(40px, 6.6svh, 64px);
+  font-weight: 650;
+  letter-spacing: -0.025em;
+  line-height: 1.15;
+}
+
+.pd-sub {
+  margin: 8px 0 0;
+  font-size: 18px;
 }
 
 /* The number on the front of a step. */
 .pd-step {
   position: absolute;
+  z-index: 1;
   top: 0;
   left: 0;
-  color: var(--bar);
-  font-size: 30px;
-  font-weight: 600;
+  color: var(--ink);
+  font-size: 34px;
+  font-weight: 650;
   line-height: 1;
   opacity: 0;
   transition: opacity 0.25s var(--ease);
 }
 
-/* Who it is, over each head. */
+/* Who it is, over each head: the same names as on the track. */
 .pd-name {
   position: absolute;
+  z-index: 1;
   top: 0;
   left: 0;
-  font-size: 15px;
-  font-weight: 600;
-  line-height: 1.2;
+  padding: 3px 11px;
+  border-radius: var(--r-chip);
+  background: rgb(255 255 255 / 0.94);
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 550;
+  line-height: 1.5;
   opacity: 0;
   transition: opacity 0.25s var(--ease);
   white-space: nowrap;
 }
 
 /* The numbers and names come in with the figures they belong to. */
-.vs-ready .pd-step,
-.vs-ready .pd-name {
+.podium-screen.vs-ready .pd-step,
+.podium-screen.vs-ready .pd-name {
   opacity: 1;
+}
+
+.pd-mine {
+  background: var(--ink);
+  color: #fff;
 }
 
 .pd-confetti i {
   position: absolute;
+  z-index: 1;
   top: -14px;
-  width: 7px;
-  height: 12px;
+  width: 8px;
+  height: 14px;
   border-radius: 1px;
   opacity: 0;
   animation: pd-fall linear 1 both;
@@ -85,47 +137,88 @@
 
 @keyframes pd-fall {
   0% {
-    opacity: 0.9;
+    opacity: 1;
     transform: translateY(0) rotate(0deg);
   }
 
   85% {
-    opacity: 0.9;
+    opacity: 1;
   }
 
   100% {
     opacity: 0;
-    transform: translateY(62vh) rotate(540deg);
+    transform: translateY(74vh) rotate(540deg);
   }
 }
 
 .pd-list {
-  width: min(100%, 560px);
-  margin: 12px auto 0;
-  padding: 0;
-  border-top: 1px solid var(--line);
+  z-index: 1;
+  grid-area: list;
+  margin: 0;
+  padding: 4px 22px;
+  border-radius: var(--r-panel);
+  background: var(--paper);
+  color: var(--ink);
   list-style: none;
 }
 
 .pd-list li {
   display: grid;
-  grid-template-columns: 48px minmax(0, 1fr) auto 84px;
+  grid-template-columns: 52px minmax(0, 1fr) auto;
   align-items: center;
-  gap: 16px;
-  min-height: 48px;
-  border-bottom: 1px solid var(--line);
+  gap: 0 12px;
+  min-height: 72px;
+  animation: pd-row 0.5s var(--ease) both;
+}
+
+.pd-list li + li {
+  border-top: 1px solid var(--line);
+}
+
+/*
+ * The last comes first, the winner last, as results are read out. The steps between them get shorter, so the rows
+ * read as one wave and not as a drum beat.
+ */
+.pd-list li:nth-last-child(1) {
+  animation-delay: 0.5s;
+}
+
+.pd-list li:nth-last-child(2) {
+  animation-delay: 0.65s;
+}
+
+.pd-list li:nth-last-child(3) {
+  animation-delay: 0.77s;
+}
+
+.pd-list li:nth-last-child(4) {
+  animation-delay: 0.87s;
+}
+
+@keyframes pd-row {
+  from {
+    opacity: 0;
+    transform: translateX(16px);
+  }
 }
 
 .pd-place {
-  color: var(--sub);
+  grid-column: 1;
+  grid-row: 1 / 3;
+  font-size: 18px;
+  font-weight: 600;
+  white-space: nowrap;
 }
 
 .pd-list b {
   display: flex;
+  grid-column: 2;
+  grid-row: 1 / 3;
   align-items: center;
   gap: 10px;
-  overflow: hidden;
-  font-weight: 500;
+  min-width: 0;
+  font-size: 17px;
+  font-weight: 550;
   white-space: nowrap;
 }
 
@@ -134,53 +227,104 @@
   width: 10px;
   height: 10px;
   border-radius: 50%;
+  box-shadow: 0 0 0 1px var(--line-strong);
+}
+
+.pd-list b span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .pd-time {
-  font-size: 18px;
-}
-
-.pd-behind {
-  color: var(--sub);
+  grid-column: 3;
+  grid-row: 1 / 3;
+  font-size: 20px;
+  font-weight: 550;
   text-align: right;
 }
 
-.pd-first .pd-place,
-.pd-first b,
+.pd-behind:not(:empty) {
+  grid-column: 3;
+  grid-row: 2;
+  align-self: start;
+  color: var(--sub);
+  font-size: 13px;
+  text-align: right;
+}
+
+.pd-list li:has(.pd-behind:not(:empty)) .pd-time {
+  grid-row: 1;
+  align-self: end;
+  line-height: 1.25;
+}
+
+/* The one gold of a battle: the winner's place. */
+.pd-first .pd-place {
+  display: grid;
+  width: 52px;
+  height: 36px;
+  border-radius: 18px;
+  background: var(--gold);
+  place-items: center;
+}
+
+.pd-list .pd-first {
+  min-height: 92px;
+}
+
+.pd-first b {
+  font-size: 20px;
+}
+
 .pd-first .pd-time {
+  font-size: 28px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+}
+
+.pd-actions {
+  z-index: 1;
+  display: grid;
+  grid-area: acts;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.pd-actions button {
+  min-height: 48px;
+  border: 0;
+  border-radius: 24px;
+}
+
+.pd-actions .pd-leave {
   color: var(--ink);
-  font-weight: 600;
 }
 
-@media (max-width: 820px) {
+@media (max-width: 900px) {
   .podium-screen {
-    padding: 20px 20px 28px;
+    display: block;
+    overflow: auto;
   }
 
-  .pd-head h1 {
-    font-size: 26px;
+  .pd-list,
+  .pd-actions {
+    position: relative;
+    margin-top: 16px;
   }
 
-  .pd-stage {
-    margin: 0 -20px;
-  }
-
-  .pd-step {
-    font-size: 18px;
-  }
-
-  .pd-name {
-    font-size: 13px;
-  }
-
-  .pd-list li {
-    grid-template-columns: 40px minmax(0, 1fr) auto 72px;
-    gap: 10px;
+  .pd-list {
+    margin-top: 46svh;
   }
 }
 
+/* Less motion: what appears fades in where it stands. */
 @media (prefers-reduced-motion: reduce) {
   .pd-confetti {
     display: none;
+  }
+
+  .pd-list li:nth-last-child(n) {
+    animation: pd-in 0.2s ease both;
   }
 }

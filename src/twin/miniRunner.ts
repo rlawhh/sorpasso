@@ -67,6 +67,14 @@ function loadAccessory(accessory: KenneyAccessory): Promise<GLTF> {
   return file;
 }
 
+export interface MiniRunner extends Runner {
+  /**
+   * As for any runner, and `going` is how much of the move there is: 0 stands and breathes (`breath` counts the
+   * breaths), 1 moves, and between them is the way from one to the other.
+   */
+  pose(stride: number, going?: number, breath?: number): void;
+}
+
 /** A small, round character for the battle mode. It stands in for a person the same way the human runner does. */
 export async function loadMini({
   character,
@@ -76,7 +84,7 @@ export async function loadMini({
   accessory,
   tall = MINI_TALL_M,
   motion = 'sprint',
-}: MiniLook): Promise<Runner> {
+}: MiniLook): Promise<MiniRunner> {
   const { scene, animations } = await loadFile(character);
   const clip = THREE.AnimationClip.findByName(animations, motion);
   if (!clip) throw new Error(`${character}: ${motion} 동작이 없어요.`);
@@ -96,10 +104,20 @@ export async function loadMini({
 
   const mixer = new THREE.AnimationMixer(root);
   const action = mixer.clipAction(clip).play();
+  const still = THREE.AnimationClip.findByName(animations, 'idle');
+  let rest: THREE.AnimationAction | null = null;
+  const part = (count: number) => count - Math.floor(count);
   return {
     root,
-    pose(stride) {
-      action.time = (stride - Math.floor(stride)) * clip.duration;
+    pose(stride, going = 1, breath = 0) {
+      // Only who ever stands still needs the second move.
+      if (going < 1 && still) rest ??= mixer.clipAction(still).play();
+      action.time = part(stride) * clip.duration;
+      action.setEffectiveWeight(rest ? going : 1);
+      if (rest && still) {
+        rest.time = part(breath) * still.duration;
+        rest.setEffectiveWeight(1 - going);
+      }
       mixer.update(0);
     },
     dispose() {

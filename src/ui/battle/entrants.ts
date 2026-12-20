@@ -6,7 +6,8 @@ import { readRun, trackRun, type Run } from '../course/run';
 import type { UploadedRecord } from '../upload/records';
 import { tableColumns } from '../versus/splitTable';
 import { SHIRTS } from '../versus/stage';
-import { setAgainst, type Versus } from '../versus/versusData';
+import { compareArrivalTime } from '../../align/compareRuns';
+import { secondsAt, setAgainst, type Versus } from '../versus/versusData';
 
 /**
  * One person in a battle and what to call them: with a record of my own kind (a GPX or FIT file), or with the twin
@@ -80,7 +81,7 @@ export function ranks(score: readonly (number | null)[]): number[] {
   );
 }
 
-/** How far behind, as it is shown: whole numbers, but tenths under a second so that "2등 · 0초 뒤" never appears. */
+/** How far behind, as it is shown: whole numbers, but tenths under a second so that "0초 뒤" never appears. */
 export function behindText(behind: number, inSeconds: boolean): string {
   if (!inSeconds) {
     if (behind >= 1000) return `${(behind / 1000).toFixed(1)} km 뒤`;
@@ -91,9 +92,45 @@ export function behindText(behind: number, inSeconds: boolean): string {
 
 /** The entrants set against the first of them, under their names as they may be shown. */
 export function raceOf(entrants: readonly Entrant[]): Versus {
-  return setAgainst(
+  const versus = setAgainst(
     entrants.map(entrantRun),
     entrants.map(({ name }, lane) => cleanName(name, lane)),
     tableColumns(),
   );
+  if (!versus.same) return versus;
+  // One course has one finish line, but every watch counts its metres a little differently. Left as they are, someone
+  // could lead all the way by metres and come in behind by the clock, so each is measured by the same course.
+  return {
+    ...versus,
+    runs: versus.runs.map((run) => onCourse(run, versus.total)),
+  };
 }
+
+/** The same run, second for second, with its finish at `total` metres. */
+function onCourse(run: Run, total: number): Run {
+  const share = total / run.metres;
+  if (!Number.isFinite(share) || Math.abs(share - 1) < 1e-6) return run;
+  const { samples } = run.track;
+  const track = {
+    ...run.track,
+    samples: samples.map((sample) => ({
+      ...sample,
+      speed: sample.speed * share,
+      distance: sample.distance * share,
+    })),
+  };
+  return { ...trackRun(track), seconds: run.seconds };
+}
+
+/**
+ * Seconds everyone took: to the finish of a shared course, else to the distance everybody ran. Null for someone who
+ * passed that distance while GPS was lost: nobody saw when.
+ */
+export const arrivalsOf = ({ runs, total, same }: Versus): (number | null)[] =>
+  runs.map((run) => {
+    if (same) return run.seconds;
+    // 김재환's function answers null where the run passed that distance without GPS; then there is no time to give.
+    return compareArrivalTime(run.track, run.track, total) === null
+      ? null
+      : secondsAt(run, total);
+  });
