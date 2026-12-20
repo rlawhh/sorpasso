@@ -7,6 +7,7 @@ import {
   verdictOf,
   weeksOf,
 } from '../src/ui/home/homeData';
+import { createPassage } from '../src/ui/passage';
 import { readRun } from '../src/ui/course/run';
 import { setAgainst, type Versus } from '../src/ui/versus/versusData';
 import type { UploadedRecord } from '../src/ui/upload/records';
@@ -877,6 +878,39 @@ await test('one bar moves everything: the start, a spot on the way and the finis
   key('End');
   equal(now(), '30초 차이로 도착', 'at the finish');
   page.remove();
+});
+
+await test('a gate that is no longer wanted is closed, also when the next ones come quickly', async () => {
+  const closed: string[] = [];
+  const ready = new Map<string, () => void>();
+  const passage = createPassage(
+    document.createElement('div'),
+    ({ figure }) =>
+      new Promise((done) => {
+        ready.set(figure.character, () =>
+          done({
+            canvas: document.createElement('canvas'),
+            play: () => Promise.resolve(),
+            skip: () => {},
+            close: () => closed.push(figure.character),
+          }),
+        );
+      }),
+  );
+  const traveller = (character: 'male-a' | 'male-b' | 'male-c') => ({
+    person: { shirt: '#ffffff' },
+    figure: { shirt: '#ffffff', character },
+  });
+  const soon = () => new Promise((done) => setTimeout(done));
+  passage.prepare(traveller('male-a'));
+  ready.get('male-a')!();
+  await soon();
+  passage.prepare(traveller('male-b'));
+  passage.prepare(traveller('male-c'));
+  ready.get('male-b')!();
+  ready.get('male-c')!();
+  await soon();
+  equal(closed.sort(), ['male-a', 'male-b'], 'only the last one stays');
 });
 
 document.querySelector('#results')!.textContent =
