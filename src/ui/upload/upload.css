@@ -483,7 +483,7 @@
 
 .hm-records .up-list:has(.up-row) {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(max(272px, 22%), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(max(256px, 18%), 1fr));
   gap: 12px;
 }
 
@@ -527,8 +527,15 @@
   display: contents;
 }
 
+/* Both lines run up to the tick, however wide what stands at the foot is. */
+.hm-records .up-main b,
+.hm-records .up-main small {
+  margin-right: 36px;
+}
+
 .hm-records .up-main b {
   grid-area: day;
+  grid-column-end: -1;
   font-weight: 600;
 }
 
@@ -539,6 +546,7 @@
 
 .hm-records .up-main small {
   grid-area: file;
+  grid-column-end: -1;
 }
 
 .hm-records .up-tick {
@@ -611,6 +619,11 @@
 
 .hm-records .up-forget.is-asking {
   color: #fff !important;
+}
+
+/* The question it asks before it deletes is long: the pace makes room for it. */
+.hm-records .up-row:has(.is-asking) .up-pace {
+  visibility: hidden;
 }
 
 .hm-records .up-picked {
