@@ -98,3 +98,27 @@ export function verdictOf(
     passed,
   };
 }
+
+/**
+ * Metres run in each of the last four calendar weeks, Monday first: three weeks ago, two weeks ago, last week and
+ * this week, counted from `nowMs` (today). A week bar must mean the week its label says.
+ */
+export function weeksOf(
+  runs: readonly { startMs: number; metres: number }[],
+  nowMs: number,
+): number[] {
+  const mondayOf = (ms: number): number => {
+    const day = new Date(ms);
+    day.setHours(0, 0, 0, 0);
+    day.setDate(day.getDate() - ((day.getDay() + 6) % 7));
+    return day.getTime();
+  };
+  // By the calendar, not by 7 x 24 hours: a week with a clock change in it is still one week.
+  const weeksAgo = (ms: number) =>
+    Math.round((mondayOf(nowMs) - mondayOf(ms)) / (7 * 86_400_000));
+  return [3, 2, 1, 0].map((ago) =>
+    runs
+      .filter(({ startMs }) => weeksAgo(startMs) === ago)
+      .reduce((sum, { metres }) => sum + metres, 0),
+  );
+}

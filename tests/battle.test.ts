@@ -1,5 +1,7 @@
 import {
+  behindText,
   cleanName,
+  holdPlaces,
   lookOf,
   openBattleScreen,
   ranks,
@@ -8,7 +10,11 @@ import { standings, standingsOf } from '../src/ui/battle/podiumScreen';
 import { normalizeGpx } from '../src/align/normalizeGpx';
 import { parseTwinFile, serializeTwinFile } from '../src/parse/twinFile';
 import { createLineupPanel } from '../src/ui/battle/lineupPanel';
-import { openTwinExport, twinFileOf } from '../src/ui/battle/twinExport';
+import {
+  createTwinPanel,
+  openTwinExport,
+  twinFileOf,
+} from '../src/ui/battle/twinExport';
 import { readRun, trackRun } from '../src/ui/course/run';
 import { secondsAt, setAgainst } from '../src/ui/versus/versusData';
 import type { Entrant } from '../src/ui/battle/battleScreen';
@@ -109,6 +115,7 @@ await test('three people: everyone keeps the order they came in, with a place', 
     equal(element.classList.contains('vs-ready'), true, 'characters came');
     const title = () => text(element.querySelector('.vs-title'));
     const lanes = () => [...element.querySelectorAll('.vs-lane')].map(text);
+    press(element.querySelector('.plot')!, 'End');
     equal(title(), '지호, 1등으로 들어왔어요', 'result');
     equal(
       lanes(),
@@ -129,6 +136,164 @@ await test('three people: everyone keeps the order they came in, with a place', 
     equal(text(element.querySelector('.vs-ahead')), '나보다 앞', 'graph');
     equal(element.querySelectorAll('.plot-line').length, 3, 'lines');
   }));
+
+await test('the board lists everyone by place, and follows the race', () =>
+  withBattle([ME, MINSU, JIHO], async ({ element, ready }) => {
+    await ready;
+    press(element.querySelector('.plot')!, 'End');
+    // The rows keep the order people were entered in; each says where it stands with `--at`.
+    const board = () =>
+      [...element.querySelectorAll<HTMLElement>('.bt-board li')]
+        .sort(
+          (a, b) =>
+            Number(a.style.getPropertyValue('--at')) -
+            Number(b.style.getPropertyValue('--at')),
+        )
+        .map(text);
+    equal(
+      board(),
+      ['1지호선두', '2나20초 뒤', '3민수50초 뒤'],
+      'at the finish',
+    );
+    const plot = element.querySelector('.plot')!;
+    press(plot, 'Home');
+    equal(board(), ['–나출발', '–민수출발', '–지호출발'], 'at the start');
+    for (let i = 0; i < 50; i++) press(plot, 'ArrowRight');
+    equal(board(), ['1지호선두', '2민수30 m 뒤', '3나111 m 뒤'], 'half way');
+  }));
+
+/** Long enough for a battle played at test speed (see `quick`) to do its next thing. */
+const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
+/** A battle that counts and runs fast, so a test can watch all of it. */
+const quick = { seconds: 0.3, beat: 30 };
+
+await test('a battle is a game: it opens at the start line and counts down', async () => {
+  const root = document.createElement('div');
+  document.body.append(root);
+  const screen = openBattleScreen(root, [ME, MINSU, JIHO], { beat: 5000 });
+  try {
+    await screen.ready;
+    equal(
+      text(screen.element.querySelector('.vs-title')),
+      '다 같이 출발해요',
+      'everyone stands at the start',
+    );
+    equal(text(screen.element.querySelector('.bt-count')), '3', 'the count');
+    equal(
+      text(screen.element.querySelector('.bt-me')),
+      '–등 / 3',
+      'no place yet',
+    );
+    equal(
+      screen.element.querySelectorAll('.bt-way .bt-pin').length,
+      3,
+      'everyone has a pin on the way',
+    );
+    // Taking the race in hand calls the count off.
+    press(screen.element.querySelector('.plot')!, 'End');
+    equal(text(screen.element.querySelector('.bt-count')), '', 'no count');
+    equal(text(screen.element.querySelector('.bt-me')), '2등 / 3', 'my place');
+    const pins = [
+      ...screen.element.querySelectorAll<HTMLElement>('.bt-way .bt-pin'),
+    ].map(({ style }) => parseFloat(style.left));
+    equal([pins[0], pins[2]], [100, 100], 'the fastest and I are in');
+    equal(pins[1] > 80 && pins[1] < 100, true, 'the slowest is on the way');
+  } finally {
+    screen.close();
+    root.remove();
+  }
+});
+
+await test('the race runs after the count, and at the finish the ceremony comes by itself', async () => {
+  const root = document.createElement('div');
+  document.body.append(root);
+  const screen = openBattleScreen(root, [ME, MINSU, JIHO], quick);
+  try {
+    await screen.ready;
+    equal(screen.element.querySelector('.podium-screen'), null, 'not yet');
+    await wait(900);
+    const podium = screen.element.querySelector('.podium-screen');
+    equal(podium !== null, true, 'the ceremony opened without being asked');
+    equal(text(podium!.querySelector('h1')), '지호 우승', 'the winner');
+    // Another go: the ceremony leaves, and the count starts again at the start line.
+    podium!.querySelector<HTMLButtonElement>('.pd-again')!.click();
+    equal(screen.element.querySelector('.podium-screen'), null, 'it left');
+    equal(
+      text(screen.element.querySelector('.vs-title')),
+      '다 같이 출발해요',
+      'back at the start',
+    );
+    equal(text(screen.element.querySelector('.bt-count')), '3', 'counting');
+  } finally {
+    screen.close();
+    root.remove();
+  }
+});
+
+await test('asking for the result during the finish brings one ceremony, not two', async () => {
+  const root = document.createElement('div');
+  document.body.append(root);
+  const screen = openBattleScreen(root, [ME, MINSU, JIHO], {
+    seconds: 0.2,
+    beat: 150,
+  });
+  try {
+    await screen.ready;
+    // Three counts, the race, and into the finish beat.
+    await wait(150 * 3 + 200 + 120);
+    equal(text(screen.element.querySelector('.bt-count')), '도착!', 'finish');
+    screen.element.querySelector<HTMLButtonElement>('.vs-after')!.click();
+    await wait(150 * 2 + 150);
+    equal(
+      screen.element.querySelectorAll('.podium-screen').length,
+      1,
+      'the one that was asked for',
+    );
+  } finally {
+    screen.close();
+    root.remove();
+  }
+});
+
+await test('pressing play during the count means go: the count is called off', async () => {
+  const root = document.createElement('div');
+  document.body.append(root);
+  const screen = openBattleScreen(root, [ME, MINSU], { beat: 5000 });
+  try {
+    await screen.ready;
+    equal(text(screen.element.querySelector('.bt-count')), '3', 'counting');
+    screen.element.querySelector<HTMLButtonElement>('.vs-play')!.click();
+    equal(text(screen.element.querySelector('.bt-count')), '', 'no count');
+    // Escape leaves the battle, as it leaves any screen laid over another.
+    screen.element.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }),
+    );
+    equal(root.querySelector('.versus-screen'), null, 'closed');
+  } finally {
+    screen.close();
+    root.remove();
+  }
+});
+
+await test('places that flip back within a moment are not taken up; ones that stand are', () => {
+  let now = 0;
+  const hold = holdPlaces(400, () => now);
+  equal(hold([1, 2], false), [1, 2], 'the first order is taken at once');
+  now = 100;
+  equal(hold([2, 1], false), [1, 2], 'a new order waits');
+  now = 300;
+  equal(hold([1, 2], false), [1, 2], 'and is dropped when it flips back');
+  now = 400;
+  equal(hold([2, 1], false), [1, 2], 'it starts waiting anew');
+  now = 900;
+  equal(hold([2, 1], false), [2, 1], 'once it has stood, it counts');
+  equal(hold([1, 2], true), [1, 2], 'a jump made by hand counts at once');
+});
+
+await test('far behind is said in kilometres', () => {
+  equal(behindText(1234, false), '1.2 km 뒤', 'a kilometre and more');
+  equal(behindText(999, false), '999 m 뒤', 'less than that');
+});
 
 await test('two people on different courses race over the distance both ran', () =>
   withBattle(
@@ -347,6 +512,7 @@ await test('a twin file from a friend joins the line-up and runs in the race', a
   const screen = openBattleScreen(root, [ME, started[1]]);
   try {
     await screen.ready;
+    press(screen.element.querySelector('.plot')!, 'End');
     equal(
       text(screen.element.querySelector('.vs-title')),
       '친구 1, 1등으로 들어왔어요',
@@ -665,6 +831,120 @@ await test('the twin file takes the trousers and shoes I choose too', async () =
   );
 });
 
+await test('the twin screen: every character, three colours, what the file gives away, and the file itself', () => {
+  const panel = createTwinPanel(readRun(ME.record), '2026-01-20');
+  const characters = [
+    ...panel.querySelectorAll<HTMLInputElement>('input[name="character"]'),
+  ];
+  equal(characters.length, 13, 'every character can be picked');
+  equal(characters.filter(({ checked }) => checked).length, 1, 'one is');
+  equal(
+    [...panel.querySelectorAll<HTMLInputElement>('input[type="color"]')].map(
+      ({ name }) => name,
+    ),
+    ['shirt', 'bottom', 'shoes'],
+    'a colour to pick for each',
+  );
+  equal(
+    text(panel).includes('달린 길의 위치가 그대로 들어가요'),
+    true,
+    'it says what the file gives away',
+  );
+  // The browser is handed a link to save; here the link is caught before it is followed.
+  const saved: string[] = [];
+  const click = HTMLAnchorElement.prototype.click;
+  HTMLAnchorElement.prototype.click = function () {
+    saved.push(this.download);
+  };
+  // A form submits only while it is on the page.
+  document.body.append(panel);
+  try {
+    panel.querySelector('form')!.requestSubmit();
+  } finally {
+    HTMLAnchorElement.prototype.click = click;
+    panel.remove();
+  }
+  equal(saved, ['sorpasso-twin-2026-01-20.json'], 'the file, named by its day');
+});
+
+await test('the twin of a record is kept: the screen shows it again, and it is how that record stands in a battle', () => {
+  const id = ME.record.id;
+  const pick = {
+    character: 'male-b',
+    shirt: '#123456',
+    bottom: '#234567',
+    shoes: '#345678',
+  };
+  try {
+    const first = createTwinPanel(readRun(ME.record), '2026-01-20', id);
+    document.body.append(first);
+    const set = (name: string, value: string) => {
+      const input = first.querySelector<HTMLInputElement>(
+        name === 'character'
+          ? `input[name="character"][value="${value}"]`
+          : `input[name="${name}"]`,
+      )!;
+      if (name === 'character') input.checked = true;
+      else input.value = value;
+      input.dispatchEvent(new Event('change', { bubbles: true }));
+    };
+    for (const [name, value] of Object.entries(pick)) set(name, value);
+    first.remove();
+    const again = createTwinPanel(readRun(ME.record), '2026-01-20', id);
+    equal(
+      Object.fromEntries(new FormData(again.querySelector('form')!)),
+      pick,
+      'what was picked is there again',
+    );
+    equal(lookOf(ME, 0), pick, 'and it is what runs in a battle');
+    equal(
+      lookOf({ name: '', record: MINSU.record }, 1).character,
+      'female-a',
+      'a record nothing was picked for keeps the look of its lane',
+    );
+  } finally {
+    localStorage.removeItem(`sorpasso.look.${id}`);
+  }
+});
+
+await test('a record nobody dressed gets one twin, the same on its screen and in a battle', () => {
+  const id = JIHO.record.id;
+  try {
+    const shown = (panel: HTMLElement) =>
+      new FormData(panel.querySelector('form')!).get('character');
+    const first = shown(
+      createTwinPanel(readRun(JIHO.record), '2026-01-06', id),
+    );
+    equal(
+      shown(createTwinPanel(readRun(JIHO.record), '2026-01-06', id)),
+      first,
+      'the same twin every time',
+    );
+    equal(lookOf(JIHO, 2).character, first, 'and it is the one that runs');
+  } finally {
+    localStorage.removeItem(`sorpasso.look.${id}`);
+  }
+});
+
+await test('the line-up offers the records I already have: no looking for the file again', async () => {
+  const panel = createLineupPanel({
+    storage: {
+      ...memoryTwins(),
+      listRuns: () => Promise.resolve([MINSU.record, ME.record]),
+    },
+  });
+  document.body.append(panel);
+  await settle();
+  const mine = () => [...panel.querySelectorAll('.lu-mine li')].map(text);
+  equal(mine().length, 2, 'both of my records are offered');
+  equal(mine()[0].startsWith('1월 20일'), true, 'the newest first');
+  panel.querySelector<HTMLButtonElement>('.lu-mine .lu-join')!.click();
+  await settle();
+  equal(panel.querySelectorAll('.lu-row').length, 1, 'it is in the line-up');
+  equal(mine().length, 1, 'and no longer offered');
+  panel.remove();
+});
+
 await test('the podium order: by the finishing times, the fastest first', () => {
   const places = standings([ME, MINSU, JIHO]);
   equal(
@@ -818,8 +1098,9 @@ await test('two who finish in the same time share the top step', () => {
 await test("after the race the podium opens: the winner, everyone's time, and a way back", () =>
   withBattle([ME, MINSU, JIHO], async ({ element, ready }) => {
     await ready;
+    press(element.querySelector('.plot')!, 'End');
     const open = element.querySelector<HTMLButtonElement>('.vs-after')!;
-    equal(text(open), '시상대 보기', 'the way in');
+    equal(text(open), '결과 보기', 'the way in');
     open.focus();
     open.click();
     const podium = element.querySelector<HTMLElement>('.podium-screen')!;

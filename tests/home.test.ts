@@ -1,5 +1,5 @@
-import { createHomePage } from '../src/ui/home/homePage';
-import { matesOf, verdictOf } from '../src/ui/home/homeData';
+import { createHomePage, gapPicture } from '../src/ui/home/homePage';
+import { matesOf, verdictOf, weeksOf } from '../src/ui/home/homeData';
 import { readRun } from '../src/ui/course/run';
 import { setAgainst } from '../src/ui/versus/versusData';
 import type { UploadedRecord } from '../src/ui/upload/records';
@@ -146,6 +146,24 @@ await test('with nothing uploaded the page says what it is and asks for a record
   page.remove();
 });
 
+await test('with nothing uploaded there is a way in without a file: where files come from, and two sample runs', async () => {
+  const kept = memory([]);
+  const page = createHomePage({ storage: kept });
+  document.body.append(page);
+  await settle();
+  equal(
+    text(page.querySelector('.hm-howto')).includes('스트라바'),
+    true,
+    'it says where a file comes from',
+  );
+  page.querySelector<HTMLButtonElement>('.hm-sample')!.click();
+  // The two made-up runs are fetched and read like any upload.
+  for (let k = 0; k < 60 && !page.querySelector('.hm-day'); k++) await settle();
+  equal(page.querySelectorAll('.hm-day').length, 2, 'both sample runs came');
+  equal((await kept.listRuns()).length, 2, 'and are kept like my own');
+  page.remove();
+});
+
 await test('two runs on one course: the verdict, the days, the gap and the kilometres are all on the page', async () => {
   const page = createHomePage({
     storage: memory([
@@ -203,6 +221,293 @@ await test('picking another day changes who I run against', async () => {
     text(page.querySelector('h1')),
     '지난 내가 더 빨랐어요',
     'against the oldest, faster one',
+  );
+  page.remove();
+});
+
+await test('the battle tab opens the line-up inside the app, and home leads back', async () => {
+  const lineup = document.createElement('section');
+  lineup.textContent = '참가자';
+  let made = 0;
+  const page = createHomePage({
+    storage: memory([madeUp(NOON, [360, 300])]),
+    battle: () => {
+      made++;
+      return lineup;
+    },
+  });
+  document.body.append(page);
+  await settle();
+  const arena = page.querySelector<HTMLElement>('.hm-arena')!;
+  const home = page.querySelector<HTMLElement>('.hm-home')!;
+  equal(arena.hidden, true, 'not shown before it is asked for');
+  page.querySelector<HTMLElement>('.hm-rail .hm-to-battle')!.click();
+  equal([arena.hidden, home.hidden], [false, true], 'the line-up is shown');
+  equal(arena.contains(lineup), true, 'it is the one that was given');
+  equal(
+    page.querySelector('.hm-rail [aria-current]')?.textContent?.trim(),
+    '대결',
+    'the rail marks it',
+  );
+  page.querySelector<HTMLElement>('.hm-to-home')!.click();
+  equal([arena.hidden, home.hidden], [true, false], 'home again');
+  page.querySelector<HTMLElement>('.hm-invite .hm-battle')!.click();
+  equal(arena.hidden, false, 'the card on the home screen leads there too');
+  equal(made, 1, 'the same line-up, with whoever was already entered');
+  page.remove();
+});
+
+await test('picking records opens the list inside the app, made anew each time, and home reads the store again after it', async () => {
+  const [newest, older] = [
+    madeUp(NOON, [360, 300]),
+    madeUp(NOON - 7 * DAY, [330, 360]),
+  ];
+  const store = memory([newest, older]);
+  let made = 0;
+  const page = createHomePage({
+    storage: store,
+    records: () => {
+      const list = document.createElement('section');
+      list.textContent = `목록 ${++made}`;
+      return list;
+    },
+  });
+  document.body.append(page);
+  await settle();
+  equal(page.querySelectorAll('.hm-day').length, 2, 'two days at first');
+  page.querySelector<HTMLElement>('.hm-pick')!.click();
+  const list = () => page.querySelector<HTMLElement>('.hm-records')!;
+  equal([list().hidden, text(list())], [false, '목록 1'], 'the list is shown');
+  equal(
+    page.querySelector('.hm-rail [aria-current]')?.textContent?.trim(),
+    '기록',
+    'it belongs to the records tab',
+  );
+  // A record is thrown away on that screen: home must not go on showing it.
+  await store.deleteRun(older.id);
+  page.querySelector<HTMLElement>('.hm-to-home')!.click();
+  await settle();
+  equal(page.querySelectorAll('.hm-day').length, 1, 'home follows the store');
+  page.querySelector<HTMLElement>('.hm-pick')!.click();
+  equal(text(list()), '목록 2', 'a list made anew, with what is kept now');
+  page.remove();
+});
+
+await test('the twin tab shows the twin of my newest run inside the app', async () => {
+  const [newest, older] = [
+    madeUp(NOON, [360, 300]),
+    madeUp(NOON - 7 * DAY, [330, 360]),
+  ];
+  const asked: string[] = [];
+  const page = createHomePage({
+    storage: memory([older, newest]),
+    twin: (run) => {
+      asked.push(run.record.id);
+      const made = document.createElement('section');
+      made.textContent = '분신';
+      return made;
+    },
+  });
+  document.body.append(page);
+  await settle();
+  page.querySelector<HTMLElement>('.hm-rail .hm-to-me')!.click();
+  const me = page.querySelector<HTMLElement>('.hm-me')!;
+  equal(
+    [me.hidden, text(me.lastElementChild)],
+    [false, '분신'],
+    'my twin is shown',
+  );
+  equal(
+    page.querySelector('.hm-rail [aria-current]')?.textContent?.trim(),
+    '내 분신',
+    'the rail marks it',
+  );
+  page.querySelector<HTMLElement>('.hm-to-home')!.click();
+  page.querySelector<HTMLElement>('.hm-rail .hm-to-me')!.click();
+  equal(asked, [newest.id], 'made once, for the newest run');
+  // Every record has a twin of its own: the tab offers them all, newest first.
+  const whose = () => [
+    ...me.querySelectorAll<HTMLButtonElement>('.hm-whose button'),
+  ];
+  equal(
+    whose().map((button) => button.getAttribute('aria-pressed')),
+    ['true', 'false'],
+    'the newest is the one shown',
+  );
+  whose()[1].click();
+  equal(asked, [newest.id, older.id], 'the twin of the other record');
+  equal(
+    whose().map((button) => button.getAttribute('aria-pressed')),
+    ['false', 'true'],
+    'and it is marked',
+  );
+  page.remove();
+});
+
+await test('the records tab lists all my records; the replay is not what it opens', async () => {
+  const page = createHomePage({
+    storage: memory([
+      madeUp(NOON, [360, 300]),
+      madeUp(NOON - 7 * DAY, [330, 360]),
+    ]),
+    records: () => {
+      const list = document.createElement('section');
+      list.textContent = '전체 기록';
+      return list;
+    },
+  });
+  document.body.append(page);
+  await settle();
+  page.querySelector<HTMLElement>('.hm-rail .hm-to-records')!.click();
+  equal(
+    [
+      page.querySelector<HTMLElement>('.hm-records')!.hidden,
+      page.querySelector<HTMLElement>('.hm-run')!.hidden,
+    ],
+    [false, true],
+    'the list, not the replay',
+  );
+  // The replay against my past self is asked for where the comparison is: on the home card.
+  page.querySelector<HTMLElement>('.hm-to-home')!.click();
+  await settle();
+  page.querySelector<HTMLElement>('.hm-home .hm-go')!.click();
+  equal(page.querySelector<HTMLElement>('.hm-run')!.hidden, false, 'replay');
+  equal(
+    page.querySelector('.hm-rail [aria-current]')?.textContent?.trim(),
+    '기록',
+    'still under records',
+  );
+  page.remove();
+});
+
+await test('uploading can be reached with the keyboard, and the rail says which tab is open', async () => {
+  const page = createHomePage({
+    storage: memory([madeUp(NOON, [360, 300])]),
+    battle: () => document.createElement('section'),
+  });
+  document.body.append(page);
+  await settle();
+  const inputs = [
+    ...page.querySelectorAll<HTMLInputElement>('.hm-upload input'),
+  ];
+  equal(inputs.length > 0, true, 'there is a way to upload');
+  equal(
+    inputs.map((input) => input.hidden || input.tabIndex < 0),
+    inputs.map(() => false),
+    'the file input takes the focus',
+  );
+  page.querySelector<HTMLElement>('.hm-rail .hm-to-battle')!.click();
+  equal(
+    text(page.querySelector('.hm-rail [aria-current="page"]')),
+    '대결',
+    'said as the current page, not as an empty attribute',
+  );
+  page.remove();
+});
+
+await test('a file name is shown as text: it cannot bring markup onto the page', async () => {
+  const page = createHomePage({ storage: memory([]) });
+  document.body.append(page);
+  await settle();
+  const input = page.querySelector<HTMLInputElement>('.hm-upload input')!;
+  const files = new DataTransfer();
+  files.items.add(new File(['not a run'], '<b>x</b>.gpx'));
+  input.files = files.files;
+  input.dispatchEvent(new Event('change', { bubbles: true }));
+  await settle();
+  await settle();
+  const problems = page.querySelector('.hm-problems')!;
+  equal(problems.querySelector('b'), null, 'no element came out of the name');
+  equal(text(problems).includes('<b>x</b>.gpx'), true, 'the name as it is');
+  page.remove();
+});
+
+await test('the week bars are calendar weeks counted from today, Monday first', () => {
+  // Saturday 19 December 2026. This week began on Monday the 14th.
+  const today = new Date(2026, 11, 19, 15).getTime();
+  const on = (month: number, day: number, metres: number) => ({
+    startMs: new Date(2026, month, day, 7).getTime(),
+    metres,
+  });
+  equal(
+    weeksOf(
+      [on(11, 14, 1000), on(11, 13, 200), on(11, 7, 30), on(10, 23, 4)],
+      today,
+    ),
+    [4, 0, 230, 1000],
+    'three weeks ago, two weeks ago, last week, this week',
+  );
+});
+
+await test('the gap picture stays inside its frame also when the newest run was behind all the way', () => {
+  const said = against(
+    madeUp(NOON, [420, 420]),
+    madeUp(NOON - 7 * DAY, [300, 300]),
+  );
+  const picture = gapPicture(said, 2000, ['12월 13일', '12월 6일']);
+  const line = /class="hm-line"/.test(picture)
+    ? picture.match(/<path d="([^"]+)" class="hm-line"/)![1]
+    : '';
+  const heights = [...line.matchAll(/[ML][\d.]+ (-?[\d.]+)/g)].map((m) =>
+    Number(m[1]),
+  );
+  equal(heights.length > 10, true, 'there is a line');
+  equal(
+    [Math.min(...heights) >= 0, Math.max(...heights) <= 330],
+    [true, true],
+    'all of it is in the picture',
+  );
+  equal(picture.includes('초 뒤'), true, 'and it says by how much at the end');
+});
+
+await test('running together starts at the start, not after the passing', async () => {
+  const page = createHomePage({
+    storage: memory([
+      madeUp(NOON - 7 * DAY, [330, 360]),
+      madeUp(NOON, [360, 300]),
+    ]),
+  });
+  document.body.append(page);
+  await settle();
+  page.querySelector<HTMLElement>('.hm-home .hm-go')!.click();
+  equal(text(page.querySelector('.hm-now')), '출발선', 'from the start line');
+  page.remove();
+});
+
+await test('one bar moves everything: the start, a spot on the way and the finish each say where the two are', async () => {
+  const page = createHomePage({
+    storage: memory([
+      madeUp(NOON - 7 * DAY, [330, 360]),
+      madeUp(NOON, [360, 300]),
+    ]),
+  });
+  document.body.append(page);
+  await settle();
+  const scrub = page.querySelector<HTMLElement>('.hm-scrub')!;
+  const key = (name: string) =>
+    scrub.dispatchEvent(new KeyboardEvent('keydown', { key: name }));
+  const now = () => text(page.querySelector('.hm-now'));
+  key('Home');
+  equal(now(), '출발선', 'at the start');
+  // Half way is the end of the first kilometre: 6:00 against 5:30.
+  for (let k = 0; k < 50; k++) key('ArrowRight');
+  equal(now(), '12월 6일이 30초 앞', 'after 1 km');
+  equal(
+    text(page.querySelector('.hm-lead')).startsWith('1.00 km'),
+    true,
+    'the line above the headline follows',
+  );
+  equal(
+    page.querySelectorAll('.hm-split.hm-on').length,
+    1,
+    'the kilometre it is in is marked',
+  );
+  key('End');
+  equal(now(), '30초 차이로 도착', 'at the finish');
+  equal(
+    /km 지점에서$/.test(text(page.querySelector('.hm-lead'))),
+    true,
+    'the verdict is back',
   );
   page.remove();
 });

@@ -1,64 +1,238 @@
 /*
- * The home page: one thing per screen, said in very large type. Black, white and one colour (--hot), which always
- * means "the newest run". Numbers are set in Archivo, wide and heavy, like a timing board.
+ * A running app's design, moved to a wide screen: the tab bar stands on its side as a rail, the round button is the
+ * main thing to do, and each screen is rounded cards with one very large number where an app would have it.
+ * Black, white and one colour (--hot), which always means "the newest run". Numbers are set in Archivo.
  */
 .home {
-  --hot: #ff4d2e;
-  --night: #08080a;
-  --mist: #9b9ba3;
-  --pad: clamp(20px, 5vw, 72px);
-  background: var(--night);
-  color: #fff;
-  font-size: 17px;
-  letter-spacing: -0.015em;
-}
-
-.home section {
-  position: relative;
-  min-height: 100svh;
+  --hot: var(--today);
+  --night: var(--page);
+  --mist: var(--sub);
+  --rule: var(--line);
+  display: grid;
+  grid-template-columns: 92px minmax(0, 1fr);
+  height: 100svh;
   overflow: hidden;
+  background: var(--night);
+  color: var(--ink);
+  font-size: 15px;
+  letter-spacing: -0.015em;
 }
 
 .home h1,
 .home h2 {
   margin: 0;
-  font-weight: 900;
-  letter-spacing: -0.05em;
-  line-height: 1.04;
+  letter-spacing: -0.045em;
 }
 
-.home h2 {
-  font-size: clamp(44px, 5.8vw, 84px);
-}
-
-.hm-wrap {
-  position: relative;
-  padding: 0 var(--pad);
-}
-
-.hm-stats dd,
-.hm-ghost,
-.hm-logo,
-.hm-split b,
+.hm-big,
+.hm-mid,
+.hm-row dd,
 .hm-time,
 .hm-day b,
+.hm-tiles b,
+.hm-split b,
+.hm-split > span,
+.hm-stat-diff,
+.hm-ghost,
+.hm-clock,
+.hm-apart,
 .hm-where,
-.hm-km,
-.hm-apart {
+.hm-km {
   font-family: 'Archivo', 'Pretendard Variable', sans-serif;
   font-stretch: 112%;
   font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
 }
 
-/* Buttons: a pill, in four fills. */
+/* The rail: an app's tab bar on its side. */
+.hm-rail {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 22px 0 18px;
+  border-right: 1px solid var(--rule);
+}
+
+.hm-logo {
+  margin-bottom: 20px;
+  color: var(--ink);
+}
+
+.hm-tab {
+  display: grid;
+  justify-items: center;
+  gap: 5px;
+  width: 70px;
+  padding: 11px 0;
+  border-radius: 16px;
+  color: var(--mist);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background-color 0.2s,
+    color 0.2s;
+}
+
+.hm-tab[aria-current] {
+  background: color-mix(in srgb, var(--ink) 9%, transparent);
+  color: var(--ink);
+}
+
+@media (hover: hover) {
+  .hm-tab:hover {
+    color: var(--ink);
+  }
+}
+
+.hm-tab svg,
+.hm-add svg {
+  width: 24px;
+  height: 24px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.hm-add {
+  display: grid;
+  place-items: center;
+  width: 58px;
+  height: 58px;
+  margin-top: auto;
+  border-radius: 50%;
+  background: var(--hot);
+  color: var(--night);
+  cursor: pointer;
+  transition: transform 0.16s var(--ease);
+}
+
+.hm-add svg {
+  stroke-width: 2.6;
+}
+
+.hm-add:active {
+  transform: scale(0.94);
+}
+
+.hm-add-name {
+  color: var(--mist);
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+.hm-file {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+
+.hm-upload {
+  position: relative;
+}
+
+.hm-upload:focus-within {
+  outline: 2px solid var(--ink);
+  outline-offset: 3px;
+}
+
+/* The screen beside it. */
+.hm-main {
+  min-width: 0;
+  overflow-y: auto;
+  padding: 26px 30px 30px;
+}
+
+.hm-view {
+  max-width: 1400px;
+  margin: 0 auto;
+  animation: hm-in 0.2s var(--ease) both;
+}
+
+@keyframes hm-in {
+  from {
+    opacity: 0;
+  }
+}
+
+/* Seen once: coming back to a tab, or a row changing, does not play the entrance again. */
+.hm-seen .hm-view,
+.hm-seen .hm-weeks i,
+.hm-seen .hm-bar > span,
+.hm-seen .hm-split i {
+  animation: none;
+}
+
+.hm-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 18px;
+}
+
+.hm-title {
+  margin: 0;
+}
+
+.hm-head h2,
+.hm-title {
+  font-size: 32px;
+  font-weight: 850;
+}
+
+.hm-note {
+  margin: 0 0 16px;
+  padding: 12px 16px;
+  border-radius: 16px;
+  background: var(--card);
+  font-weight: 600;
+}
+
+.hm-problems {
+  margin: 0 0 16px;
+  padding: 12px 16px;
+  border-radius: 16px;
+  background: var(--ink);
+  color: var(--night);
+  list-style: none;
+}
+
+.hm-grid {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.hm-card {
+  position: relative;
+  min-width: 0;
+  padding: 22px 24px;
+  border-radius: 26px;
+  background: var(--card);
+  overflow: hidden;
+}
+
+.hm-k {
+  display: block;
+  color: var(--mist);
+  font-size: 13.5px;
+  font-weight: 650;
+}
+
 .hm-pill {
   display: inline-flex;
   align-items: center;
-  gap: 10px;
-  height: 56px;
-  padding: 0 28px;
-  border-radius: 28px;
-  font-size: 18px;
+  justify-content: center;
+  gap: 8px;
+  height: 48px;
+  padding: 0 22px;
+  border-radius: 24px;
+  font-size: 15px;
   font-weight: 700;
   cursor: pointer;
   white-space: nowrap;
@@ -75,104 +249,110 @@
 }
 
 .hm-light {
-  background: #fff;
+  background: var(--ink);
   color: var(--night);
 }
 
 .hm-dark {
   background: var(--night);
-  color: #fff;
+  color: var(--ink);
 }
 
 .hm-outline {
   box-shadow: inset 0 0 0 1.5px currentColor;
 }
 
-.hm-upload:focus-within {
-  outline: 2px solid currentColor;
-  outline-offset: 3px;
-}
-
-.hm-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
-}
-
-/* 1. What happened. */
-.hm-hero {
-  display: flex;
-  flex-direction: column;
+/* Home: the latest run, with the one very large number an app puts first. */
+.hm-latest {
+  grid-column: span 5;
+  min-height: 372px;
   background: radial-gradient(
-    80% 70% at 72% 38%,
-    #24242b 0%,
-    #0d0d10 55%,
-    var(--night) 100%
+    90% 120% at 85% 30%,
+    color-mix(in srgb, var(--today) 14%, var(--card)) 0%,
+    var(--card) 60%
   );
 }
 
-.hm-nav {
-  position: relative;
-  z-index: 3;
-  display: flex;
-  align-items: center;
-  gap: clamp(16px, 2.6vw, 36px);
-  padding: 30px var(--pad) 0;
-  font-weight: 600;
-  font-size: 16px;
-}
-
-.hm-nav a {
-  color: inherit;
-  text-decoration: none;
-}
-
-.hm-logo {
-  margin-right: auto;
-  font-stretch: 125%;
-  font-weight: 900;
-  font-size: 22px;
-  letter-spacing: 0.02em;
-}
-
-.hm-nav .hm-pill {
-  height: 44px;
-  padding: 0 20px;
-  font-size: 16px;
-}
-
-.hm-problems {
-  position: relative;
-  z-index: 3;
-  margin: 14px var(--pad) 0;
-  padding: 12px 18px;
-  border-radius: 14px;
-  background: #fff;
-  color: var(--night);
-  list-style: none;
-  font-size: 15px;
-}
-
-.hm-ghost {
+/* In the lower corner, clear of the numbers. */
+svg.hm-outline {
   position: absolute;
-  right: -0.05em;
-  top: 0.08em;
-  font-size: clamp(260px, 44vw, 640px);
+  right: 22px;
+  bottom: 18px;
+  width: min(34%, 190px);
+  height: 52%;
+  box-shadow: none;
+}
+
+svg.hm-outline path {
+  fill: none;
+  stroke: var(--hot);
+  stroke-width: 1.7;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+svg.hm-outline .hm-glow {
+  stroke-width: 5;
+  opacity: 0.3;
+  filter: blur(3px);
+}
+
+.hm-big {
+  margin-top: 26px;
+  font-size: clamp(56px, 6vw, 88px);
   font-weight: 900;
-  font-stretch: 125%;
+  line-height: 0.9;
+  letter-spacing: -0.05em;
+}
+
+.hm-big small {
+  font-size: 0.27em;
+  font-weight: 700;
+  letter-spacing: 0;
+}
+
+.hm-row {
+  display: flex;
+  gap: 34px;
+  margin: 22px 0 26px;
+}
+
+.hm-row dd {
+  margin: 0;
+  font-size: 30px;
+  font-weight: 800;
   line-height: 1;
-  letter-spacing: -0.06em;
-  color: transparent;
-  -webkit-text-stroke: 2px rgba(255, 255, 255, 0.07);
-  pointer-events: none;
+}
+
+.hm-row dt {
+  margin-top: 5px;
+  color: var(--mist);
+  font-size: 13px;
+}
+
+/* Home: against my past self, with the two runners. */
+/* What happened is the first and largest thing on the page; the run's own numbers stand beside it. */
+.hm-versus {
+  grid-column: span 7;
+  display: flex;
+  flex-direction: column;
+  min-height: 372px;
+}
+
+.hm-slot:empty {
+  display: none;
+}
+
+.hm-slot {
+  position: relative;
+  flex: 1;
+  min-height: 170px;
+  margin: 4px -24px 0;
 }
 
 .hm-stage {
   position: absolute;
-  left: 44%;
-  right: 0;
-  top: 14%;
-  bottom: 24%;
+  inset: 0;
   opacity: 0;
   transition: opacity 0.6s var(--ease);
 }
@@ -182,19 +362,19 @@
 }
 
 .hm-stage canvas {
+  display: block;
   width: 100%;
   height: 100%;
-  display: block;
 }
 
 .hm-tag {
   position: absolute;
   left: 0;
   top: 0;
-  padding: 4px 12px;
-  border-radius: 14px;
-  background: rgba(255, 255, 255, 0.12);
-  font-size: 14px;
+  padding: 3px 10px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--ink) 14%, transparent);
+  font-size: 12.5px;
   font-weight: 650;
   white-space: nowrap;
 }
@@ -206,208 +386,214 @@
 
 .hm-apart {
   position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  text-align: center;
+  right: 20px;
+  bottom: 4px;
   color: var(--hot);
-  font-size: 22px;
+  font-size: 17px;
   font-weight: 800;
 }
 
-.hm-copy {
-  margin-top: auto;
-  padding-top: 40px;
-  max-width: 760px;
+.hm-flash {
+  position: absolute;
+  left: 50%;
+  top: 6px;
+  padding: 8px 22px;
+  border-radius: 26px;
+  background: var(--hot);
+  color: var(--night);
+  font-size: 26px;
+  font-weight: 900;
+  letter-spacing: -0.04em;
+  white-space: nowrap;
+  opacity: 0;
+  transform: translateX(-50%) scale(0.8);
+  pointer-events: none;
 }
 
-.hm-empty .hm-copy {
-  margin: auto 0;
-  max-width: 900px;
+.hm-flash.hm-go {
+  animation: hm-flash 1.8s var(--ease) both;
+}
+
+@keyframes hm-flash {
+  0% {
+    opacity: 0;
+    transform: translateX(-50%) scale(0.8);
+  }
+
+  12% {
+    opacity: 1;
+    transform: translateX(-50%) scale(1.06);
+  }
+
+  22%,
+  78% {
+    opacity: 1;
+    transform: translateX(-50%) scale(1);
+  }
+
+  100% {
+    opacity: 0;
+    transform: translateX(-50%) scale(0.96);
+  }
 }
 
 .hm-lead {
-  margin: 0 0 14px;
+  min-height: 1.4em;
+  margin: 8px 0 2px;
   color: var(--hot);
-  font-size: clamp(22px, 2.4vw, 34px);
-  font-weight: 800;
-  letter-spacing: -0.03em;
+  font-size: 15px;
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
 }
 
-.hm-hero h1 {
-  font-size: clamp(52px, 8.2vw, 118px);
+.hm-lead.hm-behind-now {
+  color: color-mix(in srgb, var(--ink) 80%, transparent);
+}
+
+.hm-versus h1,
+.hm-first h1 {
+  font-size: clamp(28px, 2.9vw, 42px);
+  font-weight: 900;
+  line-height: 1.15;
 }
 
 .hm-say {
-  max-width: 30em;
-  margin: 26px 0 34px;
+  margin: 6px 0 0;
   color: var(--mist);
-  font-size: clamp(17px, 1.5vw, 21px);
+  font-size: 14px;
 }
 
-.hm-stats {
+.hm-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 12px;
+}
+
+.hm-stat-diff {
+  color: var(--hot);
+  font-size: 56px;
+  font-weight: 900;
+  line-height: 1;
+}
+
+/* Home: the month, the days on this course, and the way into a battle. */
+.hm-month,
+.hm-days,
+.hm-invite {
+  grid-column: span 4;
+  min-height: 292px;
+}
+
+.hm-mid {
+  margin: 8px 0 2px;
+  font-size: 46px;
+  font-weight: 900;
+  line-height: 1;
+}
+
+.hm-weeks {
+  position: absolute;
+  left: 24px;
+  right: 24px;
+  bottom: 20px;
   display: grid;
   grid-template-columns: repeat(4, 1fr);
-  margin: 44px var(--pad) 44px;
-  border-top: 1px solid rgba(255, 255, 255, 0.16);
+  height: 118px;
 }
 
-.hm-stats div {
-  padding-top: 20px;
+.hm-weeks div {
+  display: grid;
+  grid-template-rows: 1fr auto;
+  justify-items: center;
+  align-items: end;
+  gap: 8px;
 }
 
-.hm-stats div + div {
-  padding-left: 28px;
-  border-left: 1px solid rgba(255, 255, 255, 0.16);
+.hm-weeks i {
+  width: 30px;
+  border-radius: 8px;
+  background: var(--bar);
+  transform-origin: bottom;
+  animation: hm-rise 0.8s var(--ease) both;
 }
 
-.hm-stats dd {
-  margin: 0;
-  font-size: clamp(30px, 4vw, 58px);
-  font-weight: 800;
-  line-height: 1;
-  letter-spacing: -0.02em;
-  white-space: nowrap;
+.hm-weeks i.hm-this {
+  background: var(--hot);
 }
 
-.hm-stats dt {
-  margin-top: 8px;
+@keyframes hm-rise {
+  from {
+    transform: scaleY(0);
+  }
+}
+
+.hm-weeks small {
   color: var(--mist);
-  font-size: 15px;
+  font-size: 12px;
 }
 
-.hm-stat-diff dd {
-  color: var(--hot);
+.hm-days ol {
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
 }
 
-/* 2 and 3. Where the gap opened, and the days. White, with rules instead of boxes. */
-.home .hm-white {
-  background: #fff;
-  color: var(--night);
-  padding: clamp(48px, 7vh, 72px) 0;
+.hm-day {
+  display: grid;
+  grid-template-columns: 84px 1fr 62px auto auto;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 0;
+  border-top: 1px solid var(--rule);
 }
 
-.hm-white header {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-end;
-  gap: 24px;
-  margin-bottom: clamp(24px, 5vh, 56px);
+.hm-day b {
+  font-size: 15.5px;
+  font-weight: 750;
 }
 
-.hm-white header p {
-  margin: 0 0 12px;
-  color: #6d6d75;
-  font-size: 19px;
+.hm-bar > span {
+  display: block;
+  height: 8px;
+  border-radius: 4px;
+  background: var(--bar);
+  transform-origin: left;
+  animation: hm-grow 0.9s var(--ease) both;
+}
+
+@keyframes hm-grow {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+.hm-time {
+  font-size: 16px;
+  font-weight: 750;
   text-align: right;
 }
 
-.hm-gap svg {
-  display: block;
-  width: 100%;
-  height: auto;
-  overflow: visible;
+.hm-new b,
+.hm-new .hm-time {
+  color: var(--hot);
 }
 
-.hm-grid {
-  stroke: rgba(8, 8, 10, 0.12);
+.hm-new .hm-bar > span {
+  background: var(--hot);
 }
 
-.hm-km {
-  fill: #6d6d75;
-  font-size: 15px;
-  font-weight: 700;
-}
-
-.hm-ahead {
-  fill: var(--hot);
-}
-
-.hm-behind {
-  fill: #e3e3e8;
-}
-
-.hm-level {
-  stroke: var(--night);
-  stroke-width: 2;
-}
-
-.hm-line {
-  fill: none;
-  stroke: var(--night);
-  stroke-width: 4;
-  stroke-linejoin: round;
-  stroke-linecap: round;
-}
-
-.hm-cross {
-  fill: #fff;
-  stroke: var(--night);
-  stroke-width: 4;
-}
-
-.hm-stem {
-  stroke: var(--night);
-  stroke-width: 2;
-}
-
-.hm-here {
-  fill: var(--night);
-  font-size: 44px;
-  font-weight: 900;
-  letter-spacing: -0.04em;
-}
-
-.hm-where {
-  fill: var(--hot);
-  font-size: 22px;
-  font-weight: 800;
-}
-
-.hm-splits {
-  display: grid;
-  margin-top: clamp(24px, 5vh, 56px);
-}
-
-.hm-split {
-  min-width: 0;
-  padding: 18px 12px 0 22px;
-  border-left: 1.5px solid var(--night);
-}
-
-.hm-k {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px 10px;
-  color: #6d6d75;
-  font-size: 15px;
-  font-weight: 600;
-}
-
-.hm-split b {
-  display: block;
-  margin-top: 6px;
-  font-size: clamp(28px, 3.8vw, 54px);
-  font-weight: 800;
-  line-height: 1.05;
-  letter-spacing: -0.02em;
-}
-
-.hm-o {
-  color: #6d6d75;
-  font-size: clamp(15px, 1.4vw, 20px);
-  font-weight: 500;
+.hm-base .hm-bar > span {
+  background: var(--ink);
 }
 
 .hm-chip {
   display: inline-flex;
-  align-items: center;
-  padding: 3px 10px;
-  border-radius: 12px;
-  background: #ececf0;
-  color: #6d6d75;
-  font-size: 13px;
+  padding: 3px 9px;
+  border-radius: 11px;
+  background: color-mix(in srgb, var(--ink) 10%, transparent);
+  color: color-mix(in srgb, var(--ink) 84%, transparent);
+  font-size: 12px;
   font-weight: 700;
   white-space: nowrap;
 }
@@ -418,192 +604,596 @@
 }
 
 .hm-chip.hm-ink {
-  background: var(--night);
-  color: #fff;
+  background: var(--ink);
+  color: var(--night);
 }
 
 button.hm-chip {
+  min-height: 32px;
+  padding: 0 12px;
+  align-items: center;
   background: none;
-  color: var(--night);
-  box-shadow: inset 0 0 0 1.5px var(--night);
+  color: var(--ink);
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--ink) 45%, transparent);
   cursor: pointer;
 }
 
-.hm-days ol {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  border-bottom: 1.5px solid var(--night);
+/* Always in its place, so showing it moves nothing; seen when the row is pointed at or holds the focus. */
+.hm-forget {
+  opacity: 0;
+  transition: opacity 0.15s;
 }
 
-.hm-day {
-  display: grid;
-  grid-template-columns:
-    30px minmax(150px, 280px) 1fr auto minmax(120px, 190px)
-    auto;
-  align-items: center;
-  gap: clamp(12px, 2vw, 24px);
-  min-height: 104px;
-  border-top: 1.5px solid var(--night);
-}
-
-.hm-day i {
-  width: 30px;
-  height: 30px;
-  border-radius: 50%;
-  border: 2.5px solid #b9b9c0;
-}
-
-.hm-day.hm-new i {
-  border-color: var(--hot);
-  background: var(--hot);
-}
-
-.hm-day.hm-base i {
-  border-color: var(--night);
-  background: var(--night);
-}
-
-.hm-day b {
-  font-size: clamp(24px, 2.7vw, 38px);
-  font-weight: 850;
-  letter-spacing: -0.05em;
-}
-
-.hm-bar > span {
-  display: block;
-  height: 10px;
-  border-radius: 5px;
-  background: #c9c9d0;
-}
-
-.hm-new .hm-bar > span {
-  background: var(--hot);
-}
-
-.hm-base .hm-bar > span {
-  background: var(--night);
-}
-
-.hm-bar small {
-  display: block;
-  margin-top: 8px;
-  color: #6d6d75;
-  font-size: 15px;
-}
-
-.hm-time {
-  font-size: clamp(30px, 3.5vw, 50px);
-  font-weight: 800;
-  text-align: right;
-  letter-spacing: -0.02em;
-}
-
-.hm-new .hm-time {
-  color: var(--hot);
+.hm-day:hover .hm-forget,
+.hm-forget:focus-visible {
+  opacity: 1;
 }
 
 .hm-forget,
 .hm-pick {
-  color: #6d6d75;
-  font-size: 14px;
+  min-height: 32px;
+  white-space: nowrap;
+  color: var(--mist);
+  font-size: 12.5px;
   text-decoration: underline;
   text-underline-offset: 3px;
+  cursor: pointer;
 }
 
 .hm-more {
-  margin: 22px 0 0;
-  color: #6d6d75;
-  font-size: 17px;
+  margin: 10px 0 0;
+  color: var(--mist);
+  font-size: 12.5px;
 }
 
-.hm-pick {
-  margin-left: 8px;
-  font-size: 17px;
-  color: var(--night);
-}
-
-/* 4. The way into a battle: the whole screen in the one colour. */
-.home .hm-invite {
+.hm-invite {
   background: var(--hot);
   color: var(--night);
-  padding-top: clamp(56px, 9vh, 96px);
 }
 
-.hm-invite h2 {
-  font-size: clamp(52px, 8.8vw, 128px);
+.hm-invite .hm-k {
+  color: var(--night);
 }
 
-.hm-invite p {
-  max-width: 28em;
-  margin: 26px 0 30px;
-  font-size: clamp(18px, 1.6vw, 23px);
-  font-weight: 600;
+.hm-invite > b {
+  display: block;
+  margin-top: 6px;
+  font-size: 30px;
+  font-weight: 900;
+  letter-spacing: -0.05em;
+  line-height: 1.1;
 }
 
 .hm-track {
   position: absolute;
   left: 0;
   right: 0;
-  bottom: 6%;
-  height: 27vw;
-  background: url('/art/minis.png') 50% 0 / 130% auto no-repeat;
+  bottom: 62px;
+  aspect-ratio: 3750 / 780;
+  background: url('/art/minis.png') center / 118% auto no-repeat;
+  /* A few steps to say what the card is, then it stands still: this is not the game. */
+  animation: hm-jog 0.5s ease-in-out 6 alternate;
 }
 
-@media (max-width: 820px) {
-  .hm-stage {
+@keyframes hm-jog {
+  to {
+    transform: translateY(-5px);
+  }
+}
+
+.hm-invite .hm-pill {
+  position: absolute;
+  left: 24px;
+  bottom: 18px;
+}
+
+.hm-first {
+  grid-column: span 8;
+  display: grid;
+  align-content: center;
+  justify-items: start;
+  gap: 14px;
+  min-height: 420px;
+  padding: 44px;
+}
+
+.hm-first h1 {
+  font-size: clamp(40px, 5vw, 72px);
+  font-weight: 900;
+}
+
+.hm-first .hm-say {
+  max-width: 26em;
+  font-size: 17px;
+}
+
+.hm-home > .hm-first,
+.hm-home > .hm-invite {
+  display: inline-grid;
+  vertical-align: top;
+  width: calc(66% - 10px);
+}
+
+.hm-home > .hm-invite {
+  display: inline-block;
+  width: calc(34% - 10px);
+  min-height: 420px;
+  margin-left: 12px;
+}
+
+/* One run: the map first, as an app's activity screen has it, with the bar that plays it. */
+.hm-mapcard {
+  /* The map stays in sight while the numbers beside it scroll. */
+  position: sticky;
+  top: 0;
+  align-self: start;
+  grid-column: span 6;
+  height: calc(100svh - 132px);
+  min-height: 420px;
+  padding: 0;
+}
+
+.hm-mapbox {
+  position: absolute;
+  inset: 0;
+}
+
+.hm-legend {
+  position: absolute;
+  left: 16px;
+  top: 16px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 220px;
+  padding: 8px 14px;
+  border-radius: 20px;
+  background: color-mix(in srgb, var(--page) 86%, transparent);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.hm-legend i {
+  flex: 1;
+  height: 6px;
+  border-radius: 3px;
+  background: linear-gradient(90deg, #ffc7b8, #ff2a05);
+}
+
+.hm-dot {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #8a8a93;
+  border: 3.5px solid #fff;
+  box-shadow: 0 1px 5px rgba(0, 0, 0, 0.35);
+}
+
+.hm-dot.hm-mine {
+  width: 26px;
+  height: 26px;
+  background: var(--hot);
+  box-shadow:
+    0 0 0 10px color-mix(in srgb, var(--today) 22%, transparent),
+    0 1px 5px rgba(0, 0, 0, 0.35);
+}
+
+.hm-player {
+  position: absolute;
+  left: 16px;
+  right: 16px;
+  /* Above the map's credits, which must stay readable. */
+  bottom: 58px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  height: 64px;
+  padding: 0 18px 0 10px;
+  border-radius: 32px;
+  background: color-mix(in srgb, var(--page) 88%, transparent);
+  backdrop-filter: blur(14px);
+  font-variant-numeric: tabular-nums;
+}
+
+.hm-play {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: var(--hot);
+  color: var(--night);
+  cursor: pointer;
+  transition: transform 0.16s var(--ease);
+}
+
+.hm-play:active {
+  transform: scale(0.94);
+}
+
+.hm-clock {
+  flex: none;
+  min-width: 3.2em;
+  font-size: 22px;
+  font-weight: 800;
+}
+
+.hm-scrub {
+  position: relative;
+  flex: 1;
+  height: 44px;
+  cursor: ew-resize;
+  touch-action: none;
+}
+
+.hm-scrub::before,
+.hm-fill {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 20px;
+  height: 4px;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--ink) 22%, transparent);
+}
+
+.hm-fill {
+  background: var(--ink);
+  transform-origin: left;
+  transform: scaleX(0);
+}
+
+.hm-tick {
+  position: absolute;
+  top: 14px;
+  width: 3px;
+  height: 16px;
+  margin-left: -1.5px;
+  border-radius: 2px;
+  background: var(--hot);
+}
+
+.hm-knob {
+  position: absolute;
+  top: 13px;
+  width: 18px;
+  height: 18px;
+  margin-left: -9px;
+  border-radius: 50%;
+  background: var(--ink);
+}
+
+.hm-at {
+  display: none;
+}
+
+.hm-now {
+  flex: none;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.hm-speed {
+  flex: none;
+  height: 40px;
+  padding: 0 14px;
+  border-radius: 20px;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 30%, transparent);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.hm-col {
+  grid-column: span 6;
+  display: grid;
+  gap: 16px;
+  align-content: start;
+}
+
+.hm-stagecard {
+  display: flex;
+  height: 236px;
+  padding: 0;
+  background: radial-gradient(
+    90% 90% at 50% 30%,
+    color-mix(in srgb, var(--ink) 9%, var(--card)) 0%,
+    var(--card) 70%
+  );
+}
+
+.hm-stagecard .hm-slot {
+  margin: 0;
+}
+
+.hm-tiles {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 16px;
+}
+
+.hm-tiles .hm-card {
+  padding: 16px 18px;
+  border-radius: 22px;
+}
+
+.hm-tiles b {
+  display: block;
+  margin-top: 8px;
+  font-size: clamp(18px, 1.5vw, 24px);
+  font-weight: 850;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.hm-hot b {
+  color: var(--hot);
+}
+
+.hm-split {
+  display: grid;
+  grid-template-columns: 110px 1fr 70px 84px;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 0;
+  border-radius: 10px;
+  font-weight: 700;
+  transition: background-color 0.25s;
+}
+
+.hm-split:first-of-type {
+  margin-top: 6px;
+}
+
+.hm-split.hm-on {
+  margin: 0 -10px;
+  padding: 8px 10px;
+  background: var(--hover);
+}
+
+.hm-split i {
+  height: 14px;
+  border-radius: 7px;
+  background: var(--bar);
+  transform-origin: left;
+  animation: hm-grow 0.9s var(--ease) both;
+}
+
+.hm-split.hm-fast i {
+  background: var(--hot);
+}
+
+.hm-split b {
+  font-size: 16px;
+  text-align: right;
+}
+
+.hm-split em {
+  color: var(--mist);
+  font-size: 12.5px;
+  font-style: normal;
+  text-align: right;
+}
+
+.hm-split.hm-fast em {
+  color: var(--hot);
+}
+
+.hm-plot {
+  position: relative;
+  margin-top: 10px;
+  cursor: ew-resize;
+  touch-action: pan-y;
+}
+
+.hm-gap svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 150px;
+  overflow: visible;
+}
+
+.hm-rule {
+  stroke: color-mix(in srgb, var(--ink) 12%, transparent);
+}
+
+.hm-km {
+  fill: var(--mist);
+  font-size: 26px;
+  font-weight: 700;
+}
+
+.hm-ahead {
+  fill: var(--hot);
+}
+
+.hm-behind {
+  fill: var(--bar);
+}
+
+.hm-level,
+.hm-stem {
+  stroke: var(--ink);
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+}
+
+.hm-line {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 2.5;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.hm-cross {
+  fill: var(--card);
+  stroke: var(--ink);
+  stroke-width: 5;
+}
+
+.hm-here {
+  fill: var(--ink);
+  font-size: 50px;
+  font-weight: 900;
+  letter-spacing: -0.04em;
+}
+
+.hm-end {
+  fill: var(--ink);
+  font-family: 'Archivo', 'Pretendard Variable', sans-serif;
+  font-size: 34px;
+  font-weight: 800;
+}
+
+.hm-where {
+  fill: var(--hot);
+  font-size: 30px;
+  font-weight: 800;
+}
+
+.hm-veil {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  background: color-mix(in srgb, var(--card) 74%, transparent);
+  pointer-events: none;
+}
+
+.hm-cut {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--ink);
+  pointer-events: none;
+}
+
+/* My twin: which record's it is. */
+.hm-whose {
+  display: flex;
+  flex-wrap: wrap;
+  /* Under the title of the twin screen, in the row that screen keeps for it. */
+  grid-area: whose;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.hm-whose button {
+  display: grid;
+  justify-items: start;
+  min-width: 112px;
+  padding: 10px 16px;
+  border-radius: 16px;
+  box-shadow: inset 0 0 0 1.5px var(--rule);
+  color: var(--mist);
+  font-size: 13px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background-color 0.15s,
+    color 0.15s;
+}
+
+.hm-whose b {
+  color: var(--ink);
+  font-size: 15.5px;
+  font-weight: 750;
+}
+
+.hm-whose [aria-pressed='true'] {
+  background: var(--ink);
+  box-shadow: none;
+  color: color-mix(in srgb, var(--page) 64%, transparent);
+}
+
+.hm-whose [aria-pressed='true'] b {
+  color: var(--night);
+}
+
+/* The empty home: two ways in, and where a file comes from. */
+.hm-ways {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.hm-howto {
+  max-width: 34em;
+  margin: 0;
+  color: var(--mist);
+  font-size: 14px;
+}
+
+/* A narrow window: the rail goes back to where an app has it, at the bottom. */
+@media (max-width: 1000px) {
+  .home {
+    grid-template-columns: 1fr;
+    grid-template-rows: minmax(0, 1fr) auto;
+  }
+
+  .hm-rail {
+    grid-row: 2;
+    flex-direction: row;
+    justify-content: space-around;
+    padding: 8px 10px;
+    border-right: 0;
+    border-top: 1px solid var(--rule);
+  }
+
+  .hm-logo,
+  .hm-add-name {
+    display: none;
+  }
+
+  .hm-add {
+    margin: 0;
+    width: 52px;
+    height: 52px;
+  }
+
+  .hm-main {
+    padding: 18px 14px;
+  }
+
+  .hm-grid > *,
+  .hm-col {
+    grid-column: 1 / -1;
+  }
+
+  .hm-mapcard {
     position: relative;
-    left: 0;
-    top: 0;
-    height: 44vh;
-    order: 1;
+    height: 62vh;
   }
 
-  .hm-copy {
-    order: 2;
-    margin-top: 0;
-  }
-
-  .hm-stats {
-    order: 3;
+  .hm-tiles {
     grid-template-columns: 1fr 1fr;
-    gap: 18px 0;
   }
 
-  .hm-stats div:nth-child(3) {
-    padding-left: 0;
-    border-left: 0;
-  }
-
-  .hm-white header {
+  .hm-home > .hm-first,
+  .hm-home > .hm-invite {
     display: block;
-  }
-
-  .hm-white header p {
-    text-align: left;
-    margin-top: 12px;
-  }
-
-  .hm-splits {
-    grid-template-columns: 1fr 1fr !important;
-    gap: 22px 0;
-  }
-
-  .hm-day {
-    grid-template-columns: 24px 1fr auto;
-    padding: 14px 0;
-  }
-
-  .hm-day .hm-bar {
-    grid-column: 2 / 4;
-  }
-
-  .hm-track {
-    height: 40vw;
+    width: auto;
+    margin: 0 0 16px;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .hm-view,
+  .hm-weeks i,
+  .hm-bar > span,
+  .hm-split i,
+  .hm-track,
+  .hm-flash.hm-go {
+    animation: none;
+  }
+
   .hm-pill,
   .hm-stage {
     transition: none;

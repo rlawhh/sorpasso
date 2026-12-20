@@ -1,8 +1,10 @@
 import '../upload/upload.css';
 import './lineup.css';
 import {
+  formatDay,
   formatDuration,
   readRecordFiles,
+  type UploadedRecord,
   type UploadProblem,
 } from '../upload/records';
 import {
@@ -19,14 +21,16 @@ import {
 import type { ReceivedTwin } from '../../store/runStorage';
 import { trackRun } from '../course/run';
 import {
+  cleanName,
   defaultName,
   lookOf,
   MAX_ENTRANTS,
   type Entrant,
 } from './battleScreen';
+import { showCast } from './podiumStage';
 
 const HINT =
-  '한 사람에 기록 파일(GPX나 FIT)이나 받은 분신 파일 하나씩, 네 명까지 올려요. 내 기록을 먼저 올려 주세요. 코스가 달라도 출발부터 같은 거리끼리 겨뤄요.';
+  '기록 파일이나 받은 분신 파일을 한 사람에 하나씩, 네 명까지 올려요. 첫 번째로 올린 기록이 나예요.';
 const FULL_MESSAGE = '네 명까지만 함께 달릴 수 있어요.';
 const NOTHING_TO_RACE = '움직인 거리가 없는 기록은 겨룰 수 없어요. 빼 주세요.';
 const ALREADY_IN = '이미 넣은 분신이에요.';
@@ -42,6 +46,8 @@ export interface TwinStore {
   listReceivedTwins(): Promise<ReceivedTwin[]>;
   saveReceivedTwin(json: string, displayName?: string): Promise<ReceivedTwin>;
   deleteReceivedTwin(id: string): Promise<unknown>;
+  /** My own records, where the store keeps them too: offered in the line-up, so no file has to be found again. */
+  listRuns?(): Promise<UploadedRecord[]>;
 }
 
 /** Two twins are the same one when everything in their files is. */
@@ -73,20 +79,25 @@ export function createLineupPanel({
   panel.innerHTML = `
     ${backTo ? `<button type="button" class="lu-back btn-plain btn-back">${backTo}</button>` : ''}
     <header class="up-head">
-      <h1>누구와 달릴까요?</h1>
+      <h1>대결</h1>
       <p class="up-hint">${HINT}</p>
       <button type="button" class="up-add btn-plain">기록 파일 올리기</button>
       <input type="file" multiple accept=".gpx,.fit,.zip,.json" hidden />
     </header>
     <ul class="up-problems" aria-live="polite"></ul>
+    <div class="lu-stage" aria-hidden="true"><p>선수를 기다리는 중이에요</p></div>
     <ol class="up-list lu-list"></ol>
-    <section class="lu-kept" hidden>
+    <section class="lu-mine lu-shelf" hidden>
+      <h2>내 기록에서 넣기</h2>
+      <ul></ul>
+    </section>
+    <section class="lu-kept lu-shelf" hidden>
       <h2>받아 둔 분신</h2>
       <ul></ul>
     </section>
     <p class="up-note">${
       storage
-        ? '기록 파일은 이 브라우저 안에서만 읽어요. 친구에게 받은 분신은 이 브라우저에 저장해 두고, 지우기를 누르면 사라져요.'
+        ? '기록 파일은 이 브라우저 안에서만 읽어요. 친구에게 받은 분신 파일만 이 브라우저에 저장해 둬요.'
         : '기록은 이 브라우저 안에서만 읽어요. 새로고침하면 사라져요.'
     }</p>
     <footer class="up-foot">
@@ -100,8 +111,41 @@ export function createLineupPanel({
   const list = find('.lu-list');
 
   let entrants: Entrant[] = [];
+  // The waiting room: everyone entered stands there as they will run, under their name.
+  const room = find('.lu-stage');
+  let tags: HTMLElement[] = [];
+  const waiting = showCast(
+    room,
+    () => ({
+      looks: entrants.map((entrant, lane) => lookOf(entrant, lane)),
+      places: entrants.map(() => 0),
+      inRow: true,
+    }),
+    (spots) =>
+      spots.forEach(({ x, head }, lane) => {
+        if (tags[lane])
+          tags[lane].style.transform =
+            `translate(${x}px, ${head}px) translate(-50%, -130%)`;
+      }),
+  );
+  function fillRoom(): void {
+    for (const tag of tags) tag.remove();
+    tags = entrants.map(({ name }, lane) => {
+      const tag = document.createElement('span');
+      tag.className = lane ? 'bt-tag' : 'bt-tag bt-mine';
+      tag.textContent = cleanName(name, lane);
+      return tag;
+    });
+    room.append(...tags);
+    room.classList.toggle('lu-some', entrants.length > 0);
+    waiting.refresh();
+  }
   /** Friends' twins in the browser's store. */
   let kept: ReceivedTwin[] = [];
+  /** My own records in the browser's store, newest first. */
+  let mine: UploadedRecord[] = [];
+  const inLineupRecord = ({ id }: UploadedRecord) =>
+    entrants.some((entrant) => 'record' in entrant && entrant.record.id === id);
   const inLineup = (twin: TwinFile) =>
     entrants.some(
       (entrant) => 'twin' in entrant && sameTwin(entrant.twin, twin),
@@ -192,11 +236,42 @@ export function createLineupPanel({
   async function restore(store: TwinStore): Promise<void> {
     try {
       kept = await store.listReceivedTwins();
+      mine = [...((await store.listRuns?.()) ?? [])].sort(
+        (a, b) => b.startMs - a.startMs,
+      );
     } catch (error) {
       console.error(error);
       showProblems([{ fileName: '저장소', message: NOT_RESTORED }]);
     }
     show();
+  }
+
+  /** One of my own records that is not in the line-up yet. */
+  function mineLine(record: UploadedRecord): HTMLElement {
+    const { metres, seconds } = runTotals(record);
+    const line = document.createElement('li');
+    const day = document.createElement('b');
+    day.textContent = formatDay(record.startMs);
+    const facts = document.createElement('span');
+    facts.textContent = `${formatKm(metres)} · ${formatDuration(seconds * 1000)}`;
+    const join = document.createElement('button');
+    join.type = 'button';
+    join.className = 'lu-join btn-plain';
+    join.textContent = '넣기';
+    join.setAttribute('aria-label', `${day.textContent} 기록 넣기`);
+    join.addEventListener('click', () =>
+      // In turn with the uploads, as the kept twins are.
+      run(async () => {
+        if (entrants.length >= MAX_ENTRANTS) {
+          showProblems([{ fileName: day.textContent!, message: FULL_MESSAGE }]);
+          return;
+        }
+        if (!inLineupRecord(record)) entrants.push({ name: '', record });
+        show();
+      }),
+    );
+    line.append(day, facts, join);
+    return line;
   }
 
   /** One kept twin that is not in the line-up: put it in, or throw it away. */
@@ -292,11 +367,20 @@ export function createLineupPanel({
                 });
               }
             },
+            // The name over the head follows the typing.
+            () => {
+              if (tags[lane])
+                tags[lane].textContent = cleanName(entrant.name, lane);
+            },
           ),
         ),
       );
     }
+    fillRoom();
     const offered = kept.filter(({ file }) => !inLineup(file));
+    const own = mine.filter((record) => !inLineupRecord(record));
+    find('.lu-mine').hidden = own.length === 0;
+    find('.lu-mine ul').replaceChildren(...own.map(mineLine));
     find('.lu-kept').hidden = offered.length === 0;
     find('.lu-kept ul').replaceChildren(...offered.map(keptLine));
     // A battle goes over the distance everyone has; with someone who never moved there is none.
@@ -363,6 +447,7 @@ function row(
   lane: number,
   leave: () => void,
   named: () => void,
+  renamed: () => void,
 ): HTMLElement {
   const { metres, seconds, pace } = totalsOf(entrant);
   const line = document.createElement('li');
@@ -380,7 +465,10 @@ function row(
   name.placeholder = defaultName(lane);
   name.autocomplete = 'off';
   name.setAttribute('aria-label', `${lane + 1}번 레인 이름`);
-  name.addEventListener('input', () => (entrant.name = name.value));
+  name.addEventListener('input', () => {
+    entrant.name = name.value;
+    renamed();
+  });
   name.addEventListener('change', named);
   const file = document.createElement('small');
   file.textContent =

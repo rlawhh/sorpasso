@@ -1,3 +1,4 @@
+import { readLook } from './looks';
 import type { KenneyCharacter } from '../../outfit/kenneyOutfit';
 import type { TwinFile } from '../../parse/twinFile';
 import type { MiniLook } from '../../twin/miniRunner';
@@ -28,8 +29,14 @@ export const entrantRun = (entrant: Entrant): Run =>
 
 /** Who stands in an entrant's lane: a twin as its file says, anyone else in the colour of the lane. */
 export function lookOf(entrant: Entrant, lane: number): MiniLook {
+  // My own record runs as the twin I picked for it, when I did.
   if (!('twin' in entrant))
-    return { character: CAST[lane], shirt: SHIRTS[lane] };
+    return (
+      readLook(entrant.record.id) ?? {
+        character: CAST[lane],
+        shirt: SHIRTS[lane],
+      }
+    );
   const { characterId, outfit, accessory } = entrant.twin;
   return {
     character: characterId,
@@ -75,8 +82,10 @@ export function ranks(score: readonly (number | null)[]): number[] {
 
 /** How far behind, as it is shown: whole numbers, but tenths under a second so that "2등 · 0초 뒤" never appears. */
 export function behindText(behind: number, inSeconds: boolean): string {
-  if (!inSeconds)
+  if (!inSeconds) {
+    if (behind >= 1000) return `${(behind / 1000).toFixed(1)} km 뒤`;
     return behind < 0.5 ? '바로 뒤' : `${Math.round(behind)} m 뒤`;
+  }
   return `${behind < 1 ? behind.toFixed(1) : Math.round(behind)}초 뒤`;
 }
 

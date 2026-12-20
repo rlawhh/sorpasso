@@ -1,14 +1,21 @@
 /*
- * One look for every screen: black on white (white on black in a battle) and one colour. Colour is kept for what it
- * means: --today is the newest run. Everything else has none.
+ * One look for every screen, and one place for its colours: a light ground, as bright as the map that most screens
+ * carry, cards in white, type in near-black and one colour. Colour is kept for what it means: --today is the newest
+ * run. Only the battle, which is a game, brings colours of its own (battle.css).
  */
 :root {
-  --ground: #fff;
-  --ink: #08080a;
-  --sub: #6d6d75;
-  --line: #dcdce2;
-  --hover: #f1f1f4;
-  --today: #ff4d2e;
+  --ground: #f3f2ee;
+  --ink: #17171a;
+  --sub: #6c6c74;
+  --line: rgba(23, 23, 26, 0.12);
+  --hover: rgba(23, 23, 26, 0.05);
+  /* Deep enough to be read as small text on white and on the ground (5.1:1 and 4.6:1), and under light text. */
+  --today: #c93a06;
+  /* What a card stands on the ground with, and the grey of a bar that is not the one meant. */
+  --card: #fff;
+  --bar: #dedcd5;
+  /* The page's own ground, also where a panel has a ground of its own. */
+  --page: var(--ground);
   --ease: cubic-bezier(0.23, 1, 0.32, 1);
   font:
     400 16px/1.5 'Pretendard Variable',
@@ -69,19 +76,21 @@ button:disabled {
 }
 
 ::selection {
-  background: #ffc7b8;
+  background: var(--today);
+  color: var(--page);
 }
 
 /* The one main action of a screen. */
 .btn-main {
-  min-height: 52px;
-  padding: 0 26px;
-  border-radius: 28px;
+  min-height: 48px;
+  padding: 0 24px;
+  border-radius: 24px;
   background: var(--ink);
   color: var(--ground);
   font-weight: 700;
   transition:
     transform 0.16s var(--ease),
+    opacity 0.15s,
     background-color 0.15s;
 }
 
@@ -90,19 +99,20 @@ button:disabled {
 }
 
 .btn-main:disabled {
-  background: #d2d7d7;
-  color: #596367;
+  background: color-mix(in srgb, var(--ink) 14%, transparent);
+  color: var(--sub);
 }
 
 /* The second of two choices: the same size as the main one, drawn as an outline. */
 .btn-line {
-  min-height: 52px;
-  padding: 0 26px;
-  border-radius: 28px;
+  min-height: 48px;
+  padding: 0 24px;
+  border-radius: 24px;
   box-shadow: inset 0 0 0 1.5px var(--ink);
   font-weight: 700;
   transition:
     transform 0.16s var(--ease),
+    opacity 0.15s,
     background-color 0.15s;
 }
 
@@ -228,13 +238,9 @@ button:disabled {
   }
 }
 
-/* A battle is a game: its screens (the race and the podium on top of it) are dark. */
-.vs-battle {
-  --ground: #0b0b0e;
-  --ink: #f4f5f7;
-  --sub: #9b9ba3;
-  --line: rgba(255, 255, 255, 0.18);
-  --hover: rgba(255, 255, 255, 0.08);
-  background: var(--ground);
-  color: var(--ink);
+/* A button that asks once more before it throws something away. */
+.is-asking {
+  opacity: 1 !important;
+  color: var(--today) !important;
+  font-weight: 700;
 }

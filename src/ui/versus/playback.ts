@@ -20,8 +20,19 @@ export interface Playback {
   /** Strides made so far; only the part after the point matters for the pose. */
   readonly strides: number;
   readonly atEnd: boolean;
+  /** Running by itself just now (not: standing, or moved by hand). */
+  readonly playing: boolean;
   start(): void;
   stop(): void;
+  /** Stands at this share of the course (0 to 1), not running. */
+  seek(share: number): void;
+}
+
+export interface PlaybackOptions {
+  /** Seconds the whole course takes, when it isn't the usual quick look. */
+  seconds?: number;
+  /** It ran to the end by itself (not: was put there by hand). */
+  onEnd?: () => void;
 }
 
 /** Runs along the course by itself (the button) or by hand (the graph). It opens at the finish, where the result is. */
@@ -30,6 +41,7 @@ export function createPlayback(
   plot: HTMLElement,
   total: number,
   onMove: () => void,
+  { seconds: whole = PLAY_SECONDS, onEnd }: PlaybackOptions = {},
 ): Playback {
   let metres = total;
   let strides = 0;
@@ -52,10 +64,11 @@ export function createPlayback(
     const seconds = Math.min(Math.max(now - last, 0) / 1000, LONGEST_FRAME_S);
     last = now;
     strides += seconds * STRIDES_PER_SECOND;
-    metres = Math.min(metres + (total / PLAY_SECONDS) * seconds, total);
+    metres = Math.min(metres + (total / whole) * seconds, total);
     if (metres >= total) stop();
     else frame = requestAnimationFrame(tick);
     onMove();
+    if (metres >= total) onEnd?.();
   }
   function start(): void {
     if (playing) return;
@@ -71,17 +84,15 @@ export function createPlayback(
     showButton();
   }
 
+  function seek(share: number): void {
+    stop();
+    strides += (share * total - metres) / METRES_PER_DRAGGED_STRIDE;
+    metres = share * total;
+    showButton();
+    onMove();
+  }
   button.addEventListener('click', () => (playing ? stop() : start()));
-  slideAlong(plot, {
-    onSlide(share) {
-      stop();
-      strides += (share * total - metres) / METRES_PER_DRAGGED_STRIDE;
-      metres = share * total;
-      showButton();
-      onMove();
-    },
-    now: () => metres / total,
-  });
+  slideAlong(plot, { onSlide: seek, now: () => metres / total });
   showButton();
   return {
     get metres() {
@@ -93,7 +104,11 @@ export function createPlayback(
     get atEnd() {
       return metres >= total;
     },
+    get playing() {
+      return playing;
+    },
     start,
     stop,
+    seek,
   };
 }

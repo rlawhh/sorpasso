@@ -16,6 +16,14 @@ export function openOverlay(
   );
   for (const child of under) child.inert = true;
   root.append(element);
+  // Escape leaves a screen laid over another, by the screen's own way back, so it does what that button does.
+  element.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape') return;
+    const back = element.querySelector<HTMLElement>('.btn-back');
+    if (!back) return;
+    event.stopPropagation();
+    back.click();
+  });
   return () => {
     element.remove();
     for (const child of under) child.inert = false;

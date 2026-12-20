@@ -34,8 +34,12 @@ export async function createPodium(
   canvas: HTMLCanvasElement,
   looks: readonly MiniLook[],
   places: readonly number[],
+  /** Side by side in the order given, not winner-in-the-middle: for people who only stand there, waiting. */
+  inRow = false,
 ): Promise<PodiumStage> {
-  const spots = SPOTS_M.slice(0, looks.length);
+  const spots = inRow
+    ? looks.map((_, k) => k * SPOTS_M[2])
+    : SPOTS_M.slice(0, looks.length);
   const middle = (Math.min(...spots) + Math.max(...spots)) / 2;
   // ponytail: framed once for the shape the picture has when it opens; a phone turned afterwards keeps that framing.
   const wide = Math.max(...spots) - Math.min(...spots) + ROOM_M;
@@ -108,4 +112,73 @@ export async function createPodium(
       studio.close();
     },
   };
+}
+
+/** Who stands in a picture, and how (see createPodium). */
+export interface Cast {
+  looks: readonly MiniLook[];
+  places: readonly number[];
+  inRow?: boolean;
+}
+
+/**
+ * Keeps a picture of some characters in `box` for as long as it is in sight: a hidden one would hold a 3D picture
+ * for nothing. `refresh` draws them anew (someone joined, a colour changed); every change gets a picture of its
+ * own, swapped in when it is ready, so the one before stays until then. `onDraw` hears where everyone stands.
+ */
+export function showCast(
+  box: HTMLElement,
+  cast: () => Cast | null,
+  onDraw?: (spots: ReturnType<PodiumStage['draw']>) => void,
+): { refresh(): void } {
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let shown: { stage: PodiumStage; canvas: HTMLCanvasElement } | null = null;
+  let asked = 0;
+  let frame = 0;
+  let inSight = false;
+  function put(): void {
+    cancelAnimationFrame(frame);
+    shown?.stage.close();
+    shown?.canvas.remove();
+    shown = null;
+    box.classList.remove('vs-ready');
+  }
+  async function dress(): Promise<void> {
+    const mine = ++asked;
+    const who = inSight ? cast() : null;
+    if (!who || who.looks.length === 0) return put();
+    const canvas = document.createElement('canvas');
+    canvas.setAttribute('aria-hidden', 'true');
+    box.prepend(canvas);
+    let stage: PodiumStage;
+    try {
+      stage = await createPodium(canvas, who.looks, who.places, who.inRow);
+    } catch (error) {
+      // Whatever is around the picture does not need it.
+      console.error(error);
+      canvas.remove();
+      return;
+    }
+    if (mine !== asked) {
+      stage.close();
+      canvas.remove();
+      return;
+    }
+    put();
+    shown = { stage, canvas };
+    box.classList.add('vs-ready');
+    const draw = (now: number): void => {
+      // Drawn whether or not anyone asks where they stand.
+      const spots = stage.draw(still ? 0.3 : now / 1000);
+      onDraw?.(spots);
+      if (!still) frame = requestAnimationFrame(draw);
+    };
+    draw(performance.now());
+  }
+  new IntersectionObserver(([{ isIntersecting }]) => {
+    inSight = isIntersecting;
+    void dress();
+  }).observe(box);
+  new ResizeObserver(() => shown?.stage.resize()).observe(box);
+  return { refresh: () => void dress() };
 }

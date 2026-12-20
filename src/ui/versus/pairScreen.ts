@@ -88,12 +88,12 @@ export function openPairScreen(
       <p class="vs-sub"></p>
       ${same ? '' : `<p class="vs-sub">${DIFFERENT_COURSE}</p>`}
     </header>
-    ${same ? '<div class="vs-map" aria-hidden="true"></div>' : ''}
+    ${same ? '<div class="vs-map" aria-hidden="true" inert></div>' : ''}
     <div class="vs-stage">
       <canvas aria-hidden="true"></canvas>
       ${names.map((name) => `<div class="vs-who"><b>${name}</b><span></span></div>`).join('')}
       <div class="vs-gap"><span></span></div>
-      <p class="vs-wait" role="status">분신을 부르는 중이에요</p>
+      <p class="vs-wait" role="status">분신을 불러오는 중이에요</p>
     </div>
     <div class="vs-race">
       <button type="button" class="vs-play"></button>

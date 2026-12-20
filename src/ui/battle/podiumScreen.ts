@@ -66,10 +66,14 @@ export function openPodium(
   root: HTMLElement,
   entrants: readonly Entrant[],
   versus: Versus = raceOf(entrants),
+  /** What can be done next, as buttons under the result: both take the ceremony away first. */
+  next: { again?: () => void; leave?: () => void } = {},
 ): PodiumScreen {
   const result = standingsOf(versus);
   const looks = result.map(({ lane }) => lookOf(entrants[lane], lane));
   const winners = result.filter(({ place }) => place === 1);
+  // The runners' own colours, and the gold and white of a ceremony between them.
+  const festive = [...looks.map(({ shirt }) => shirt), '#ffd43b', '#ffffff'];
 
   const element = document.createElement('section');
   element.className = 'podium-screen';
@@ -92,9 +96,9 @@ export function openPodium(
         { length: CONFETTI },
         (_, k) =>
           // Spread by a fixed rule, not by chance: the same every time, and nothing to seed.
-          `<i style="left:${((k * 37) % 100) + 0.5}%;background:${looks[k % looks.length].shirt};animation-delay:${((k * 53) % 100) / 100}s;animation-duration:${CONFETTI_S - ((k * 29) % 100) / 100}s"></i>`,
+          `<i style="left:${((k * 37) % 100) + 0.5}%;background:${festive[k % festive.length]};animation-delay:${((k * 53) % 100) / 100}s;animation-duration:${CONFETTI_S - ((k * 29) % 100) / 100}s"></i>`,
       ).join('')}</div>
-      <p class="vs-wait" role="status">분신을 부르는 중이에요</p>
+      <p class="vs-wait" role="status">분신을 불러오는 중이에요</p>
     </div>
     <ol class="pd-list">${result
       .map(
@@ -103,12 +107,20 @@ export function openPodium(
           k,
         ) => `<li${place === 1 ? ' class="pd-first"' : ''}>
           <span class="pd-place">${place ? `${place}등` : '순위 없음'}</span>
-          <b><i style="background:${looks[k].shirt}"></i>${name}</b>
+          <b><i style="background:${looks[k].shirt}"></i><span>${name}</span></b>
           <span class="pd-time">${seconds === null ? 'GPS가 끊겨 알 수 없어요' : formatDuration(Math.floor(seconds) * 1000)}</span>
           <span class="pd-behind">${place <= 1 || behind === null ? '' : behindText(behind, true)}</span>
         </li>`,
       )
       .join('')}</ol>
+    ${
+      next.again || next.leave
+        ? `<footer class="pd-actions">
+            ${next.again ? '<button type="button" class="pd-again btn-main">다시 달리기</button>' : ''}
+            ${next.leave ? '<button type="button" class="pd-leave btn-line">참가자 바꾸기</button>' : ''}
+          </footer>`
+        : ''
+    }
   `;
   const find = <T extends HTMLElement>(selector: string) =>
     element.querySelector<T>(selector)!;
@@ -167,6 +179,14 @@ export function openPodium(
     closeOverlay();
   }
   find('.pd-back').addEventListener('click', close);
+  element.querySelector('.pd-again')?.addEventListener('click', () => {
+    close();
+    next.again?.();
+  });
+  element.querySelector('.pd-leave')?.addEventListener('click', () => {
+    close();
+    next.leave?.();
+  });
   find('.pd-back').focus({ preventScroll: true });
   return { element, ready, close };
 }

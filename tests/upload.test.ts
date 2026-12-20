@@ -428,7 +428,13 @@ await test('a record is kept: it is there when the screen opens again, until it 
   const again = createUploadPanel({ storage });
   await whenRead(again);
   equal(again.querySelectorAll('.up-row').length, 1, 'back again');
-  again.querySelector<HTMLButtonElement>('.up-forget')!.click();
+  // Throwing a record away takes two presses: the first only asks.
+  const forget = again.querySelector<HTMLButtonElement>('.up-forget')!;
+  forget.click();
+  await whenRead(again);
+  equal(again.querySelectorAll('.up-row').length, 1, 'one press: still there');
+  equal(forget.textContent, '한 번 더 누르면 지워요', 'it asks once more');
+  forget.click();
   await whenRead(again);
   equal(again.querySelectorAll('.up-row').length, 0, 'gone from the list');
   equal(storage.saved.size, 0, 'and from the store');
@@ -450,6 +456,7 @@ await test('a record that cannot be deleted stays on the list, and the screen sa
   document.body.append(panel);
   await whenRead(panel);
   panel.querySelector<HTMLInputElement>('.up-box')!.click();
+  panel.querySelector<HTMLButtonElement>('.up-forget')!.click();
   panel.querySelector<HTMLButtonElement>('.up-forget')!.click();
   await whenRead(panel);
   equal(panel.querySelectorAll('.up-row').length, 1, 'still listed');

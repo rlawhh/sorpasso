@@ -10,10 +10,10 @@ import {
   type VersusOptions,
   type VersusScreen,
 } from './pairScreen';
-import { createPlayback } from './playback';
+import { createPlayback, type Playback } from './playback';
 import { DIFFERENT_COURSE, splitTable, tableColumns } from './splitTable';
 import type { Runner } from '../../twin/runner';
-import { createTrack, SHIRTS } from './stage';
+import { createTrack, SHIRTS, type Track } from './stage';
 import {
   clockAt,
   finishedBefore,
@@ -58,6 +58,9 @@ export interface RaceMoment {
   whole: { metres: (number | null)[]; seconds: (number | null)[] };
   /** Whose GPS is lost at this moment. */
   lost: boolean[];
+  /** Metres of the course the first runner has behind them, and the whole course. */
+  at: number;
+  total: number;
 }
 
 /** The words of a race screen, and who runs on it. */
@@ -73,6 +76,24 @@ export interface RaceVoice {
   after?: { label: string; open(screen: HTMLElement): void };
   /** The colour of each runner's line and dot, when it isn't the lane's own: the shirt the runner wears. */
   colours?: readonly string[];
+  /** Makes the picture of the runners, when it isn't the plain track. `total` is the course in metres. */
+  track?: (
+    canvas: HTMLCanvasElement,
+    count: number,
+    widest: number,
+    total: number,
+  ) => Promise<Track>;
+  /** Starts the first run its own way: calls `go` when it is time, and returns what calls it off. */
+  launch?: (go: () => void) => () => void;
+  /** The run played to its end by itself. */
+  ended?: () => void;
+  /** Seconds the whole course takes to play. */
+  seconds?: number;
+}
+
+/** A race screen, and the hand on its playing. */
+export interface RaceScreen extends VersusScreen {
+  playback: Playback;
 }
 
 /** By seconds once the finishing times count, by metres before; to the fraction, so only a real tie is one. */
@@ -138,7 +159,7 @@ export function openRace(
   versus: Versus,
   voice: RaceVoice,
   { backTo = '기록 고르기', onClose }: VersusOptions = {},
-): VersusScreen {
+): RaceScreen {
   const { runs, names, total, same } = versus;
   // Null where a run passed without GPS: nothing is drawn or said there.
   const curves = runs.map((_, i) => leadCurve(versus, i, STEPS));
@@ -170,11 +191,11 @@ export function openRace(
       ${same ? '' : `<p class="vs-sub">${DIFFERENT_COURSE}</p>`}
       ${voice.after ? `<button type="button" class="vs-after btn-line">${voice.after.label}</button>` : ''}
     </header>
-    ${same ? '<div class="vs-map" aria-hidden="true"></div>' : ''}
+    ${same ? '<div class="vs-map" aria-hidden="true" inert></div>' : ''}
     <div class="vs-stage">
       <canvas aria-hidden="true"></canvas>
       ${names.map((name) => `<div class="vs-lane"><b>${name}</b><span></span></div>`).join('')}
-      <p class="vs-wait" role="status">분신을 부르는 중이에요</p>
+      <p class="vs-wait" role="status">분신을 불러오는 중이에요</p>
     </div>
     <div class="vs-race">
       <button type="button" class="vs-play"></button>
@@ -221,7 +242,13 @@ export function openRace(
         colours,
       )
     : null;
-  const playback = createPlayback(find('.vs-play'), find('.plot'), total, show);
+  const playback = createPlayback(
+    find('.vs-play'),
+    find('.plot'),
+    total,
+    show,
+    { seconds: voice.seconds, onEnd: voice.ended },
+  );
   const lanes = element.querySelectorAll<HTMLElement>('.vs-lane');
 
   function show(): void {
@@ -254,6 +281,8 @@ export function openRace(
           : leads.map(whole),
       },
       lost: runs.map((run) => !seenAt(run, clock)),
+      at: metres,
+      total,
     };
     const text = voice.title(moment, formatKm(metres));
     find('.vs-title').textContent = text;
@@ -270,7 +299,7 @@ export function openRace(
       map?.move(i, run, metresAt(run, clock));
       lanes[i].lastElementChild!.textContent = voice.lane(i, moment);
     });
-    host.stage?.draw(ahead, playback.strides).forEach((top, i) => {
+    host.stage?.draw(ahead, playback.strides, metres).forEach((top, i) => {
       lanes[i].style.transform = `translateY(${top}px) translateY(-50%)`;
     });
   }
@@ -284,17 +313,15 @@ export function openRace(
           lane.offsetLeft + (lane.firstElementChild as HTMLElement).offsetWidth,
       ),
     );
+  const canvas = find<HTMLCanvasElement>('.vs-stage canvas');
   const host = hostStage(
     element,
-    createTrack(
-      find<HTMLCanvasElement>('.vs-stage canvas'),
-      runs.length,
-      widest,
-      namesEnd,
-      voice.cast,
-    ),
+    voice.track
+      ? voice.track(canvas, runs.length, widest, total)
+      : createTrack(canvas, runs.length, widest, namesEnd, voice.cast),
     playback,
     show,
+    voice.launch,
   );
   let closed = false;
   function close(): void {
@@ -312,7 +339,7 @@ export function openRace(
   });
   show();
   find('.vs-back').focus({ preventScroll: true });
-  return { element, ready: host.ready, close };
+  return { element, ready: host.ready, close, playback };
 }
 
 /** Moves labels apart that would touch, keeping their order and all of them within `height`. */

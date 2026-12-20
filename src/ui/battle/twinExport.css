@@ -1,50 +1,123 @@
-/* The small sheet that asks who my twin is before its file is saved. */
+/*
+ * My twin: who it is and what it wears. As a screen of the app the twin stands in a card of its own beside the
+ * questions; as a small sheet (from a course) only the questions are asked.
+ */
 .twin-export {
-  width: min(100% - 32px, 440px);
+  width: min(100% - 32px, 480px);
   padding: 28px;
   border: 0;
-  border-radius: 8px;
-  background: var(--ground);
+  border-radius: 26px;
+  background: var(--card);
   color: var(--ink);
 }
 
 .twin-export::backdrop {
-  background: rgb(31 36 38 / 0.4);
+  background: rgb(0 0 0 / 0.5);
 }
 
 .twin-export h2 {
   margin: 0 0 8px;
-  font-size: 22px;
-  font-weight: 600;
-  letter-spacing: -0.02em;
+  font-size: 24px;
+  font-weight: 850;
+  letter-spacing: -0.04em;
 }
 
-.twin-export p {
+.twin-export p,
+.twin-head p {
   margin: 0 0 20px;
   color: var(--sub);
 }
 
-.twin-export label {
+.twin-who {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 14px;
+  padding: 0;
+  border: 0;
+}
+
+.twin-who legend {
+  margin-bottom: 10px;
+  padding: 0;
+  color: var(--sub);
+  font-size: 13.5px;
+  font-weight: 650;
+}
+
+/* The real radio stays for the keyboard and screen readers; the chip over it is what is seen. */
+.twin-who input {
+  position: absolute;
+  opacity: 0;
+}
+
+.twin-who span {
+  display: grid;
+  min-width: 68px;
+  height: 40px;
+  padding: 0 14px;
+  border-radius: 22px;
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--ink) 45%, transparent);
+  font-size: 14.5px;
+  font-weight: 650;
+  place-items: center;
+  cursor: pointer;
+  transition:
+    background-color 0.15s,
+    color 0.15s;
+}
+
+.twin-who input:checked + span {
+  background: var(--ink);
+  box-shadow: none;
+  color: var(--page);
+}
+
+.twin-who input:focus-visible + span {
+  outline: 2px solid var(--ink);
+  outline-offset: 3px;
+}
+
+.twin-colour {
   display: flex;
   align-items: center;
   justify-content: space-between;
   min-height: 52px;
   border-top: 1px solid var(--line);
-  font-weight: 500;
+  font-weight: 600;
 }
 
-.twin-export select,
-.twin-export input[type='color'] {
-  min-width: 120px;
-  height: 36px;
-  font: inherit;
+.twin-colour input {
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  cursor: pointer;
 }
 
-.twin-export .twin-warning {
+.twin-colour input::-webkit-color-swatch-wrapper {
+  padding: 0;
+}
+
+.twin-colour input::-webkit-color-swatch {
+  border: 2px solid color-mix(in srgb, var(--ink) 50%, transparent);
+  border-radius: 50%;
+}
+
+.twin-colour input::-moz-color-swatch {
+  border: 2px solid color-mix(in srgb, var(--ink) 50%, transparent);
+  border-radius: 50%;
+}
+
+.twin-export .twin-warning,
+.twin-form .twin-warning {
   margin: 0;
   padding: 16px 0 20px;
   border-top: 1px solid var(--line);
-  font-size: 14px;
+  color: var(--sub);
+  font-size: 13.5px;
 }
 
 .twin-actions {
@@ -52,4 +125,75 @@
   justify-content: flex-end;
   align-items: center;
   gap: 20px;
+}
+
+/* The screen. */
+.twin-panel {
+  display: grid;
+  grid-template:
+    'head head' auto
+    'whose whose' auto
+    'stage form' minmax(440px, calc(100svh - 262px)) / minmax(0, 1fr) 440px;
+  gap: 0 16px;
+}
+
+.twin-head {
+  grid-area: head;
+}
+
+.twin-head h1 {
+  font-size: 32px;
+  font-weight: 850;
+}
+
+.twin-head p {
+  margin: 4px 0 18px;
+}
+
+.twin-stage {
+  position: relative;
+  grid-area: stage;
+  border-radius: 26px;
+  background: radial-gradient(
+    80% 70% at 50% 30%,
+    color-mix(in srgb, var(--ink) 10%, var(--card)) 0%,
+    var(--card) 72%
+  );
+  overflow: hidden;
+}
+
+.twin-stage canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.twin-form {
+  display: flex;
+  flex-direction: column;
+  grid-area: form;
+  padding: 22px 24px;
+  border-radius: 26px;
+  background: var(--card);
+  overflow-y: auto;
+}
+
+/* The one button stays in reach on a low screen, where the choices above it scroll. */
+.twin-form .btn-main {
+  position: sticky;
+  bottom: 0;
+  flex: none;
+  margin-top: auto;
+}
+
+@media (max-width: 1000px) {
+  .twin-panel {
+    display: block;
+  }
+
+  .twin-stage {
+    height: 360px;
+    margin-bottom: 16px;
+  }
 }
