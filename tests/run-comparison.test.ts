@@ -1,6 +1,7 @@
 import {
   compareArrivalTime,
   compareDistanceAtTime,
+  firstArrivalAt,
 } from '../src/align/compareRuns';
 import { normalizeGpx } from '../src/align/normalizeGpx';
 import type { RunPoint } from '../src/types';
@@ -150,6 +151,63 @@ test('Single-point, empty and invalid queries are handled', () => {
   equal(compareDistanceAtTime(single, empty, 0), null);
   equal(compareArrivalTime(single, single, Number.NaN), null);
   equal(compareDistanceAtTime(single, single, -1), null);
+});
+
+test('Absolute arrival time excludes the stop after first reaching a distance', () => {
+  const record = run(
+    Array.from({ length: 61 }, (_, second) =>
+      point(Math.min(second, 40) * 2.5),
+    ),
+  );
+  equal(firstArrivalAt(record, 95), 38);
+  equal(firstArrivalAt(record, 100), 40);
+  equal(firstArrivalAt(record, 0), 0);
+  equal(firstArrivalAt(record, 101), null);
+});
+
+test('Arrival after a GPS gap uses actual neighbouring playback samples', () => {
+  const a = run([
+    point(0),
+    point(5),
+    point(6, { gap: true }),
+    point(6, { gap: true }),
+    point(6),
+    point(11),
+  ]);
+  const b = run(
+    [0, 1, 2, 3, 4, 4.2].map((seconds) => point((seconds * 8) / 4.2)),
+    4.2,
+  );
+  equal(firstArrivalAt(a, 5.5), null);
+  equal(firstArrivalAt(a, 6), null);
+  equal(firstArrivalAt(a, 8), 4.4);
+  equal(firstArrivalAt(b, 8), 4.2);
+  equal(compareArrivalTime(a, b, 8), -0.2);
+});
+
+test('Absolute arrival respects fractional final slots and segment breaks', () => {
+  const fractional = run([point(0), point(2), point(4)], 1.5);
+  equal(firstArrivalAt(fractional, 3), 1.25);
+  equal(firstArrivalAt(fractional, 4), 1.5);
+  const broken = run([
+    point(0),
+    point(2),
+    point(3, { breakBefore: true }),
+    point(5),
+  ]);
+  equal(firstArrivalAt(broken, 2.5), null);
+  equal(firstArrivalAt(broken, 4), 2.5);
+});
+
+test('Absolute arrival handles ties, no distance and invalid queries', () => {
+  const reference = steady(10, 25);
+  const same = steady(10, 25);
+  equal(firstArrivalAt(reference, 10), firstArrivalAt(same, 10));
+  equal(firstArrivalAt(run([point(0)]), 0), 0);
+  equal(firstArrivalAt(run([], 0), 0), null);
+  equal(firstArrivalAt(reference, -1), null);
+  equal(firstArrivalAt(reference, Number.NaN), null);
+  equal(firstArrivalAt(reference, Infinity), null);
 });
 
 const output = document.querySelector('#results');
