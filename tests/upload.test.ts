@@ -1,3 +1,4 @@
+import { FitBaseType, FitEncoder } from 'fit-file-parser/encoder';
 import { createUploadPanel } from '../src/ui/upload/uploadPanel';
 import {
   formatClock,
@@ -81,16 +82,69 @@ await test('two tracks become two records, newest first', async () => {
   assert(added[0].startMs > added[1].startMs, 'newest first');
 });
 
-await test('fit and zip get their own message, any case', async () => {
+/** A made-up FIT activity: a point every second north along a line. Not anyone's real run. */
+function fitFile(name: string, seconds: number): File {
+  const encoder = new FitEncoder();
+  const epoch = FitEncoder.toFitTimestamp(new Date(Date.UTC(2026, 0, 6)));
+  const maker = FitEncoder.string('Made-up watch');
+  encoder.writeMessage(0, [
+    { number: 0, size: 1, baseType: FitBaseType.Enum, value: 4 },
+    {
+      number: 8,
+      size: maker.byteLength,
+      baseType: FitBaseType.String,
+      value: maker,
+    },
+  ]);
+  const degrees = (value: number) => Math.round((value * 2 ** 31) / 180);
+  for (let second = 0; second <= seconds; second++) {
+    encoder.writeMessage(20, [
+      {
+        number: 253,
+        size: 4,
+        baseType: FitBaseType.Uint32,
+        value: epoch + second,
+      },
+      {
+        number: 0,
+        size: 4,
+        baseType: FitBaseType.Sint32,
+        value: degrees(33 + second * 0.00003),
+      },
+      {
+        number: 1,
+        size: 4,
+        baseType: FitBaseType.Sint32,
+        value: degrees(125.5),
+      },
+    ]);
+  }
+  return new File([Uint8Array.from(encoder.close())], name);
+}
+
+await test('a FIT file becomes a record like a GPX one', async () => {
+  const { added, problems } = await readRecordFiles(
+    [fitFile('watch.FIT', 60)],
+    NONE,
+  );
+  equal(problems.length, 0, 'problems');
+  equal(added.length, 1, 'records');
+  equal(added[0].fileName, 'watch.FIT', 'file name');
+  equal(added[0].endMs - added[0].startMs, 60_000, 'a minute long');
+  const { metres, pace } = runTotals(added[0]);
+  assert(metres > 190 && metres < 210, `${metres} m`);
+  assert(pace !== null && pace > 290 && pace < 310, `pace ${pace}`);
+});
+
+await test('a broken FIT file and a zip each say what is wrong', async () => {
   const { added, problems } = await readRecordFiles(
     [new File(['x'], 'run.FIT'), new File(['x'], 'export.Zip')],
     NONE,
   );
   equal(added.length, 0, 'records');
-  equal(
-    problems[0].message,
-    'FIT 파일은 아직 읽을 수 없어요. 지금은 GPX 파일을 올려 주세요.',
-    'fit message',
+  assert(
+    problems[0].message.length > 0 && !problems[0].message.includes('아직'),
+    `fit message: ${problems[0].message}`,
   );
   equal(
     problems[1].message,
