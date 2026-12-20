@@ -22,6 +22,7 @@ import { createTrack, SHIRTS, type Track } from './stage';
 import {
   clockAt,
   finishedBefore,
+  leadAt,
   leadCurve,
   metresAhead,
   metresAt,
@@ -216,7 +217,19 @@ export function openRace(
       ${own ? '<svg class="vs-leads" aria-hidden="true"></svg>' : ''}
       <ol class="vs-ends" aria-hidden="true"></ol>
       ${splitTable(versus, colours)}
-      ${own ? gapTable(names.slice(1), curves.slice(1), total) : ''}
+      ${
+        own
+          ? gapTable(
+              names.slice(1),
+              runs
+                .slice(1)
+                .map(
+                  (_, i) => (metres: number) => leadAt(versus, i + 1, metres),
+                ),
+              total,
+            )
+          : ''
+      }
     </div>
   `;
   const find = <T extends Element = HTMLElement>(selector: string) =>

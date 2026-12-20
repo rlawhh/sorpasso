@@ -20,6 +20,7 @@ import { createPair, type Pair } from '../versus/stage';
 import {
   clockAt,
   metresAt,
+  newestLeadAt,
   setAgainst,
   type Versus,
 } from '../versus/versusData';
@@ -475,7 +476,7 @@ export function createHomePage(options: HomeOptions = {}): HTMLElement {
                       </div>
                     </div>
                     <p class="hm-key">그래프의 선이 위에 있으면 ${days[0]}의 내가 앞, 아래면 뒤예요. 눈금자나 그래프를 끌면 그 지점으로 가요.</p>
-                    ${gapTable([`${days[0]}의 나`], [said.leads], versus.total)}
+                    ${gapTable([`${days[0]}의 나`], [(metres) => newestLeadAt(versus, metres)], versus.total)}
                   </section>`
                 : mapPanel
             }

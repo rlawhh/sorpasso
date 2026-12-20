@@ -18,6 +18,7 @@ import {
   clockAt,
   finishedBefore,
   leadCurve,
+  newestLeadAt,
   metresAhead,
   metresAt,
   readVersus,
@@ -114,7 +115,7 @@ export function openPairScreen(
         ${passed === null ? '' : `<em style="left:${passed * 100}%"${passed > 0.5 ? ' class="vs-right"' : ''}>${formatKm(passed * total, 1)}에서 ${(known[known.length - 1] ?? 0) > 0 ? '앞질렀어요' : '따라잡혔어요'}</em>`}
       </div>
       ${splitTable(versus, [SHIRTS[0], CLAY])}
-      ${gapTable([names[0]], [leads], total)}
+      ${gapTable([names[0]], [(metres) => newestLeadAt(versus, metres)], total)}
     </div>
   `;
   const find = <T extends Element = HTMLElement>(selector: string) =>

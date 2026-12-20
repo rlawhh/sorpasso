@@ -133,6 +133,12 @@ export function leadAt(
   return late === null ? null : -late;
 }
 
+/** Seconds the first run is ahead of the second at the same distance: `leadAt` from the other side. */
+export function newestLeadAt(versus: Versus, metres: number): number | null {
+  const lead = leadAt(versus, 1, metres);
+  return lead === null ? null : -lead;
+}
+
 /** The lead at `steps` + 1 spots from start to `total`; null where it isn't known. Nothing is filled in. */
 export function leadCurve(
   versus: Versus,

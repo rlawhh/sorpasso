@@ -13,6 +13,7 @@ import {
   metresAt,
   readVersus,
 } from '../src/ui/versus/versusData';
+import { gapTable } from '../src/ui/versus/splitTable';
 import type { UploadedRecord } from '../src/ui/upload/records';
 
 const results: string[] = [];
@@ -150,6 +151,32 @@ await test('where GPS was lost there is no number, only where each one was last 
   equal(Math.round(metresAt(versus.runs[1], 10)), 20, 'drawn where it was');
   equal(Math.round(metresAhead(versus, 1, 18)!), -60, 'after it');
   equal(metresAhead(versus, 1, 21), null, 'after the end');
+});
+
+await test('the table asks at the kilometre itself, not at the nearest point of the graph', () => {
+  const steady = (startMs: number) =>
+    inParts(
+      startMs,
+      Array.from({ length: 421 }, (_, second): [number, number] => [
+        second,
+        second * 5,
+      ]),
+    );
+  const versus = readVersus([steady(NOON), steady(NOON - DAY)], 12, NOON);
+  const lead = (metres: number) => leadAt(versus, 1, metres);
+  const cells = () =>
+    [
+      ...gapTable(['어제'], [lead], versus.total).matchAll(/<td>(.*?)<\/td>/g),
+    ].map(([, words]) => words);
+  equal(cells(), ['같음', '같음', '같음'], '1 km, 2 km and the end');
+  // Seen up to 998 m, and again from 1,000 m on.
+  const { samples } = versus.runs[1].track;
+  samples[199].distance = 998;
+  samples[200].distance = 1000;
+  samples[200].breakBefore = true;
+  equal(lead(997.5) === null, false, 'known just before');
+  equal(lead(1000), null, 'not known at 1 km');
+  equal(cells(), ['GPS 끊김', '같음', '같음'], '1 km was not seen');
 });
 
 await test('a graph line stops where the lead is not known', () => {
