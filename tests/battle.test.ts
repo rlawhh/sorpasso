@@ -1,0 +1,314 @@
+import {
+  cleanName,
+  openBattleScreen,
+  ranks,
+} from '../src/ui/battle/battleScreen';
+import { createLineupPanel } from '../src/ui/battle/lineupPanel';
+import type { Entrant } from '../src/ui/battle/battleScreen';
+import type { UploadedRecord } from '../src/ui/upload/records';
+
+const results: string[] = [];
+let failed = 0;
+
+function equal(actual: unknown, expected: unknown, what: string): void {
+  const [a, b] = [JSON.stringify(actual), JSON.stringify(expected)];
+  if (a !== b) throw new Error(`${what}: expected ${b}, got ${a}`);
+}
+
+async function test(
+  name: string,
+  run: () => void | Promise<void>,
+): Promise<void> {
+  try {
+    await run();
+    results.push(`PASS ${name}`);
+  } catch (error) {
+    failed++;
+    results.push(`FAIL ${name}: ${String(error)}`);
+  }
+}
+
+const METRES_PER_DEGREE = 6_371_000 * (Math.PI / 180);
+const NOON = new Date(2026, 0, 20, 12).getTime();
+const DAY = 86_400_000;
+
+/** A made-up run north over the sea. `paces` are seconds per km, one for every km. Not anyone's real run. */
+function madeUp(startMs: number, paces: number[], lng = 125.5): UploadedRecord {
+  const points = [];
+  let metres = 0;
+  const ends = paces.map((_, i) =>
+    paces.slice(0, i + 1).reduce((a, b) => a + b, 0),
+  );
+  for (let second = 0; second <= ends[ends.length - 1]; second++) {
+    points.push({
+      lat: 33 + metres / METRES_PER_DEGREE,
+      lng,
+      timestampMs: startMs + second * 1000,
+      elevationMeters: null,
+    });
+    const km = ends.findIndex((end) => second < end);
+    metres += 1000 / paces[Math.max(km, 0)];
+  }
+  return {
+    id: `made-up-${startMs}-${lng}`,
+    fileName: 'made-up.gpx',
+    startMs,
+    endMs: points[points.length - 1].timestampMs,
+    segments: [points],
+  };
+}
+const text = (element: Element | null) =>
+  (element?.textContent ?? '(none)').replace(/\s+/g, ' ').trim();
+const press = (element: Element, key: string) =>
+  element.dispatchEvent(new KeyboardEvent('keydown', { key }));
+
+/** 660 s, 690 s and 640 s over the same 2 km. */
+const ME = { name: '나', record: madeUp(NOON, [360, 300]) };
+const MINSU = { name: '민수', record: madeUp(NOON - 7 * DAY, [330, 360]) };
+const JIHO = { name: '지호', record: madeUp(NOON - 14 * DAY, [320, 320]) };
+
+await test('ranks: the highest score is first, and a tie shares its place', () => {
+  equal(ranks([5, 12, 12, -3]), [3, 1, 1, 4], 'ranks');
+  equal(ranks([0, 0.8]), [2, 1], 'less than a second apart is not a tie');
+  equal(ranks([3, null, 7]), [2, 0, 1], 'no place without a number');
+});
+
+await test('a name is kept short and can never be markup', () => {
+  equal(cleanName('  민수 ', 1), '민수', 'trimmed');
+  equal(cleanName('<img src=x onerror="a()">', 1), 'img src=x', 'no markup');
+  equal(cleanName('   ', 0), '나', 'mine, when empty');
+  equal(cleanName('', 2), '친구 2', 'a friend, when empty');
+});
+
+async function withBattle(
+  entries: Parameters<typeof openBattleScreen>[1],
+  check: (screen: ReturnType<typeof openBattleScreen>) => void | Promise<void>,
+): Promise<void> {
+  const root = document.createElement('div');
+  document.body.append(root);
+  const screen = openBattleScreen(root, entries);
+  try {
+    await check(screen);
+  } finally {
+    screen.close();
+    root.remove();
+  }
+}
+
+await test('three people: everyone keeps the order they came in, with a place', () =>
+  withBattle([ME, MINSU, JIHO], async ({ element, ready }) => {
+    await ready;
+    equal(element.classList.contains('vs-ready'), true, 'characters came');
+    const title = () => text(element.querySelector('.vs-title'));
+    const lanes = () => [...element.querySelectorAll('.vs-lane')].map(text);
+    equal(title(), '지호, 1등으로 들어왔어요', 'result');
+    equal(
+      lanes(),
+      ['나2등 · 20초 뒤', '민수3등 · 50초 뒤', '지호1등'],
+      'places at the finish',
+    );
+    const plot = element.querySelector('.plot')!;
+    press(plot, 'Home');
+    equal(title(), '다 같이 출발해요', 'start');
+    equal(lanes(), ['나출발', '민수출발', '지호출발'], 'nobody leads yet');
+    for (let i = 0; i < 50; i++) press(plot, 'ArrowRight');
+    equal(title(), '지호, 1등으로 달리고 있어요', 'half way');
+    equal(
+      lanes(),
+      ['나3등 · 111 m 뒤', '민수2등 · 30 m 뒤', '지호1등'],
+      'places half way',
+    );
+    equal(text(element.querySelector('.vs-ahead')), '나보다 앞', 'graph');
+    equal(element.querySelectorAll('.plot-line').length, 3, 'lines');
+  }));
+
+await test('two people on different courses race over the distance both ran', () =>
+  withBattle(
+    [ME, { name: '', record: madeUp(NOON - DAY, [400, 400, 400], 125.6) }],
+    ({ element }) => {
+      equal(
+        text(element.querySelector('.vs-title')),
+        '나, 2.00 km까지 1등이에요',
+        'title',
+      );
+      equal(text(element).includes('같은 거리끼리 비교했어요'), true, 'note');
+      equal(
+        /^친구 12등 · \d+ m 뒤$/.test(
+          text(element.querySelectorAll('.vs-lane')[1]),
+        ),
+        true,
+        'the friend without a name',
+      );
+    },
+  ));
+
+/** A made-up 50 m along a line that ends between two seconds. Not anyone's real run. */
+function sprint(startMs: number, seconds: number): UploadedRecord {
+  const spots: [number, number][] = [
+    [0, 0],
+    [5, 25],
+    [seconds, 50],
+  ];
+  const points = spots.map(([second, metres]) => ({
+    lat: 33 + metres / METRES_PER_DEGREE,
+    lng: 125.5,
+    timestampMs: startMs + second * 1000,
+    elevationMeters: null,
+  }));
+  return {
+    id: `sprint-${startMs}`,
+    fileName: 'made-up.gpx',
+    startMs,
+    endMs: points[2].timestampMs,
+    segments: [points],
+  };
+}
+
+await test('finishing less than a second apart is first and second, not a tie', () =>
+  withBattle(
+    [
+      { name: '느린', record: sprint(NOON, 10.9) },
+      { name: '빠른', record: sprint(NOON - DAY, 10.1) },
+    ],
+    ({ element }) => {
+      equal(
+        text(element.querySelector('.vs-title')),
+        '빠른, 1등으로 들어왔어요',
+        'title',
+      );
+      equal(
+        [...element.querySelectorAll('.vs-lane')].map(text),
+        ['느린2등 · 0.8초 뒤', '빠른1등'],
+        'places',
+      );
+    },
+  ));
+
+await test('level runners share the first place', () =>
+  withBattle([ME, { name: '쌍둥이', record: ME.record }], ({ element }) => {
+    equal(
+      text(element.querySelector('.vs-title')),
+      '나·쌍둥이, 나란히 1등이에요',
+      'title',
+    );
+  }));
+
+await test('the graph only names a side somebody is on', () =>
+  withBattle(
+    [ME, { name: '느림보', record: madeUp(NOON - DAY, [400, 400]) }],
+    ({ element }) => {
+      const [ahead, behind] = [
+        ...element.querySelectorAll<HTMLElement>('.vs-ahead'),
+      ];
+      equal([ahead.hidden, behind.hidden], [true, false], 'nobody is ahead');
+    },
+  ));
+
+/** A made-up GPX file: a point every 5 seconds along a line, on day `hour` of January. Not anyone's real run. */
+function gpxFile(name: string, hour: number): File {
+  const points = [0, 1, 2, 3]
+    .map(
+      (i) =>
+        `<trkpt lat="${33 + i * 0.0001}" lon="125.5"><time>2026-01-0${hour}T00:00:${String(i * 5).padStart(2, '0')}Z</time></trkpt>`,
+    )
+    .join('');
+  return new File(
+    [
+      `<gpx version="1.1" xmlns="http://www.topografix.com/GPX/1/1"><trk><trkseg>${points}</trkseg></trk></gpx>`,
+    ],
+    name,
+  );
+}
+
+/** Hands files to the panel the way the file picker does, and waits until they are read. */
+async function choose(panel: HTMLElement, files: File[]): Promise<void> {
+  const input = panel.querySelector<HTMLInputElement>('input[type="file"]')!;
+  const transfer = new DataTransfer();
+  files.forEach((file) => transfer.items.add(file));
+  input.files = transfer.files;
+  input.dispatchEvent(new Event('change'));
+  const list = panel.querySelector('.up-list')!;
+  while (list.getAttribute('aria-busy') === 'true') {
+    await new Promise((done) => setTimeout(done, 10));
+  }
+}
+
+await test('the line-up: two people are needed, names can be typed, and one can leave', async () => {
+  let started: Entrant[] = [];
+  const panel = createLineupPanel({
+    onStart: (entrants) => (started = entrants),
+  });
+  document.body.append(panel);
+  try {
+    const start = panel.querySelector<HTMLButtonElement>('.up-start')!;
+    const names = () => [
+      ...panel.querySelectorAll<HTMLInputElement>('.lu-name'),
+    ];
+    await choose(panel, [gpxFile('mine.gpx', 1)]);
+    equal([names().length, start.disabled], [1, true], 'alone');
+    equal(names()[0].placeholder, '나', 'the first is me');
+    await choose(panel, [gpxFile('friend.gpx', 2)]);
+    equal([names().length, start.disabled], [2, false], 'two');
+    equal(names()[1].placeholder, '친구 1', 'then a friend');
+    names()[1].value = '민수';
+    names()[1].dispatchEvent(new Event('input'));
+    start.click();
+    equal(
+      started.map(({ name, record }) => [name, record.fileName]),
+      [
+        ['', 'mine.gpx'],
+        ['민수', 'friend.gpx'],
+      ],
+      'who starts',
+    );
+    panel.querySelector<HTMLButtonElement>('.lu-row .lu-leave')!.click();
+    equal([names().length, start.disabled], [1, true], 'one left');
+    equal([names()[0].value, names()[0].placeholder], ['민수', '나'], 'kept');
+  } finally {
+    panel.remove();
+  }
+});
+
+await test('someone whose record never moved cannot start, and the line-up says why', async () => {
+  const panel = createLineupPanel();
+  const spot = new File(
+    [
+      '<gpx version="1.1" xmlns="http://www.topografix.com/GPX/1/1"><trk><trkseg><trkpt lat="33" lon="125.5"><time>2026-01-09T00:00:00Z</time></trkpt></trkseg></trk></gpx>',
+    ],
+    'spot.gpx',
+  );
+  await choose(panel, [gpxFile('mine.gpx', 1), spot]);
+  const start = panel.querySelector<HTMLButtonElement>('.up-start')!;
+  equal(start.disabled, true, 'two people, one of them 0 m');
+  equal(
+    text(panel.querySelector('.up-count')),
+    '움직인 거리가 없는 기록은 겨룰 수 없어요. 빼 주세요.',
+    'why',
+  );
+  panel.querySelectorAll<HTMLButtonElement>('.lu-leave')[1].click();
+  await choose(panel, [gpxFile('friend.gpx', 2)]);
+  equal(start.disabled, false, 'two who ran');
+});
+
+await test('the line-up takes four people and says so for a fifth', async () => {
+  const panel = createLineupPanel();
+  await choose(
+    panel,
+    [1, 2, 3, 4, 5].map((hour) => gpxFile(`run-${hour}.gpx`, hour)),
+  );
+  equal(panel.querySelectorAll('.lu-row').length, 4, 'rows');
+  equal(
+    text(panel.querySelector('.up-problems')).includes('네 명까지'),
+    true,
+    'why the fifth is missing',
+  );
+  await choose(panel, [gpxFile('run-1 again.gpx', 1)]);
+  equal(
+    text(panel.querySelector('.up-problems')).includes('이미 올린'),
+    true,
+    'the same run twice',
+  );
+});
+
+document.querySelector('#results')!.textContent =
+  `${failed ? 'FAIL' : 'PASS'}\n${results.join('\n')}`;

@@ -25,12 +25,12 @@ const where = (root: THREE.Object3D, bone: string) =>
   root.getObjectByName(bone)!.getWorldPosition(new THREE.Vector3());
 const LOOK = { character: 'male-f', shirt: '#a4513f' } as const;
 
-await test('a mini runner stands on the ground, as tall as the stage expects', async () => {
+await test('a mini runner stands on the ground, small enough to stay in its lane', async () => {
   const { root, pose, dispose } = await loadMini(LOOK);
   pose(0);
   root.updateMatrixWorld(true);
   const box = new THREE.Box3().setFromObject(root, true);
-  assert(box.max.y > 1.3 && box.max.y < 1.8, `top at ${box.max.y} m`);
+  assert(box.max.y > 0.9 && box.max.y < 1.3, `top at ${box.max.y} m`);
   assert(Math.abs(box.min.y) < 0.25, `feet at ${box.min.y} m`);
   dispose();
 });
