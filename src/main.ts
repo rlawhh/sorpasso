@@ -2,6 +2,7 @@ import './theme.css';
 import './style.css';
 import { openCourseScreen } from './ui/course/courseScreen';
 import { createUploadPanel } from './ui/upload/uploadPanel';
+import { openGroupScreen } from './ui/versus/groupScreen';
 import { openPairScreen } from './ui/versus/pairScreen';
 
 const app = document.querySelector<HTMLDivElement>('#app');
@@ -31,9 +32,7 @@ function showUploadScreen(root: HTMLElement): void {
   const panel = createUploadPanel({
     onStart: (picked, all) => {
       if (picked.length > 2) {
-        // ponytail: three and four come with the next screen; until then the panel says so.
-        panel.querySelector('.up-note')!.textContent =
-          '세 개부터는 다음 작업에서 연결해요. 지금은 두 개까지 비교할 수 있어요.';
+        openGroupScreen(root, picked);
       } else if (picked.length === 2) {
         openPairScreen(root, [picked[0], picked[1]]);
       } else {
