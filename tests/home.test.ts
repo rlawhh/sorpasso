@@ -1,5 +1,6 @@
 import { createHomePage, gapPicture } from '../src/ui/home/homePage';
 import {
+  greetingOf,
   matesOf,
   stretchesOf,
   verdictOf,
@@ -197,7 +198,11 @@ await test('two runs on one course: the verdict, the days, the gap and the kilom
   });
   document.body.append(page);
   await settle();
-  equal(text(page.querySelector('h1')), '지난 나를 앞질렀어요', 'headline');
+  equal(
+    text(page.querySelector('.hm-race h1')),
+    '지난 나를 앞질렀어요',
+    'headline',
+  );
   equal(page.querySelectorAll('.hm-day').length, 2, 'days');
   equal(page.querySelectorAll('.hm-split').length, 2, 'kilometres');
   equal(page.querySelector('.hm-gap svg') !== null, true, 'the gap is drawn');
@@ -269,13 +274,94 @@ await test('one run alone: its numbers, and what to do to get a comparison', asy
   const page = createHomePage({ storage: memory([madeUp(NOON, [360, 300])]) });
   document.body.append(page);
   await settle();
-  equal(text(page.querySelector('h1')), '2.00 km를 달렸어요', 'headline');
+  equal(
+    text(page.querySelector('.hm-race h1')),
+    '2.00 km를 달렸어요',
+    'headline',
+  );
   equal(
     text(page.querySelector('.hm-say')).includes('같은 길을 한 번 더'),
     true,
     'what to do',
   );
   equal(page.querySelector('.hm-gap'), null, 'nothing to compare yet');
+  page.remove();
+});
+
+await test('home opens with the newest run in four things: distance, pace, time and the course', async () => {
+  const page = createHomePage({
+    storage: memory([
+      madeUp(NOON - 7 * DAY, [330, 360]),
+      madeUp(NOON, [360, 300]),
+    ]),
+  });
+  document.body.append(page);
+  await settle();
+  equal(
+    [...page.querySelectorAll('.hm-home .hm-sum > div')].map(text),
+    ['거리2.00 km', `페이스5'30" /km`, '시간11분 00초'],
+    'the numbers',
+  );
+  equal(
+    page.querySelector('.hm-home .hm-way path') !== null,
+    true,
+    'the course is drawn',
+  );
+  equal(
+    [
+      text(page.querySelector('.hm-home h1')),
+      text(page.querySelector('.hm-greet')),
+    ],
+    ['지난 나를 앞서다', '12월 6일과 같은 길 2.00 km, 30초 더 빠르게.'],
+    'the greeting',
+  );
+  page.remove();
+});
+
+await test('the greeting says only what the records show', () => {
+  const said = (before: string | null, ahead: number | null) =>
+    Object.values(greetingOf(3620, before, ahead));
+  equal(
+    said('12월 6일', -75),
+    ['지난 내가 앞서다', '12월 6일과 같은 길 3.62 km, 1분 15초 더 느리게.'],
+    'slower',
+  );
+  equal(
+    said('12월 6일', 0.2),
+    ['지난 나와 나란히', '12월 6일과 같은 길 3.62 km, 같은 기록으로.'],
+    'the same',
+  );
+  equal(
+    said('12월 6일', null)[1].includes('알 수 없어요'),
+    true,
+    'an unknown gap stays unknown',
+  );
+  equal(said(null, null)[0], '이 길의 첫 기록', 'alone');
+});
+
+await test('my last runs stand on home as pictures, newest first, four at most; one opens its course', async () => {
+  const opened: number[] = [];
+  const page = createHomePage({
+    storage: memory(
+      [3, 0, 1, 4, 2].map((back) => madeUp(NOON - back * DAY, [300, 300])),
+    ),
+    onCourse: (record) => void opened.push(record.startMs),
+  });
+  document.body.append(page);
+  await settle();
+  const shots = [...page.querySelectorAll<HTMLElement>('.hm-home .hm-shot')];
+  equal(
+    shots.map((shot) => text(shot.querySelector('b'))),
+    [
+      '12월 13일 일요일',
+      '12월 12일 토요일',
+      '12월 11일 금요일',
+      '12월 10일 목요일',
+    ],
+    'the days',
+  );
+  shots[1].click();
+  equal(opened, [NOON - DAY], 'the run that was pressed');
   page.remove();
 });
 
@@ -290,7 +376,7 @@ await test('picking another day changes who I run against', async () => {
   document.body.append(page);
   await settle();
   equal(
-    text(page.querySelector('h1')),
+    text(page.querySelector('.hm-race h1')),
     '지난 나를 앞질렀어요',
     'against the run before',
   );
@@ -298,7 +384,7 @@ await test('picking another day changes who I run against', async () => {
   page.querySelector<HTMLButtonElement>('.hm-day .hm-with')!.click();
   await settle();
   equal(
-    text(page.querySelector('h1')),
+    text(page.querySelector('.hm-race h1')),
     '지난 내가 더 빨랐어요',
     'against the oldest, faster one',
   );
@@ -447,20 +533,23 @@ await test('the records tab lists all my records; the replay is not what it open
     [false, true],
     'the list, not the replay',
   );
-  // The replay against my past self is the home screen itself: there is no second screen for it.
   page.querySelector<HTMLElement>('.hm-to-home')!.click();
   await settle();
-  equal(page.querySelector('.hm-run'), null, 'no screen of its own');
-  page.querySelector<HTMLElement>('.hm-home .hm-go')!.click();
+  // Home only greets; the replay against my past self is one press away and starts at once.
+  equal(page.querySelector<HTMLElement>('.hm-race')!.hidden, true, 'not yet');
+  page.querySelector<HTMLElement>('.hm-home .hm-together')!.click();
   equal(
     [
       page.querySelector<HTMLElement>('.hm-home')!.hidden,
+      page.querySelector<HTMLElement>('.hm-race')!.hidden,
       page.querySelector('.hm-play')!.getAttribute('aria-label'),
       page.querySelector('.hm-rail [aria-current]')?.textContent?.trim(),
     ],
-    [false, '멈추기', '홈'],
-    'it plays where it stands, on the home screen',
+    [true, false, '멈추기', '홈'],
+    'the two run, under the home tab',
   );
+  page.querySelector<HTMLElement>('.hm-race .hm-to-home')!.click();
+  equal(page.querySelector<HTMLElement>('.hm-home')!.hidden, false, 'and back');
   page.remove();
 });
 
@@ -611,7 +700,7 @@ await test('running together starts at the start, not after the passing', async 
   });
   document.body.append(page);
   await settle();
-  page.querySelector<HTMLElement>('.hm-home .hm-go')!.click();
+  page.querySelector<HTMLElement>('.hm-home .hm-together')!.click();
   equal(text(page.querySelector('.hm-now')), '출발선', 'from the start line');
   page.remove();
 });

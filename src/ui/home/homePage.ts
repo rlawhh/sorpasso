@@ -25,14 +25,24 @@ import {
 } from '../versus/versusData';
 import {
   formatGap,
+  greetingOf,
   matesOf,
   stretchesOf,
   verdictOf,
   weeksOf,
   type Verdict,
 } from './homeData';
+import { createDusk, type Dusk } from './dusk';
 import { createPlayer, type Player } from './player';
 import { askTwice } from '../twice';
+import { readLook } from '../battle/looks';
+import { routeGlyph } from '../upload/routeGlyph';
+import battlePicture from './art/battle.jpg';
+import twinPicture from './art/me.jpg';
+import shotA from './art/run-1.jpg';
+import shotB from './art/run-2.jpg';
+import shotC from './art/run-3.jpg';
+import shotD from './art/run-4.jpg';
 import './home.css';
 
 /** What the page needs of the browser's store of my runs. */
@@ -74,6 +84,16 @@ const ICON_PAUSE =
   '<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14" stroke="currentColor" stroke-width="3"/></svg>';
 const ICON_PLAY =
   '<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5l11 7-11 7z" fill="currentColor"/></svg>';
+/** The grounds my last runs are shown on, in this order. Photos of nobody in particular (public domain). */
+const SHOTS = [shotA, shotB, shotC, shotD];
+/** What my newest self wears at the opening when no shirt was picked for that run. */
+const WHITE_SHIRT = '#ffffff';
+/** "20분 29초", "1시간 2분 5초": a time as people say it. */
+const spoken = (seconds: number) => {
+  const whole = Math.round(seconds);
+  const [hours, minutes] = [Math.floor(whole / 3600), Math.floor(whole / 60)];
+  return `${hours ? `${hours}시간 ` : ''}${minutes % 60}분 ${String(whole % 60).padStart(2, '0')}초`;
+};
 /** A figure with its unit: whatever is not a number is set smaller beside it. */
 const figure = (words: string) =>
   words.replace(/[^\d\s.:'"–]+/g, '<small>$&</small>');
@@ -164,11 +184,12 @@ export function gapPicture(
 }
 
 /**
- * The app's shell and its home screen. Home is the reading of the newest run against my past self, the way a
- * photo-finish is read: what happened in words and which two runs are meant, then one column with the two runners,
- * a ruler of the course, the gap along it and the kilometres under it, all on one distance axis and moved by one
- * line. Beside it the answer as numbers, the days I ran this course and the map. The other tabs (records, battle,
- * my twin) are shown in the same shell.
+ * The app's shell and its home screen. Home opens on one picture: my newest self running ahead of the one before at
+ * the end of the day, with the four things people share of a run (distance, pace, time, the course). Under it are the
+ * ways on: my last runs, the battle, my twin. One press away is the race against my past self, read the way a
+ * photo-finish is read: the two runners, a ruler of the course, the gap along it and the kilometres under it, all on
+ * one distance axis and moved by one line; beside it the answer as numbers, the days I ran this course and the map.
+ * The other tabs (records, battle, my twin) are shown in the same shell.
  */
 export function createHomePage(options: HomeOptions = {}): HTMLElement {
   const { storage } = options;
@@ -181,7 +202,7 @@ export function createHomePage(options: HomeOptions = {}): HTMLElement {
   /** What the last upload brought in, said once. */
   let notice = '';
   /** Which screen is shown; kept while the page is drawn again. */
-  let view: 'home' | 'battle' | 'records' | 'me' = 'home';
+  let view: 'home' | 'race' | 'battle' | 'records' | 'me' = 'home';
   /** The battle line-up, made once so the people entered stay while other screens are looked at. */
   let lineup: HTMLElement | null = null;
   /** The twin screens made so far, by the record they are for, and the record whose twin is shown. */
@@ -193,14 +214,20 @@ export function createHomePage(options: HomeOptions = {}): HTMLElement {
     return runs.get(record.id)!;
   };
 
-  /** The runners of the first screen; taken away before the page is drawn again. */
+  /** The pictures and what moves them; taken away before the page is drawn again. */
+  let dusk: Dusk | null = null;
   let pair: Pair | null = null;
+  /** Brings the race's two runners in, the first time that screen is opened: a 3D picture costs too much unseen. */
+  let bringPair: (() => void) | null = null;
   let player: Player | null = null;
   let course: CourseMap | null = null;
   let watching: IntersectionObserver | null = null;
   let drawn = 0;
   function closeStage(): void {
     drawn++;
+    dusk?.close();
+    dusk = null;
+    bringPair = null;
     player?.close();
     player = null;
     pair?.close();
@@ -300,13 +327,31 @@ export function createHomePage(options: HomeOptions = {}): HTMLElement {
     problems.length
       ? `<ul class="hm-problems" role="alert">${problems.map(({ fileName, message }) => `<li>${plain(fileName)}: ${plain(message)}</li>`).join('')}</ul>`
       : '';
-  /** The way into the game. Quiet here: only the battle itself looks like a game. */
-  const battleCard = () => `
-    <section class="hm-invite">
-      <h2 class="hm-k">친구랑 붙어 보기</h2>
-      <p>친구의 기록이나 분신 파일을 올리면 네 명까지 같이 달려요.</p>
-      <button type="button" class="btn-line hm-battle">대결하러 가기</button>
+  /** The picture home opens on. The sky is the page's own; the track and the runners are drawn over it (dusk.ts). */
+  const opening = (words: string) => `
+    <section class="hm-open">
+      <div class="hm-sky" aria-hidden="true"><i class="hm-lamps"></i><i class="hm-trees"></i></div>
+      <canvas class="hm-dusk" aria-hidden="true"></canvas>
+      <div class="hm-over">${words}</div>
     </section>`;
+  /** The two other things to do here, each shown by a picture of itself. */
+  const ways = (some: boolean) => `
+    <div class="hm-ways">
+      <section class="hm-invite">
+        <img src="${battlePicture}" alt="" width="1660" height="838" />
+        <div><h2>친구와 대결</h2><p>기록 파일만 있으면 네 명까지 한 트랙에서</p></div>
+        <button type="button" class="btn-main hm-battle">대결하기</button>
+      </section>
+      ${
+        some
+          ? `<section class="hm-mine-too">
+        <img src="${twinPicture}" alt="" width="1030" height="883" />
+        <div><h2>내 분신</h2><p>옷 색을 고르고 친구에게 보내기</p></div>
+        <button type="button" class="btn-main hm-twin">꾸미기</button>
+      </section>`
+          : ''
+      }
+    </div>`;
 
   function show(): void {
     closeStage();
@@ -320,27 +365,19 @@ export function createHomePage(options: HomeOptions = {}): HTMLElement {
         <div class="hm-main" id="hm-main" tabindex="-1">
           ${trouble()}
           <section class="hm-view hm-home">
-            <div class="hm-start">
-              <div class="hm-first">
+            ${opening(`
+              <div class="hm-words">
                 <h1>과거의 나를 추월하다</h1>
-                <p class="hm-say">시계나 러닝 앱에서 내보낸 GPX나 FIT 파일을 올리면, 지난 나와 나란히 달리게 해 줘요.</p>
-                <div class="hm-ways">
-                  <label class="hm-upload btn-main">${ICON_UP}첫 기록 올리기
+                <p class="hm-greet">러닝 기록을 올리면 지난 나와 나란히 달릴 수 있어요.</p>
+                <div class="hm-acts">
+                  <label class="hm-upload btn-main">첫 기록 올리기
                     <input type="file" class="hm-file" multiple accept=".gpx,.fit" />
                   </label>
-                  <button type="button" class="btn-line hm-sample">샘플 기록으로 먼저 보기</button>
+                  <button type="button" class="btn-line hm-sample">샘플로 먼저 보기</button>
                 </div>
-                <p class="hm-howto">스트라바나 가민 커넥트에서 활동을 열고 GPX로 내보내면 돼요. 샘플은 지어낸 기록 두 개예요.</p>
-              </div>
-              <svg class="hm-sketch" viewBox="0 0 360 190" aria-hidden="true">
-                <path d="M0 30H360M0 30v12M90 30v12M180 30v12M270 30v12M360 30v12M45 30v6M135 30v6M225 30v6M315 30v6"/>
-                <path d="M0 120H360" class="hm-faint"/>
-                <path d="M0 120C50 138 110 150 160 142S230 104 270 90S335 74 360 70" class="hm-drawn"/>
-                <path d="M226 18V160" class="hm-read"/>
-                <text x="360" y="186" text-anchor="end">예시 그림</text>
-              </svg>
-              ${battleCard()}
-            </div>
+                <p class="hm-howto">스트라바나 가민 커넥트에서 내보낸 GPX, FIT 파일이면 돼요. 샘플은 지어낸 기록 두 개예요.</p>
+              </div>`)}
+            ${ways(false)}
           </section>
           <section class="hm-view hm-arena" hidden></section>
           <section class="hm-view hm-records" hidden></section>
@@ -411,11 +448,65 @@ export function createHomePage(options: HomeOptions = {}): HTMLElement {
           ${versus ? `<span class="hm-who">${keys}</span>` : ''}
         </div>
       </section>`;
+    const greeting = greetingOf(
+      newest.metres,
+      base && days[1],
+      said ? said.ahead : null,
+    );
+    const latest = [...all]
+      .sort((a, b) => b.record.startMs - a.record.startMs)
+      .slice(0, SHOTS.length);
     page.innerHTML = `
       ${rail(true)}
       <div class="hm-main" id="hm-main" tabindex="-1">
         ${trouble()}
         <section class="hm-view hm-home">
+          ${opening(`
+            <dl class="hm-sum">
+              <div><dt>거리</dt><dd>${formatKm(newest.metres)}</dd></div>
+              <div><dt>페이스</dt><dd>${formatPace(newest.pace)} /km</dd></div>
+              <div><dt>시간</dt><dd>${spoken(newest.seconds)}</dd></div>
+            </dl>
+            <div class="hm-way"></div>
+            <div class="hm-words">
+              <h1>${greeting.head}</h1>
+              <p class="hm-greet">${greeting.say}</p>
+              <div class="hm-acts">
+                ${versus ? '<button type="button" class="btn-main hm-together">나란히 달리기</button>' : ''}
+                <button type="button" class="${versus ? 'btn-line' : 'btn-main'} hm-course">기록 자세히</button>
+              </div>
+            </div>`)}
+          <section class="hm-last">
+            <div class="hm-khead">
+              <h2>최근 러닝</h2>
+              <p><span class="hm-count">${month + 1}월 ${inMonth.length}번, ${formatKm(inMonth.reduce((sum, { metres }) => sum + metres, 0))}</span><button type="button" class="hm-to-records">기록 전체 보기</button></p>
+            </div>
+            <div class="hm-shots">
+              ${latest
+                .map(
+                  (
+                    run,
+                    i,
+                  ) => `<button type="button" class="hm-shot" style="background-image:url('${SHOTS[i]}')">
+                <b>${formatLongDay(run.record.startMs)}</b>
+                <strong>${formatKm(run.metres)}</strong>
+                <span>${formatDuration(run.seconds * 1000)}, ${formatPace(run.pace)} /km</span>
+              </button>`,
+                )
+                .join('')}
+              ${
+                latest.length < SHOTS.length
+                  ? `<label class="hm-upload hm-next">${ICON_UP}다음 기록 올리기
+                <input type="file" class="hm-file" multiple accept=".gpx,.fit" />
+              </label>`
+                  : ''
+              }
+            </div>
+          </section>
+          ${ways(true)}
+        </section>
+        <section class="hm-view hm-race" hidden>
+          <button type="button" class="btn-plain btn-back hm-to-home">홈</button>
           <header class="hm-top">
             <div class="hm-verdict">
               <h1>${said ? said.head : `${formatKm(newest.metres)}를 달렸어요`}</h1>
@@ -517,21 +608,26 @@ export function createHomePage(options: HomeOptions = {}): HTMLElement {
               <div>
                 <h2 class="hm-k">${month + 1}월에 달린 거리</h2>
                 <div class="hm-mid">${figure(formatKm(inMonth.reduce((sum, { metres }) => sum + metres, 0)))}</div>
-                <p class="hm-count">${inMonth.length}번 달렸어요</p>
+                <p class="hm-times">${inMonth.length}번 달렸어요</p>
               </div>
               <figure class="hm-weekly">
                 <figcaption>최근 4주 (km)</figcaption>
                 <div class="hm-weeks">${weeks.map((metres, i) => `<div><i data-km="${metres ? (metres / 1000).toFixed(1) : '0'}" style="height:${((metres / most) * 100).toFixed(0)}%"${i === 3 ? ' class="hm-this"' : ''}></i><small>${['3주 전', '2주 전', '지난주', '이번 주'][i]}</small></div>`).join('')}</div>
               </figure>
             </section>
-            ${battleCard()}
           </div>
         </section>
         <section class="hm-view hm-arena" hidden></section>
         <section class="hm-view hm-records" hidden></section>
         <section class="hm-view hm-me" hidden></section>
       </div>`;
-    wire(newest, all, versus, mates, said);
+    page.querySelector('.hm-way')!.append(routeGlyph(newest.record));
+    page
+      .querySelectorAll('.hm-shot')
+      .forEach((shot, i) =>
+        shot.querySelector('b')!.after(routeGlyph(latest[i].record)),
+      );
+    wire(newest, all, versus, mates, said, latest);
   }
 
   function wire(
@@ -540,6 +636,7 @@ export function createHomePage(options: HomeOptions = {}): HTMLElement {
     versus: Versus | null = null,
     mates: RecordRun[] = [],
     said: Verdict | null = null,
+    latest: RecordRun[] = [],
   ): void {
     const on = (selector: string, act: (index: number) => void) =>
       page
@@ -558,6 +655,7 @@ export function createHomePage(options: HomeOptions = {}): HTMLElement {
     // One screen for each tab of the rail.
     const views = {
       home: page.querySelector<HTMLElement>('.hm-home'),
+      race: page.querySelector<HTMLElement>('.hm-race'),
       battle: page.querySelector<HTMLElement>('.hm-arena'),
       records: page.querySelector<HTMLElement>('.hm-records'),
       me: page.querySelector<HTMLElement>('.hm-me'),
@@ -575,7 +673,8 @@ export function createHomePage(options: HomeOptions = {}): HTMLElement {
       for (const screen of Object.values(views))
         if (screen) screen.hidden = screen !== shown;
       page.querySelectorAll('.hm-rail .hm-tab').forEach((tab) => {
-        if (tab.classList.contains(`hm-to-${to}`))
+        // The race is a part of home: it is opened from there and leads back there.
+        if (tab.classList.contains(`hm-to-${to === 'race' ? 'home' : to}`))
           tab.setAttribute('aria-current', 'page');
         else tab.removeAttribute('aria-current');
       });
@@ -595,13 +694,21 @@ export function createHomePage(options: HomeOptions = {}): HTMLElement {
         if (list) shown.replaceChildren(list);
       } else if (to === 'me') {
         showTwin(shown);
-      } else {
+      } else if (to === 'race') {
         // Hidden, the runners' picture had no size.
         pair?.resize();
+        bringPair?.();
       }
       // Nothing runs unseen; coming back, it stands where it was left.
-      if (to !== 'home') player?.pause();
+      if (to !== 'race') player?.pause();
       page.querySelector('.hm-main')?.scrollTo({ top: 0 });
+      page.classList.toggle('hm-front', to === 'home');
+      // My twin may have been given another shirt meanwhile.
+      if (to === 'home' && newest && wears !== shirtOf(newest)) {
+        dusk?.close();
+        dusk = null;
+        void openOn(newest, versus !== null);
+      }
     };
     on('.hm-battle', () =>
       options.battle ? go('battle') : options.onBattle?.(),
@@ -653,11 +760,33 @@ export function createHomePage(options: HomeOptions = {}): HTMLElement {
     // Drawn again (a record came in, or the store was read again): the screen that was open stays open.
     const kept = view;
     view = 'home';
+    page.classList.add('hm-front');
     if (kept !== 'home' && views[kept]) go(kept);
+    void openOn(newest, versus !== null);
+    const main = page.querySelector<HTMLElement>('.hm-main')!;
+    const opening = page.querySelector<HTMLElement>('.hm-open')!;
+    main.addEventListener(
+      'scroll',
+      () =>
+        page.classList.toggle(
+          'hm-past',
+          main.scrollTop > opening.offsetHeight - 64,
+        ),
+      { passive: true },
+    );
     if (!newest) return;
     const everyone = all.map(({ record }) => record);
     on('.hm-twin', () => (options.twin ? go('me') : options.onTwin?.(newest)));
     on('.hm-course', () => options.onCourse?.(newest.record, everyone));
+    on('.hm-shot', (index) =>
+      options.onCourse?.(latest[index].record, everyone),
+    );
+    // Straight into it, from the start line.
+    on('.hm-together', () => {
+      go('race');
+      player?.seek(0);
+      player?.play();
+    });
     page
       .querySelectorAll<HTMLButtonElement>('.hm-forget')
       .forEach((button, index) =>
@@ -671,6 +800,55 @@ export function createHomePage(options: HomeOptions = {}): HTMLElement {
     );
     bringMap(newest, versus);
     if (versus && said) void replay(versus, said);
+  }
+
+  const shirtOf = (run: RecordRun | null) =>
+    (run && readLook(run.record.id)?.shirt) || WHITE_SHIRT;
+  /** The shirt my newest self was last drawn in. */
+  let wears = '';
+
+  /** Sets the opening picture going. It runs only while it is seen, and stands still for whoever asked for less motion. */
+  async function openOn(
+    newest: RecordRun | null,
+    withPast: boolean,
+  ): Promise<void> {
+    const mine = drawn;
+    const canvas = page.querySelector<HTMLCanvasElement>('.hm-dusk');
+    if (!canvas) return;
+    const shirt = shirtOf(newest);
+    wears = shirt;
+    try {
+      const made = await createDusk(
+        canvas,
+        shirt,
+        // With nothing uploaded the picture shows what the app is for.
+        withPast || !newest,
+      );
+      if (mine !== drawn || wears !== shirt) {
+        made.close();
+        return;
+      }
+      dusk = made;
+      canvas.classList.add('hm-ready');
+    } catch (error) {
+      // Without 3D the sky and the words are still there.
+      console.error(error);
+      return;
+    }
+    if (!('IntersectionObserver' in window)) return;
+    const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const seen = new IntersectionObserver(([{ isIntersecting }]) => {
+      page.classList.toggle('hm-going', isIntersecting && !still);
+      if (!still) dusk?.run(isIntersecting);
+    });
+    seen.observe(canvas);
+    const before = watching;
+    watching = {
+      disconnect() {
+        seen.disconnect();
+        before?.disconnect();
+      },
+    } as IntersectionObserver;
   }
 
   /** Where a run is on the earth after some seconds. */
@@ -966,7 +1144,10 @@ export function createHomePage(options: HomeOptions = {}): HTMLElement {
     } as IntersectionObserver;
 
     const canvas = page.querySelector<HTMLCanvasElement>('.hm-stage canvas');
-    if (canvas) {
+    if (view !== 'race')
+      await new Promise<void>((opened) => (bringPair = opened));
+    bringPair = null;
+    if (canvas && mine === drawn) {
       try {
         const runners = await createPair(canvas, widest);
         if (mine !== drawn) {
