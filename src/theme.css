@@ -118,7 +118,7 @@ button:disabled {
   min-height: 44px;
   padding: 0 18px;
   border: 1px solid transparent;
-  border-radius: var(--r-ctl);
+  border-radius: 22px;
   font-size: 15px;
   font-weight: var(--label-weight);
   white-space: nowrap;
