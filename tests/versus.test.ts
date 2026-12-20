@@ -491,6 +491,35 @@ await test('names at the ends of the lines never touch', () => {
   equal(spreadOut([100, 98, 103], 19, 104), [85, 66, 104], 'kept inside');
 });
 
+await test('in a laptop window four lanes have room for their names', async () => {
+  const root = document.createElement('div');
+  document.body.append(root);
+  const runs = [28, 21].map((days, i) =>
+    madeUp(NOON - days * DAY, [310 + i * 20, 330]),
+  );
+  const { element, ready, close } = openGroupScreen(root, [
+    ...runs,
+    today,
+    lastWeek,
+  ]);
+  try {
+    await ready;
+    press(element.querySelector('.plot')!, 'End');
+    const boxes = [...element.querySelectorAll('.vs-lane')]
+      .map((lane) => lane.getBoundingClientRect())
+      .sort((a, b) => a.top - b.top);
+    equal(boxes.length, 4, 'lanes');
+    equal(
+      boxes.slice(1).every((box, i) => box.top >= boxes[i].bottom - 1),
+      true,
+      'no name lies on the one above it',
+    );
+  } finally {
+    close();
+    root.remove();
+  }
+});
+
 await test('three runs: a lane each, set against the newest', async () => {
   const root = document.createElement('div');
   document.body.append(root);

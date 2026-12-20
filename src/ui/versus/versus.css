@@ -522,8 +522,8 @@
   }
 }
 
-/* A low window: the lanes lie close together, so a name and what is said of it share a line. */
-@media (max-height: 780px) and (min-width: 821px) {
+/* The lanes lie close together in every laptop window, so a name and what is said of it share a line. */
+@media (min-width: 821px) {
   .versus-screen:not(.vs-battle) .vs-lane span {
     display: inline;
     margin-left: 8px;
