@@ -4,6 +4,7 @@ import { summarizeGpx } from '../../align/summarizeGpx';
 import { runTotals, type RunTotals } from '../upload/totals';
 import {
   coursePoints,
+  kmSplits,
   paceAlong,
   STEP_M,
   summarySplits,
@@ -11,9 +12,8 @@ import {
   type Split,
 } from './courseProfile';
 
-/** One record with everything the course and comparison screens read from it. */
+/** One run with everything the comparison screens read from it. */
 export interface Run extends RunTotals {
-  record: UploadedRecord;
   /** One sample per second, as 김재환's comparison functions take it. */
   track: ReturnType<typeof normalizeGpx>;
   points: CoursePoint[];
@@ -22,7 +22,30 @@ export interface Run extends RunTotals {
   splits: Split[];
 }
 
-export function readRun(record: UploadedRecord): Run {
+/** A run of my own: the uploaded record it came from is still there. */
+export interface RecordRun extends Run {
+  record: UploadedRecord;
+}
+
+/**
+ * A run that only exists as its one-second replay, as a friend's twin file brings it: the GPS points as recorded
+ * are not in the file, so its numbers come from the replay.
+ */
+export function trackRun(track: Run['track']): Run {
+  const points = coursePoints(track.samples, track.durationSeconds);
+  const { distance, covered } = points[points.length - 1];
+  return {
+    metres: distance,
+    seconds: track.durationSeconds,
+    pace: distance > 0 ? (covered / distance) * 1000 : null,
+    track,
+    points,
+    paces: paceAlong(points),
+    splits: kmSplits(points, null),
+  };
+}
+
+export function readRun(record: UploadedRecord): RecordRun {
   const raw = { name: record.fileName, segments: record.segments };
   const track = normalizeGpx(raw);
   const points = coursePoints(track.samples, track.durationSeconds);

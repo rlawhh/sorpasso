@@ -1,5 +1,7 @@
 import type { KenneyCharacter } from '../../outfit/kenneyOutfit';
-import { loadMini } from '../../twin/miniRunner';
+import type { TwinFile } from '../../parse/twinFile';
+import { loadMini, type MiniLook } from '../../twin/miniRunner';
+import { readRun, trackRun, type Run } from '../course/run';
 import type { UploadedRecord } from '../upload/records';
 import {
   openRace,
@@ -12,10 +14,30 @@ import { tableColumns } from '../versus/splitTable';
 import { SHIRTS } from '../versus/stage';
 import { setAgainst } from '../versus/versusData';
 
-/** One person in a battle: their run and what to call them. */
-export interface Entrant {
-  name: string;
-  record: UploadedRecord;
+/**
+ * One person in a battle and what to call them: with a record of my own kind (a GPX or FIT file), or with the twin
+ * file a friend sent, which brings its run, its character and its clothes.
+ */
+export type Entrant =
+  | { name: string; record: UploadedRecord }
+  | { name: string; twin: TwinFile; fileName: string };
+
+/** What an entrant ran, ready for the race. */
+export const entrantRun = (entrant: Entrant): Run =>
+  'twin' in entrant ? trackRun(entrant.twin.record) : readRun(entrant.record);
+
+/** Who stands in an entrant's lane: a twin as its file says, anyone else in the colour of the lane. */
+export function lookOf(entrant: Entrant, lane: number): MiniLook {
+  if (!('twin' in entrant))
+    return { character: CAST[lane], shirt: SHIRTS[lane] };
+  const { characterId, outfit, accessory } = entrant.twin;
+  return {
+    character: characterId,
+    shirt: outfit.top,
+    bottom: outfit.bottom,
+    shoes: outfit.shoes,
+    ...(accessory ? { accessory } : {}),
+  };
 }
 
 export const MAX_ENTRANTS = 4;
@@ -63,7 +85,7 @@ function behindText(behind: number, inSeconds: boolean): string {
 }
 
 /** A battle: everyone has a place, and what is said is how far behind the first one they are. */
-const BATTLE: RaceVoice = {
+const BATTLE: Omit<RaceVoice, 'cast'> = {
   label: '대결',
   title(moment, distance) {
     const { names, starting, atEnd, finished } = moment;
@@ -90,13 +112,6 @@ const BATTLE: RaceVoice = {
       ? '1등'
       : `${place}등 · ${behindText(best - own, moment.finished)}`;
   },
-  cast: (lane) =>
-    loadMini({
-      character: CAST[lane],
-      shirt: SHIRTS[lane],
-      // ponytail: sized once, when the screen opens; turning a phone or resizing across the limit keeps that size.
-      tall: window.innerWidth <= PHONE_PX ? PHONE_TALL_M : undefined,
-    }),
 };
 
 /** Two to four people run side by side, in the order they were entered. The first one is me. */
@@ -106,9 +121,20 @@ export function openBattleScreen(
   options: VersusOptions = {},
 ): VersusScreen {
   const versus = setAgainst(
-    entrants.map(({ record }) => record),
+    entrants.map(entrantRun),
     entrants.map(({ name }, lane) => cleanName(name, lane)),
     tableColumns(),
   );
-  return openRace(root, versus, BATTLE, { backTo: '참가자', ...options });
+  const voice: RaceVoice = {
+    ...BATTLE,
+    // A line has the colour of its runner's shirt, also when a twin brings its own.
+    colours: entrants.map((entrant, lane) => lookOf(entrant, lane).shirt),
+    cast: (lane) =>
+      loadMini({
+        ...lookOf(entrants[lane], lane),
+        // ponytail: sized once, when the screen opens; turning a phone or resizing across the limit keeps that size.
+        tall: window.innerWidth <= PHONE_PX ? PHONE_TALL_M : undefined,
+      }),
+  };
+  return openRace(root, versus, voice, { backTo: '참가자', ...options });
 }

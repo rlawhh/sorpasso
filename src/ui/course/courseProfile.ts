@@ -77,6 +77,11 @@ export function coursePoints(
             : mix(from.elevation, sample.elevation),
       });
     }
+    if (finish) {
+      // A runner who stood at the finish for a while got there when they got there (`seconds`), but the stop still
+      // counts in the pace (`covered`), as it does anywhere else on the course.
+      points[points.length - 1].covered = covered;
+    }
   });
   return points;
 }

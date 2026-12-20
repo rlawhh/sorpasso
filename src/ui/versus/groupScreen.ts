@@ -69,6 +69,8 @@ export interface RaceVoice {
   /** Under a runner's name. */
   lane(i: number, moment: RaceMoment): string;
   cast?: (lane: number) => Promise<Runner>;
+  /** The colour of each runner's line and dot, when it isn't the lane's own: the shirt the runner wears. */
+  colours?: readonly string[];
 }
 
 /** By seconds once the finishing times count, by metres before; to the fraction, so only a real tie is one. */
@@ -153,7 +155,7 @@ export function openRace(
       return Math.max(...ahead) - Math.min(...ahead);
     }),
   );
-  const colours = SHIRTS.slice(0, runs.length);
+  const colours = voice.colours ?? SHIRTS.slice(0, runs.length);
 
   const element = document.createElement('section');
   element.className = 'versus-screen vs-group';
