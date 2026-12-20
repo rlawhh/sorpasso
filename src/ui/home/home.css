@@ -149,6 +149,10 @@
   color: #fff;
 }
 
+.hm-light.hm-front:not(.hm-past) .hm-rail {
+  color: var(--ink);
+}
+
 .hm-front:not(.hm-past) .hm-rail * {
   color: inherit;
 }
@@ -1648,7 +1652,7 @@ button.hm-chip::after {
   }
 
   .hm-front:not(.hm-past) .hm-tab:not(:disabled):hover {
-    color: #fff;
+    color: inherit;
     opacity: 1;
   }
 }

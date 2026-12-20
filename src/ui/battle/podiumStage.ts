@@ -53,6 +53,8 @@ const SIDE_M = 0.95;
 /** The camera: how far off it stands and how high (metres). */
 const AWAY_M = 8;
 const EYE_M = 1.75;
+/** Where along the track the middle of a stand is (blockWorld.ts). */
+const STAND_M = 11.5;
 
 /** The show: the first block comes up after this, the next one after that (seconds), and the winner is waited for. */
 const FIRST_S = 0.25;
@@ -73,7 +75,7 @@ const onWhite = (shirt: string) =>
     : shirt;
 
 /**
- * The ceremony in the app's stadium: everyone in the order of `places` (1 for the winner; equal places stand equally
+ * The ceremony in the world of blocks: everyone in the order of `places` (1 for the winner; equal places stand equally
  * high). The blocks come up from the last to the first, each one drops onto their own, and the winner comes last.
  */
 export async function createPodium(
@@ -86,7 +88,11 @@ export async function createPodium(
     looks.map((look) => loadMini({ ...look, tall: TALL_M })),
   );
   let horizon = 1;
-  const place = createPlace(canvas, 'noon', () => horizon, [4, 5]);
+  const place = createPlace(canvas, () => horizon, [4, 5]);
+  // The crowd is close behind them, and it is not their moment.
+  place.haze(10, 58);
+  // Before the middle of a stand, so its two flags frame the picture and none is behind the headline.
+  place.pass(STAND_M);
   const { scene } = place;
   const made: { dispose(): void }[] = [];
   const keep = <T extends { dispose(): void }>(thing: T): T => {

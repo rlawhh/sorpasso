@@ -679,12 +679,16 @@ export function createHomePage(options: HomeOptions = {}): HTMLElement {
       records: page.querySelector<HTMLElement>('.hm-records'),
       me: page.querySelector<HTMLElement>('.hm-me'),
     };
-    /** Whatever opens on a picture has the bar lie over it, in white, until the picture is scrolled away. */
+    /** Whatever opens on a picture has the bar lie over it until the picture is scrolled away: home in white, the battle in ink. */
     let covered: HTMLElement | null = null;
     const main = page.querySelector<HTMLElement>('.hm-main')!;
     const cover = (shown: HTMLElement): void => {
       covered = shown.querySelector<HTMLElement>('.hm-open, .lu-cover');
       page.classList.toggle('hm-front', covered !== null);
+      page.classList.toggle(
+        'hm-light',
+        covered?.classList.contains('lu-cover') === true,
+      );
       page.classList.remove('hm-past');
     };
     main.addEventListener(

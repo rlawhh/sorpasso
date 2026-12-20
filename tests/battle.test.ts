@@ -437,7 +437,7 @@ async function choose(panel: HTMLElement, files: File[]): Promise<void> {
   files.forEach((file) => transfer.items.add(file));
   input.files = transfer.files;
   input.dispatchEvent(new Event('change'));
-  const list = panel.querySelector('.up-list')!;
+  const list = panel.querySelector('.lu-list')!;
   while (list.getAttribute('aria-busy') === 'true') {
     await new Promise((done) => setTimeout(done, 10));
   }
@@ -479,6 +479,58 @@ await test('the line-up: two people are needed, names can be typed, and one can 
   }
 });
 
+await test('with nobody there the line-up says how to begin; more people come in by the sheet', async () => {
+  const record = JIHO.record;
+  const own = { ...record, id: 'own', fileName: 'own.gpx' };
+  const panel = createLineupPanel({
+    storage: {
+      listReceivedTwins: () => Promise.resolve([]),
+      saveReceivedTwin: () => Promise.reject(new Error('not asked for')),
+      deleteReceivedTwin: () => Promise.resolve(),
+      listRuns: () => Promise.resolve([own]),
+    },
+  });
+  document.body.append(panel);
+  const seen = () =>
+    [...panel.querySelectorAll<HTMLElement>('.lu-acts button')]
+      .filter((button) => !button.hidden && !button.matches('.lu-older'))
+      .map(text);
+  const sheet = panel.querySelector<HTMLDialogElement>('.lu-give')!;
+  const open = () =>
+    panel.querySelector<HTMLButtonElement>('.lu-more')!.click();
+  try {
+    await new Promise((done) => setTimeout(done, 30));
+    equal(
+      seen(),
+      ['기록 파일 올리기', '내 기록에서 넣기'],
+      'the two ways to put somebody in',
+    );
+    open();
+    equal(sheet.open, true, 'my own records');
+    sheet.querySelector<HTMLButtonElement>('.lu-mine .lu-join')!.click();
+    await choose(panel, [new File(['nothing'], 'broken.gpx')]);
+    equal(seen(), ['대결 시작', '사람 넣기'], 'one is in');
+    equal(
+      [sheet.open, panel.querySelector('.lu-words .up-problems li') !== null],
+      [false, true],
+      'what went wrong with a file is said on the screen itself',
+    );
+    open();
+    await choose(
+      panel,
+      [1, 2, 3].map((hour) => gpxFile(`run-${hour}.gpx`, hour)),
+    );
+    equal(sheet.open, false, 'nobody else fits');
+    equal(
+      panel.querySelector<HTMLButtonElement>('.lu-more')!.disabled,
+      true,
+      'four are in',
+    );
+  } finally {
+    panel.remove();
+  }
+});
+
 await test('someone whose record never moved cannot start, and the line-up says why', async () => {
   const panel = createLineupPanel();
   const spot = new File(
@@ -491,7 +543,7 @@ await test('someone whose record never moved cannot start, and the line-up says 
   const start = panel.querySelector<HTMLButtonElement>('.up-start')!;
   equal(start.disabled, true, 'two people, one of them 0 m');
   equal(
-    text(panel.querySelector('.up-count')),
+    text(panel.querySelector('.lu-standing')),
     '움직인 거리가 없는 기록은 겨룰 수 없어요. 빼 주세요.',
     'why',
   );
@@ -1515,7 +1567,7 @@ await test('the line-up lists past battles: they open, and go after a second pre
   const past = () => [...panel.querySelectorAll('.lu-past li')];
   try {
     equal(
-      panel.querySelector<HTMLElement>('.lu-past')!.hidden,
+      panel.querySelector<HTMLElement>('.lu-older')!.hidden,
       true,
       'nothing to say about none',
     );
@@ -1527,7 +1579,11 @@ await test('the line-up lists past battles: they open, and go after a second pre
       '1월 20일지호 우승지호 10:40, 나 11:00, 민수 11:302.00 km',
       'when, who, the times, how far',
     );
+    panel.querySelector<HTMLButtonElement>('.lu-older')!.click();
+    const sheet = panel.querySelector<HTMLDialogElement>('.lu-past')!;
+    equal(sheet.open, true, 'they open over the line-up');
     past()[1].querySelector<HTMLButtonElement>('.lu-open')!.click();
+    equal(sheet.open, false, 'and make way for the ceremony');
     const podium = document.querySelector<HTMLElement>('.podium-screen')!;
     equal(text(podium.querySelector('h1')), '지호 우승', 'its ceremony');
     equal(
