@@ -92,8 +92,7 @@ export function openPairScreen(
   const widest = Math.max(
     ...leads.map((_, k) => Math.abs(gapAt((k / STEPS) * total))),
   );
-  // Who led is only asked where it is known; a hole in between changes nothing about who passed whom.
-  const passed = lastPassing(carried(leads));
+  const passed = seenPassing(leads);
 
   const element = document.createElement('section');
   element.className = 'versus-screen vs-pair';
@@ -157,11 +156,7 @@ export function openPairScreen(
     nameLeader(early, leads[Math.round((passed * STEPS) / 2)]);
   }
   // On one course by the finishing times, as the result and the table say it.
-  nameLeader(
-    late,
-    same ? -finishedBefore(versus, 1) : (known[known.length - 1] ?? null),
-    true,
-  );
+  nameLeader(late, same ? -finishedBefore(versus, 1) : leads[STEPS], true);
 
   const map: MiniMap | null = same
     ? createMiniMap(
@@ -400,6 +395,17 @@ export function carried(leads: readonly (number | null)[]): number[] {
   const filled: number[] = [];
   leads.forEach((lead, k) => filled.push(lead ?? filled[k - 1] ?? 0));
   return filled;
+}
+
+/**
+ * The same for a curve with holes. Null too when GPS was lost just before the passing or after it: then nobody saw
+ * where the lead changed hands for good.
+ */
+export function seenPassing(leads: readonly (number | null)[]): number | null {
+  const share = lastPassing(carried(leads));
+  if (share === null) return null;
+  const spot = Math.round(share * (leads.length - 1));
+  return leads.slice(spot - 1).includes(null) ? null : share;
 }
 
 /** Where (share of the course) the one leading at the end took the lead for good; null when they led all along. */

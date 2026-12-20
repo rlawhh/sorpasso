@@ -7,7 +7,7 @@ import {
   verdictOf,
   weeksOf,
 } from '../src/ui/home/homeData';
-import { readRun } from '../src/ui/course/run';
+import { readRun, trackRun } from '../src/ui/course/run';
 import { setAgainst, type Versus } from '../src/ui/versus/versusData';
 import type { UploadedRecord } from '../src/ui/upload/records';
 
@@ -124,6 +124,81 @@ await test('slower this time is said plainly, without blame', () => {
     'headline',
   );
   equal(said.say.endsWith('1분 0초 느렸어요.'), true, said.say);
+});
+
+/** A replay with a spot every second; GPS was lost in the seconds of `gaps`. */
+const replay = (lng: number, distances: number[], gaps: number[] = []) =>
+  trackRun({
+    durationSeconds: distances.length - 1,
+    samples: distances.map((distance, second) => ({
+      lat: 33 + distance / METRES_PER_DEGREE,
+      lng,
+      speed: second > 0 ? distance - distances[second - 1] : 0,
+      distance,
+      elevation: null,
+      ...(gaps.includes(second) ? { gap: true } : {}),
+    })),
+  });
+
+await test('when nobody saw who was ahead at the end, no earlier number is given instead', () => {
+  // The first run passed 5.5 m, where the other one ended, while GPS was lost.
+  const said = verdictOf(
+    setAgainst(
+      [
+        replay(125.5, [0, 5, 6, 6, 6, 11], [2, 3]),
+        replay(126, [0, 1.1, 2.2, 3.3, 4.4, 5.5]),
+      ],
+      ['A', 'B'],
+    ),
+    ['A', 'B'],
+  );
+  equal(said.leads[said.leads.length - 1], null, 'the end is not known');
+  equal([said.ahead, said.passed], [null, null], 'so nothing is claimed');
+  equal(said.say.includes('초'), false, said.say);
+});
+
+await test('a passing while GPS was lost has no place, and the line has a hole there', () => {
+  // Behind until GPS is lost between 10 m and 20 m, ahead when it is back.
+  const fast = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 10, 40, 41, 42, 43, 44, 45];
+  const versus = setAgainst(
+    [
+      replay(125.5, fast, [11]),
+      replay(
+        125.5,
+        Array.from({ length: 21 }, (_, second) => second * 2.25),
+      ),
+    ],
+    ['A', 'B'],
+  );
+  const said = verdictOf(versus, ['A', 'B']);
+  equal(said.leads.includes(null), true, 'there is a hole');
+  equal([said.passed, said.lead], [null, '이번에는'], 'no place is made up');
+  const line = gapPicture(said, versus.total, ['A', 'B']).match(
+    /<path d="([^"]+)" class="hm-line"/,
+  )![1];
+  equal(line.split('M').length > 2, true, 'the line is drawn in pieces');
+});
+
+await test('nothing can be uploaded before the store has answered, so no upload is overwritten by its answer', async () => {
+  let answer = () => {};
+  const page = createHomePage({
+    storage: {
+      ...memory([]),
+      listRuns: () =>
+        new Promise<UploadedRecord[]>((done) => (answer = () => done([]))),
+    },
+  });
+  document.body.append(page);
+  await settle();
+  equal(page.querySelector('input[type="file"]'), null, 'no way to upload yet');
+  answer();
+  await settle();
+  equal(
+    page.querySelector('input[type="file"]') !== null,
+    true,
+    'now there is',
+  );
+  page.remove();
 });
 
 await test('only runs on the same course are the days of this course, newest first', () => {

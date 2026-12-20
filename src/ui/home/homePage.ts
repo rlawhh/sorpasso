@@ -13,8 +13,8 @@ import {
   type UploadProblem,
 } from '../upload/records';
 import { formatKm, formatPace } from '../upload/totals';
-import { plain, probeAlong, slideAlong } from '../plot';
-import { carried } from '../versus/pairScreen';
+import { linePath, plain, probeAlong, slideAlong } from '../plot';
+import { brokenLine, carried } from '../versus/pairScreen';
 import { gapTable } from '../versus/splitTable';
 import { createPair, type Pair } from '../versus/stage';
 import {
@@ -127,13 +127,15 @@ export function gapPicture(
   const scale = Math.min((H - 56) / (up + down), 16);
   const MID = 28 + up * scale;
   const x = (k: number) => (k / (shape.length - 1)) * W;
-  const line = shape
-    .map(
-      (lead, k) =>
-        `${k ? 'L' : 'M'}${x(k).toFixed(1)} ${(MID - lead * scale).toFixed(1)}`,
-    )
-    .join('');
-  const area = `${line}L${W} ${MID}L0 ${MID}Z`;
+  const spot = (lead: number, k: number): [number, number] => [
+    x(k),
+    MID - lead * scale,
+  ];
+  // Where GPS was lost the line has a hole, and nothing is filled.
+  const line = brokenLine(
+    leads.map((lead, k) => (lead === null ? null : spot(lead, k))),
+  );
+  const area = `${linePath([[0, MID], ...leads.map((lead, k) => spot(lead ?? 0, k)), [W, MID]])}Z`;
   const marks = [];
   for (let km = 1; km * 1000 < total; km++) {
     const at = ((km * 1000) / total) * W;
@@ -1227,9 +1229,9 @@ export function createHomePage(options: HomeOptions = {}): HTMLElement {
 
       // The lead changing hands is the moment the whole app is about: say it once, loudly. It is one of two states,
       // so a second change while the first is still shown goes on from where the words are, not from nothing.
-      const sign = Math.sign(
-        shape[Math.round(share * (shape.length - 1))] ?? 0,
-      );
+      // Coming back from a GPS hole is not such a moment: nobody saw when it happened.
+      if (ahead == null) side = 0;
+      const sign = Math.sign(ahead ?? 0);
       if (made.playing && side !== 0 && sign !== 0 && sign !== side) {
         flash.textContent = sign > 0 ? '앞질렀어요' : '따라잡혔어요';
         flash.classList.add('hm-said');
