@@ -455,7 +455,8 @@
 }
 
 /*
- * All my records, as a wall of days: each is a picture of its course under one of the four skies of home. The whole
+ * All my records, as a wall of days: each is a picture of its course under the sky it was run under, one
+ * of the four of home. The whole
  * tile is the checkbox's label, so it is picked by pressing anywhere on it. What is picked waits in a bar at the foot.
  */
 .hm-view.hm-records .up-panel {
@@ -482,7 +483,7 @@
 
 .hm-records .up-list:has(.up-row) {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(272px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(max(272px, 22%), 1fr));
   gap: 12px;
 }
 
@@ -510,15 +511,15 @@
   color: #fff;
 }
 
-.hm-records .up-row:nth-child(4n + 2) {
+.hm-records .up-row[data-hour='noon'] {
   --sky: linear-gradient(#2a78bd, #62a7db 55%, #a9cfe4);
 }
 
-.hm-records .up-row:nth-child(4n + 3) {
+.hm-records .up-row[data-hour='sunset'] {
   --sky: linear-gradient(#34466c, #8a7590 48%, #d99a7e 88%);
 }
 
-.hm-records .up-row:nth-child(4n) {
+.hm-records .up-row[data-hour='night'] {
   --sky: linear-gradient(#0f1a2e, #1d3050 60%, #2f4866);
 }
 
