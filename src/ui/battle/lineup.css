@@ -66,12 +66,10 @@
 .lu-body {
   display: grid;
   grid-template:
-    'head foot' auto
-    'problems foot' auto
-    'list foot' auto
-    'list add' auto
-    'list mine' auto
-    'list kept' 1fr
+    'head side' auto
+    'problems side' auto
+    'list side' auto
+    'past side' 1fr
     'note note' auto / minmax(0, 1fr) 320px;
   gap: 0 64px;
   max-width: 1920px;
@@ -186,16 +184,7 @@
 }
 
 /* What can still be put in (my own records, friends' twins kept from earlier): a plain list under its heading. */
-.lu-mine {
-  grid-area: mine;
-}
-
-.lu-kept {
-  grid-area: kept;
-}
-
 .lu-shelf {
-  align-self: start;
   margin-top: 32px;
 }
 
@@ -256,12 +245,77 @@
   justify-content: flex-end;
 }
 
+.lu-side {
+  grid-area: side;
+}
+
+/* The battles before this one: a line each, pressed to see its ceremony again. */
+.lu-past {
+  grid-area: past;
+  margin-top: 56px;
+}
+
+.lu-past h2 {
+  margin: 0 0 14px;
+  font-size: 26px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+}
+
+.lu-past ul {
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--line);
+  list-style: none;
+}
+
+.lu-past li {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  border-bottom: 1px solid var(--line);
+}
+
+.lu-result {
+  display: grid;
+  flex: 1;
+  grid-template-columns: 84px minmax(0, 0.8fr) minmax(0, 1.6fr) auto;
+  align-items: center;
+  gap: 24px;
+  min-width: 0;
+  min-height: 60px;
+  padding: 10px 0;
+  text-align: left;
+}
+
+.lu-result b {
+  overflow: hidden;
+  font-size: 16px;
+  font-weight: 550;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lu-result span {
+  color: var(--sub);
+  font-size: 14px;
+}
+
+.lu-result span:last-child {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.lu-past .lu-forget {
+  justify-content: flex-end;
+  font-size: 14px;
+}
+
 /* How many there are, and the one button. */
 .lu-body .up-foot {
   position: static;
   display: flex;
   flex-direction: column;
-  grid-area: foot;
   align-items: stretch;
   justify-content: flex-start;
   gap: 12px;
@@ -295,7 +349,7 @@
 }
 
 .lu-body .up-add {
-  grid-area: add;
+  width: 100%;
   margin-top: 20px;
 }
 
@@ -308,6 +362,7 @@
 }
 
 @media (hover: hover) and (pointer: fine) {
+  .lu-result:hover b,
   .lu-join:hover {
     text-decoration: underline;
     text-underline-offset: 3px;
@@ -319,12 +374,8 @@
     display: block;
   }
 
-  .lu-body > :is(.lu-list, .up-foot, .up-add) {
+  .lu-body > :is(.lu-list, .lu-side) {
     margin-top: 24px;
-  }
-
-  .lu-body .up-add {
-    width: 100%;
   }
 }
 

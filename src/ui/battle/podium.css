@@ -1,22 +1,15 @@
 /*
- * The ceremony after a battle: the same stadium, at the end of the day. Who won stands on the left as home writes over
- * its picture; everyone's time is a list on white paper, as lists are in the app.
+ * The ceremony after a battle: the same stadium, in full daylight. The headline stands in the middle over the podium,
+ * and who it was and how long they took is written on the ground under each of them. No boxes: the picture is enough.
  */
 .podium-screen {
   position: fixed;
   z-index: var(--z-podium);
   inset: 0;
-  display: grid;
-  grid-template:
-    'head list' auto
-    '.    acts' auto
-    '.    .' minmax(0, 1fr) / minmax(0, 1fr) 400px;
-  gap: 16px 40px;
-  padding: 84px 40px 32px;
   overflow: hidden;
-  background: #34466c;
+  background: linear-gradient(#2f7fc4, #6fb0e0 24%, #cfe6f3 46%, #c25a43 46%);
   color: #fff;
-  animation: pd-in 0.6s var(--ease) both;
+  animation: pd-in 0.45s var(--ease) both;
 }
 
 @keyframes pd-in {
@@ -28,7 +21,14 @@
 .pd-stage {
   position: absolute;
   inset: 0;
+  isolation: isolate;
   overflow: hidden;
+  opacity: 0;
+  transition: opacity 0.4s var(--ease);
+}
+
+.vs-ready > .pd-stage {
+  opacity: 1;
 }
 
 .pd-stage canvas {
@@ -38,293 +38,332 @@
   height: 100%;
 }
 
-.pd-stage > :is(canvas, .bt-sky) {
-  opacity: 0;
-  transition: opacity 0.4s var(--ease);
+/* From the back: the sky (the stage puts it there), the light, the ground with everyone on it, the paper. */
+.pd-rays {
+  z-index: 1;
 }
 
-.podium-screen.vs-ready .pd-stage > :is(canvas, .bt-sky) {
+.pd-figures {
+  z-index: 2;
+}
+
+.pd-paper {
+  z-index: 3;
+}
+
+/* The light is there for the winner. */
+.pd-stage .pd-rays {
+  opacity: 0;
+  transition: opacity 0.8s var(--ease);
+}
+
+.pd-won .pd-stage .pd-rays {
   opacity: 1;
 }
 
-/* Darker towards the top and the left, so that white can be read on it. */
+/* Darker at the foot, so that white can be read there. */
 .pd-stage::after {
   position: absolute;
-  inset: 0;
-  background: linear-gradient(90deg, rgb(38 34 56 / 0.42), transparent 46%);
+  z-index: 2;
+  inset: auto 0 0;
+  height: 34%;
+  background: linear-gradient(transparent, rgb(28 42 51 / 0.58) 52%);
   content: '';
 }
 
 .podium-screen .vs-wait {
   color: #fff;
+  font-size: 18px;
 }
 
-/* The race under it is "ready" already: the podium's own waiting and failing words still have to show. */
 .podium-screen:not(.vs-ready) .vs-wait {
   display: grid;
 }
 
 .pd-head {
+  position: absolute;
   z-index: 1;
-  grid-area: head;
+  top: 30px;
+  right: 110px;
+  left: 110px;
+  text-align: center;
+}
+
+.pd-what {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 500;
 }
 
 .pd-head h1 {
-  font-size: clamp(40px, 6.6svh, 64px);
-  font-weight: 650;
-  letter-spacing: -0.025em;
-  line-height: 1.15;
-}
-
-.pd-sub {
-  margin: 8px 0 0;
-  font-size: 18px;
-}
-
-/* The number on the front of a step. */
-.pd-step {
-  position: absolute;
-  z-index: 1;
-  top: 0;
-  left: 0;
-  color: var(--ink);
-  font-size: 34px;
-  font-weight: 650;
-  line-height: 1;
-  opacity: 0;
-  transition: opacity 0.25s var(--ease);
-}
-
-/* Who it is, over each head: the same names as on the track. */
-.pd-name {
-  position: absolute;
-  z-index: 1;
-  top: 0;
-  left: 0;
-  padding: 3px 11px;
-  border-radius: var(--r-chip);
-  background: rgb(255 255 255 / 0.94);
-  color: var(--ink);
-  font-size: 14px;
-  font-weight: 550;
-  line-height: 1.5;
-  opacity: 0;
-  transition: opacity 0.25s var(--ease);
+  overflow: hidden;
+  margin: 0 -40px;
+  padding: 0 40px;
+  color: #f0512d;
+  font-size: clamp(52px, 11.5svh, 124px);
+  font-weight: 700;
+  letter-spacing: -0.035em;
+  line-height: 1.22;
+  paint-order: stroke fill;
+  text-overflow: ellipsis;
+  -webkit-text-stroke: clamp(8px, 1.5svh, 16px) #fff;
   white-space: nowrap;
 }
 
-/* The numbers and names come in with the figures they belong to. */
-.podium-screen.vs-ready .pd-step,
-.podium-screen.vs-ready .pd-name {
+/* Two or more names make a long headline. */
+.pd-head h1.pd-long {
+  font-size: clamp(36px, 7.4svh, 80px);
+}
+
+.pd-say {
+  width: fit-content;
+  margin: 2px auto 0;
+  color: var(--ink);
+  font-size: clamp(18px, 2.7svh, 26px);
+  font-weight: 600;
+  letter-spacing: -0.015em;
+}
+
+/* Both wait for the winner. */
+.pd-head h1,
+.pd-say {
+  opacity: 0;
+}
+
+.pd-won .pd-head h1,
+.pd-won .pd-say {
   opacity: 1;
+  animation: pd-pop 0.5s var(--ease);
 }
 
-.pd-mine {
-  background: var(--ink);
-  color: #fff;
+.pd-won .pd-say {
+  animation: pd-in 0.5s 0.15s var(--ease) backwards;
 }
 
-.pd-confetti i {
+@keyframes pd-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.72);
+  }
+
+  55% {
+    opacity: 1;
+    transform: scale(1.05);
+  }
+}
+
+/* Who it was, under their feet. Without the picture they stand side by side on their own. */
+.pd-list {
   position: absolute;
   z-index: 1;
-  top: -14px;
-  width: 8px;
-  height: 14px;
-  border-radius: 1px;
-  opacity: 0;
-  animation: pd-fall linear 1 both;
-}
-
-@keyframes pd-fall {
-  0% {
-    opacity: 1;
-    transform: translateY(0) rotate(0deg);
-  }
-
-  85% {
-    opacity: 1;
-  }
-
-  100% {
-    opacity: 0;
-    transform: translateY(74vh) rotate(540deg);
-  }
-}
-
-.pd-list {
-  z-index: 1;
-  grid-area: list;
+  top: 0;
+  right: 0;
+  left: 0;
+  display: flex;
+  justify-content: center;
   margin: 0;
-  padding: 4px 22px;
-  border-radius: var(--r-panel);
-  background: var(--paper);
-  color: var(--ink);
+  padding: 0;
   list-style: none;
 }
 
+.vs-alone > .pd-list {
+  top: 48%;
+}
+
+/* As tall as its lines are, although they are placed one by one. */
+.pd-list::before {
+  width: 0;
+  height: 84px;
+  content: '';
+}
+
 .pd-list li {
-  display: grid;
-  grid-template-columns: 52px minmax(0, 1fr) auto;
+  display: flex;
+  flex-direction: column;
   align-items: center;
-  gap: 0 12px;
-  min-height: 72px;
-  animation: pd-row 0.5s var(--ease) both;
+  width: 280px;
+  line-height: 1.3;
+  opacity: 0;
+  text-align: center;
+  transition: opacity 0.3s var(--ease);
 }
 
-.pd-list li + li {
-  border-top: 1px solid var(--line);
+.vs-ready > .pd-list li {
+  position: absolute;
+  top: 0;
+  left: 0;
 }
 
-/*
- * The last comes first, the winner last, as results are read out. The steps between them get shorter, so the rows
- * read as one wave and not as a drum beat.
- */
-.pd-list li:nth-last-child(1) {
-  animation-delay: 0.5s;
-}
-
-.pd-list li:nth-last-child(2) {
-  animation-delay: 0.65s;
-}
-
-.pd-list li:nth-last-child(3) {
-  animation-delay: 0.77s;
-}
-
-.pd-list li:nth-last-child(4) {
-  animation-delay: 0.87s;
-}
-
-@keyframes pd-row {
-  from {
-    opacity: 0;
-    transform: translateX(16px);
-  }
-}
-
-.pd-place {
-  grid-column: 1;
-  grid-row: 1 / 3;
-  font-size: 18px;
-  font-weight: 600;
-  white-space: nowrap;
+.vs-alone > .pd-list li,
+.pd-list li.pd-in {
+  opacity: 1;
 }
 
 .pd-list b {
-  display: flex;
-  grid-column: 2;
-  grid-row: 1 / 3;
-  align-items: center;
-  gap: 10px;
-  min-width: 0;
-  font-size: 17px;
-  font-weight: 550;
+  overflow: hidden;
+  max-width: 100%;
+  font-size: 22px;
+  font-weight: 650;
+  letter-spacing: -0.015em;
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.pd-list b i {
-  flex: none;
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  box-shadow: 0 0 0 1px var(--line-strong);
+.pd-place {
+  font-weight: 500;
 }
 
-.pd-list b span {
-  min-width: 0;
+/* On a block the number says it; here it is for who cannot see that. */
+.vs-ready > .pd-list .pd-said {
+  position: absolute;
+  width: 1px;
+  height: 1px;
   overflow: hidden;
-  text-overflow: ellipsis;
+  clip-path: inset(50%);
 }
 
 .pd-time {
-  grid-column: 3;
-  grid-row: 1 / 3;
   font-size: 20px;
-  font-weight: 550;
-  text-align: right;
+  font-weight: 500;
 }
 
-.pd-behind:not(:empty) {
-  grid-column: 3;
-  grid-row: 2;
-  align-self: start;
-  color: var(--sub);
-  font-size: 13px;
-  text-align: right;
-}
-
-.pd-list li:has(.pd-behind:not(:empty)) .pd-time {
-  grid-row: 1;
-  align-self: end;
-  line-height: 1.25;
-}
-
-/* The one gold of a battle: the winner's place. */
-.pd-first .pd-place {
-  display: grid;
-  width: 52px;
-  height: 36px;
-  border-radius: 18px;
-  background: var(--gold);
-  place-items: center;
-}
-
-.pd-list .pd-first {
-  min-height: 92px;
-}
-
-.pd-first b {
-  font-size: 20px;
-}
-
-.pd-first .pd-time {
-  font-size: 28px;
-  font-weight: 650;
-  letter-spacing: -0.02em;
+.pd-list small {
+  font-size: 14px;
 }
 
 .pd-actions {
-  z-index: 1;
-  display: grid;
-  grid-area: acts;
-  grid-template-columns: 1fr 1fr;
-  gap: 10px;
+  position: absolute;
+  z-index: 4;
+  bottom: 28px;
+  left: 50%;
+  display: flex;
+  gap: 8px;
+  transform: translateX(-50%);
 }
 
 .pd-actions button {
   min-height: 48px;
-  border: 0;
+  padding: 0 22px;
   border-radius: 24px;
 }
 
-.pd-actions .pd-leave {
+/* On a picture the choices are a white pill and plain words, as on home. */
+.pd-actions .btn-main {
+  background: #fff;
   color: var(--ink);
 }
 
-@media (max-width: 900px) {
-  .podium-screen {
-    display: block;
-    overflow: auto;
+.pd-actions .btn-line {
+  border-color: transparent;
+  background: none;
+}
+
+.podium-screen .pd-back {
+  color: #fff;
+}
+
+.podium-screen > :focus-visible,
+.pd-actions :focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 5px #fff;
+}
+
+/* The sheet to share from: the picture, and beside it what can be done with it. */
+.rs-sheet {
+  width: min(760px, calc(100vw - 48px));
+  max-height: calc(100svh - 48px);
+  padding: 0;
+  overflow: auto;
+  border: 0;
+  border-radius: var(--r-panel);
+  background: var(--paper);
+  color: var(--ink);
+}
+
+.rs-sheet[open] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 260px;
+  animation: pd-in 0.2s var(--ease);
+}
+
+.rs-sheet::backdrop {
+  background: rgb(28 42 51 / 0.56);
+}
+
+.rs-picture {
+  display: grid;
+  aspect-ratio: 4 / 5;
+  background: var(--wash);
+  color: var(--sub);
+  place-items: center;
+}
+
+.rs-picture img {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.rs-side {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 32px 28px 16px;
+}
+
+.rs-side h2 {
+  margin: 0;
+  font-size: 26px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+}
+
+.rs-side p {
+  margin: 0;
+  color: var(--sub);
+}
+
+.rs-side h2 + p {
+  margin-bottom: 14px;
+}
+
+.rs-side .rs-said {
+  min-height: 4.5em;
+  margin-top: 4px;
+  color: var(--ink);
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+.rs-close {
+  align-self: flex-start;
+  margin-top: auto;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .pd-actions .btn-main:hover {
+    background: rgb(255 255 255 / 0.88);
   }
 
-  .pd-list,
-  .pd-actions {
-    position: relative;
-    margin-top: 16px;
-  }
-
-  .pd-list {
-    margin-top: 46svh;
+  .pd-actions .btn-line:not(:disabled):hover {
+    border-color: rgb(255 255 255 / 0.7);
+    background: none;
   }
 }
 
-/* Less motion: what appears fades in where it stands. */
+/* Less motion: the finished picture, at once. */
 @media (prefers-reduced-motion: reduce) {
-  .pd-confetti {
-    display: none;
+  .podium-screen,
+  .pd-won .pd-head h1,
+  .pd-won .pd-say,
+  .rs-sheet[open] {
+    animation: none;
   }
 
-  .pd-list li:nth-last-child(n) {
-    animation: pd-in 0.2s ease both;
+  .pd-stage,
+  .pd-rays,
+  .pd-list li {
+    transition: none;
   }
 }

@@ -30,6 +30,15 @@ import {
 } from './battleScreen';
 import { loadMini } from '../../twin/miniRunner';
 import { createArena, nameHeads, type ArenaSpot } from './arena';
+import {
+  forgetBattle,
+  onBattles,
+  readBattles,
+  timeText,
+  wordsOf,
+  type Battle,
+} from './battleHistory';
+import { openPodium } from './podiumScreen';
 import { showCast } from './podiumStage';
 
 const HINT = '한 사람에 기록 하나씩, 네 명까지예요. 맨 위가 나예요.';
@@ -102,6 +111,11 @@ export function createLineupPanel({
     </header>
     <ul class="up-problems" aria-live="polite"></ul>
     <ol class="up-list lu-list"></ol>
+    <div class="lu-side">
+    <footer class="up-foot">
+      <span class="up-count"></span>
+      <button type="button" class="up-start btn-main" disabled>대결 시작</button>
+    </footer>
     <button type="button" class="up-add btn-plain">기록 파일 올리기</button>
     <input type="file" multiple accept=".gpx,.fit,.zip,.json" hidden />
     <section class="lu-mine lu-shelf" hidden>
@@ -112,15 +126,16 @@ export function createLineupPanel({
       <h2>받아 둔 분신</h2>
       <ul></ul>
     </section>
+    </div>
+    <section class="lu-past" hidden>
+      <h2>지난 대결</h2>
+      <ul></ul>
+    </section>
     <p class="up-note">${
       storage
-        ? '기록 파일은 이 브라우저 안에서만 읽어요. 친구에게 받은 분신 파일만 이 브라우저에 저장해 둬요.'
-        : '기록은 이 브라우저 안에서만 읽어요. 새로고침하면 사라져요.'
+        ? '기록 파일은 이 브라우저 안에서만 읽어요. 친구에게 받은 분신 파일과 지난 대결의 결과는 이 브라우저에 저장해 둬요.'
+        : '기록은 이 브라우저 안에서만 읽어요. 새로고침하면 사라지고, 지난 대결의 결과만 남아요.'
     }</p>
-    <footer class="up-foot">
-      <span class="up-count"></span>
-      <button type="button" class="up-start btn-main" disabled>대결 시작</button>
-    </footer>
     </div>
   `;
   const find = <T extends HTMLElement>(selector: string) =>
@@ -136,15 +151,8 @@ export function createLineupPanel({
   let name: (spots: readonly ArenaSpot[]) => void = () => {};
   const waiting = showCast(
     room,
-    () => ({
-      looks: entrants.map((entrant, lane) => lookOf(entrant, lane)),
-      places: entrants.map(() => 0),
-    }),
-    (spots) => {
-      // Someone has just come or gone: the names wait for the picture with them in it.
-      if (spots.length === tags.length) name(spots);
-    },
-    async (canvas, { looks }) => {
+    async (canvas) => {
+      const looks = entrants.map((entrant, lane) => lookOf(entrant, lane));
       let spots: ArenaSpot[] = [];
       const arena = await createArena(canvas, {
         count: looks.length,
@@ -156,13 +164,17 @@ export function createLineupPanel({
         fromFront: true,
       });
       return {
-        draw(seconds) {
+        draw(seconds: number) {
           arena.stand(seconds);
-          return spots.map((spot) => ({ ...spot, step: spot.head }));
+          return spots;
         },
         resize: arena.resize,
         close: arena.close,
       };
+    },
+    (spots) => {
+      // Someone has just come or gone: the names wait for the picture with them in it.
+      if (spots.length === tags.length) name(spots);
     },
   );
   function fillRoom(): void {
@@ -383,6 +395,49 @@ export function createLineupPanel({
     );
     return line;
   }
+
+  /** One battle that is over: when, who won, everyone's time, how far. It opens its ceremony. */
+  function pastLine(battle: Battle): HTMLElement {
+    const line = document.createElement('li');
+    const open = document.createElement('button');
+    open.type = 'button';
+    open.className = 'lu-result lu-open';
+    const winners = battle.runners.filter(({ place }) => place === 1);
+    const cells = [
+      formatDay(battle.at),
+      // The same headline as on its ceremony, only that here it has to say who.
+      winners.length === 1 ? `${winners[0].name} 우승` : wordsOf(battle).title,
+      battle.runners
+        .map((runner) => `${runner.name} ${timeText(runner)}`)
+        .join(', '),
+      formatKm(battle.metres),
+    ];
+    open.append(
+      ...cells.map((words, k) => {
+        const cell = document.createElement(k === 1 ? 'b' : 'span');
+        cell.textContent = words;
+        return cell;
+      }),
+    );
+    open.addEventListener('click', () =>
+      openPodium(panel.closest<HTMLElement>('#app') ?? document.body, battle),
+    );
+    const forget = document.createElement('button');
+    forget.type = 'button';
+    forget.className = 'lu-forget btn-plain';
+    forget.textContent = '지우기';
+    forget.setAttribute('aria-label', `${cells[0]} 대결 지우기`);
+    askTwice(forget, () => forgetBattle(battle.id));
+    line.append(open, forget);
+    return line;
+  }
+  function showPast(): void {
+    const battles = readBattles();
+    find('.lu-past').hidden = battles.length === 0;
+    find('.lu-past ul').replaceChildren(...battles.map(pastLine));
+  }
+  onBattles(showPast);
+  showPast();
 
   function show(): void {
     if (entrants.length === 0) {

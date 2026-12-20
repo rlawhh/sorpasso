@@ -7,11 +7,23 @@ import {
   raceOf,
   raceSeconds,
   ranks,
+  standings,
+  standingsOf,
 } from '../src/ui/battle/battleScreen';
-import { standings, standingsOf } from '../src/ui/battle/podiumScreen';
 import { normalizeGpx } from '../src/align/normalizeGpx';
 import { parseTwinFile, serializeTwinFile } from '../src/parse/twinFile';
 import { createLineupPanel } from '../src/ui/battle/lineupPanel';
+import {
+  battleOf,
+  forgetBattle,
+  keepBattle,
+  MOST_BATTLES,
+  objectOf,
+  readBattles,
+  resultText,
+  wordsOf,
+} from '../src/ui/battle/battleHistory';
+import { makePicture } from '../src/ui/battle/shareResult';
 import {
   createTwinPanel,
   openTwinExport,
@@ -23,6 +35,11 @@ import { secondsAt, setAgainst } from '../src/ui/versus/versusData';
 import type { Entrant } from '../src/ui/battle/battleScreen';
 import type { ReceivedTwin } from '../src/store/runStorage';
 import type { UploadedRecord } from '../src/ui/upload/records';
+
+/** These tests run where the app itself keeps its battles: what was there is put back at the end. */
+const BATTLES_KEY = 'sorpasso.battles';
+const battlesBefore = localStorage.getItem(BATTLES_KEY);
+localStorage.removeItem(BATTLES_KEY);
 
 const results: string[] = [];
 let failed = 0;
@@ -329,7 +346,7 @@ await test('two people on different courses race over the distance both ran', ()
       equal(text(element).includes('같은 거리끼리 비교했어요'), true, 'note');
       equal(
         text(element.querySelectorAll('.vs-lane')[1]),
-        '친구 12등, 140초 뒤',
+        '친구 12등, 2분 20초 뒤',
         'the friend without a name, by the time to that distance',
       );
     },
@@ -1119,7 +1136,7 @@ await test("the result can be had at once: the winner, everyone's time, and no r
     equal(text(podium.querySelector('h1')), '지호 우승', 'the winner');
     equal(
       [...podium.querySelectorAll('.pd-list li')].map(text),
-      ['1등 지호 10:40', '2등 나 11:00 20초 뒤', '3등 민수 11:30 50초 뒤'],
+      ['1등 지호10:40', '2등 나11:0020초 뒤', '3등 민수11:3050초 뒤'],
       'everyone',
     );
     podium.querySelector<HTMLButtonElement>('.pd-back')!.click();
@@ -1227,10 +1244,7 @@ async function comingIn(entries: Entrant[]): Promise<{
       () => screen.element.querySelector('.podium-screen') !== null,
       'the ceremony',
     );
-    const podium = [...screen.element.querySelectorAll('.pd-list li')].map(
-      (row) =>
-        text(row.querySelector('.pd-place')) + text(row.querySelector('b')),
-    );
+    const podium = [...screen.element.querySelectorAll('.pd-list b')].map(text);
     return { said, board, podium };
   } finally {
     note.disconnect();
@@ -1260,10 +1274,14 @@ await test('everyone comes in, whether I am first, in the middle or last', async
   );
   equal(
     won.board,
-    ['나1등', '민수4등, 90초 뒤', '지호2등, 40초 뒤', '하나3등, 60초 뒤'],
+    ['나1등', '민수4등, 1분 30초 뒤', '지호2등, 40초 뒤', '하나3등, 1분 뒤'],
     'the board at the end',
   );
-  equal(won.podium, ['1등나', '2등지호', '3등하나', '4등민수'], 'the podium');
+  equal(
+    won.podium,
+    ['1등 나', '2등 지호', '3등 하나', '4등 민수'],
+    'the podium',
+  );
 });
 
 await test('on different courses the race ends at the distance both ran, for both', async () => {
@@ -1273,8 +1291,8 @@ await test('on different courses the race ends at the distance both ran, for bot
   };
   const { said, board, podium } = await comingIn([far, ME]);
   equal(said, ['나도착!', '멀리, 2등 도착'], 'both come in');
-  equal(board, ['멀리2등, 140초 뒤', '나1등'], 'by the time to 2 km');
-  equal(podium, ['1등나', '2등멀리'], 'as on the podium');
+  equal(board, ['멀리2등, 2분 20초 뒤', '나1등'], 'by the time to 2 km');
+  equal(podium, ['1등 나', '2등 멀리'], 'as on the podium');
 });
 
 await test('someone who came in while GPS was lost gets no place in the race either', async () => {
@@ -1292,7 +1310,7 @@ await test('someone who came in while GPS was lost gets no place in the race eit
   ] as Entrant[]);
   equal(said.length, 2, 'both come in');
   equal(board, ['gap순위 없음', 'short1등'], 'no place without a time');
-  equal(podium, ['1등short', '순위 없음gap'], 'as on the podium');
+  equal(podium, ['1등 short', '순위 없음 gap'], 'as on the podium');
 });
 
 await test('two watches that measure one course differently still meet at one finish line', () => {
@@ -1357,5 +1375,246 @@ await test('the race takes 18 to 30 seconds and can be watched faster, by name',
     equal(playback.rate, 4, 'another go keeps the speed');
   }));
 
+const entered = (entries: Entrant[], at = NOON) =>
+  battleOf(entries, raceOf(entries), at);
+
+await test('what is said about a result is true: who passed whom and where, or by how much they won', () => {
+  // I ran 6:00 and 5:00, 민수 5:30 and 6:00: he led for the first kilometre, I passed him in the second.
+  const passed = wordsOf(entered([ME, MINSU]));
+  equal(
+    passed.title,
+    'SORPASSO!',
+    'passing someone for good is what the app is named after',
+  );
+  const at = /^(1\.\d\d) km에서 민수를 추월했어요$/.exec(passed.say)?.[1];
+  // 30 s behind after 1 km, and 60 s per km faster from there on: side by side at 1.5 km.
+  equal(Math.abs(Number(at) - 1.5) < 0.02, true, `where: ${passed.say}`);
+  equal(
+    wordsOf(entered([{ ...JIHO, name: '나' }, MINSU])),
+    { title: '나 우승', say: '민수보다 50초 빨랐어요' },
+    'led all the way: nobody was passed',
+  );
+  equal(
+    wordsOf(entered([ME, JIHO])),
+    { title: '지호 우승', say: '나보다 20초 빨랐어요' },
+    'someone else won, however they did it',
+  );
+  equal(
+    wordsOf(entered([ME, { name: '쌍둥이', record: ME.record }, MINSU])),
+    { title: '나, 쌍둥이 공동 우승', say: '같은 시간에 들어왔어요' },
+    'a tie',
+  );
+});
+
+await test('a name takes the ending Korean asks for', () => {
+  equal(
+    ['민수', '지훈', '친구 1', '친구 2', 'Tom'].map(objectOf),
+    ['민수를', '지훈을', '친구 1을', '친구 2를', 'Tom 님을'],
+    'object particles',
+  );
+});
+
+await test('a battle is kept once, however often it is run, and never with places on the map', () => {
+  localStorage.removeItem(BATTLES_KEY);
+  try {
+    keepBattle(entered([ME, MINSU], NOON));
+    keepBattle(entered([ME, JIHO], NOON + 1000));
+    equal(
+      readBattles().map(({ runners }) => runners.map(({ name }) => name)),
+      [
+        ['지호', '나'],
+        ['나', '민수'],
+      ],
+      'newest first, the winner first',
+    );
+    keepBattle(entered([ME, MINSU], NOON + 2000));
+    equal(
+      readBattles().map(({ at }) => at - NOON),
+      [2000, 1000],
+      'the same people with the same runs: the same entry, with its new time',
+    );
+    keepBattle(entered([MINSU, ME], NOON + 3000));
+    equal(readBattles().length, 3, 'somebody else is me: another battle');
+    const kept = localStorage.getItem(BATTLES_KEY)!;
+    equal(/lat|lng|samples|segments|125\.5/.test(kept), false, 'no positions');
+    forgetBattle(readBattles()[0].id);
+    equal(readBattles().length, 2, 'one can be thrown away');
+    const one = readBattles()[0];
+    for (let k = 0; k < MOST_BATTLES + 5; k++)
+      keepBattle({ ...one, id: `more-${k}` });
+    equal(readBattles().length, MOST_BATTLES, 'no more than so many');
+  } finally {
+    localStorage.removeItem(BATTLES_KEY);
+  }
+});
+
+await test('what cannot be read as a battle is left out, and a kept name can never be markup', () => {
+  try {
+    const good = entered([ME, MINSU]);
+    const [first, second] = good.runners;
+    localStorage.setItem(
+      BATTLES_KEY,
+      JSON.stringify([
+        good,
+        null,
+        { ...good, at: 'yesterday' },
+        { ...good, runners: [first] },
+        {
+          ...good,
+          runners: [
+            { ...first, look: { ...first.look, shirt: 'red;x' } },
+            second,
+          ],
+        },
+        {
+          ...good,
+          runners: [
+            { ...first, look: { ...first.look, character: '../x' } },
+            second,
+          ],
+        },
+        {
+          ...good,
+          id: 'b',
+          runners: [{ ...first, name: '<img src=x>' }, second],
+        },
+      ]),
+    );
+    equal(
+      readBattles().map(({ runners }) => runners[0].name),
+      ['나', 'img src=x'],
+      'two can be read',
+    );
+    localStorage.setItem(BATTLES_KEY, '{"not":"a list"}');
+    equal(readBattles(), [], 'something else under this name');
+    localStorage.setItem(BATTLES_KEY, 'nonsense');
+    equal(readBattles(), [], 'or no JSON at all');
+  } finally {
+    localStorage.removeItem(BATTLES_KEY);
+  }
+});
+
+await test('a battle is kept when its result is reached, also by going straight to it', () =>
+  withBattle([ME, MINSU, JIHO], async ({ element, ready }) => {
+    try {
+      await ready;
+      equal(readBattles().length, 0, 'not before that');
+      element.querySelector<HTMLButtonElement>('.vs-after')!.click();
+      equal(readBattles().length, 1, 'kept');
+      element.querySelector<HTMLButtonElement>('.pd-again')!.click();
+      element.querySelector<HTMLButtonElement>('.vs-after')!.click();
+      equal(readBattles().length, 1, 'another go is the same battle');
+    } finally {
+      localStorage.removeItem(BATTLES_KEY);
+    }
+  }));
+
+await test('the line-up lists past battles: they open, and go after a second press', async () => {
+  const panel = createLineupPanel();
+  document.body.append(panel);
+  const past = () => [...panel.querySelectorAll('.lu-past li')];
+  try {
+    equal(
+      panel.querySelector<HTMLElement>('.lu-past')!.hidden,
+      true,
+      'nothing to say about none',
+    );
+    keepBattle(entered([ME, MINSU, JIHO]));
+    keepBattle(entered([ME, MINSU], NOON + DAY));
+    equal(past().length, 2, 'they appear as they are kept');
+    equal(
+      text(past()[1].querySelector('.lu-result')),
+      '1월 20일지호 우승지호 10:40, 나 11:00, 민수 11:302.00 km',
+      'when, who, the times, how far',
+    );
+    past()[1].querySelector<HTMLButtonElement>('.lu-open')!.click();
+    const podium = document.querySelector<HTMLElement>('.podium-screen')!;
+    equal(text(podium.querySelector('h1')), '지호 우승', 'its ceremony');
+    equal(
+      [...podium.querySelectorAll('.pd-actions button')].map(text),
+      ['결과 공유'],
+      'nothing to run again: the runs are not kept',
+    );
+    podium.querySelector<HTMLButtonElement>('.pd-back')!.click();
+    equal(document.querySelector('.podium-screen'), null, 'and back');
+    const forget = past()[0].querySelector<HTMLButtonElement>('.lu-forget')!;
+    forget.click();
+    equal(past().length, 2, 'one press only asks');
+    forget.click();
+    equal(past().length, 1, 'two throw it away');
+    equal(readBattles().length, 1, 'for good');
+  } finally {
+    localStorage.removeItem(BATTLES_KEY);
+    panel.remove();
+  }
+});
+
+await test('the result as a picture: 1080 by 1350, and as words', async () => {
+  const battle = entered([ME, MINSU, JIHO]);
+  const picture = await makePicture(battle);
+  equal(picture.type, 'image/png', 'a PNG');
+  const { width, height } = await createImageBitmap(picture);
+  equal([width, height], [1080, 1350], 'its size');
+  equal(
+    resultText(battle),
+    '지호 우승. 나보다 20초 빨랐어요\n1월 20일, 2.00 km\n1등 지호 10:40\n2등 나 11:00\n3등 민수 11:30\nSorpasso',
+    'as words',
+  );
+});
+
+await test('the sheet to share from: the picture, what can be done with it, and what went wrong', () =>
+  withBattle([ME, JIHO], async ({ element, ready }) => {
+    const { clipboard } = navigator;
+    const put = (fake: unknown) =>
+      Object.defineProperty(navigator, 'clipboard', {
+        value: fake,
+        configurable: true,
+      });
+    try {
+      await ready;
+      element.querySelector<HTMLButtonElement>('.vs-after')!.click();
+      element.querySelector<HTMLButtonElement>('.pd-share')!.click();
+      const sheet =
+        element.querySelector<HTMLDialogElement>('dialog.rs-sheet')!;
+      const image = () => sheet.querySelector<HTMLImageElement>('img');
+      await until(() => Boolean(image()?.src), 'the preview');
+      const said = () => text(sheet.querySelector('.rs-said'));
+      const copy = sheet.querySelector<HTMLButtonElement>('.rs-copy')!;
+      let words = '';
+      put({
+        write: () => Promise.reject(new Error('no pictures here')),
+        writeText: (given: string) => Promise.resolve(void (words = given)),
+      });
+      copy.click();
+      await until(() => said() !== '', 'something is said');
+      equal(
+        said(),
+        '이미지는 복사할 수 없어서 글로 복사했어요.',
+        'words instead',
+      );
+      equal(words.startsWith('지호 우승'), true, 'the result');
+      put({
+        write: () => Promise.reject(new Error('no')),
+        writeText: () => Promise.reject(new Error('no')),
+      });
+      copy.click();
+      await until(
+        () => said().startsWith('복사하지 못했어요'),
+        'a failure is said',
+      );
+      // Escape closes the sheet, not the ceremony under it.
+      sheet.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }),
+      );
+      equal(element.querySelector('.podium-screen') !== null, true, 'it stays');
+      sheet.close();
+    } finally {
+      put(clipboard);
+      localStorage.removeItem(BATTLES_KEY);
+    }
+  }));
+
+if (battlesBefore === null) localStorage.removeItem(BATTLES_KEY);
+else localStorage.setItem(BATTLES_KEY, battlesBefore);
 document.querySelector('#results')!.textContent =
   `${failed ? 'FAIL' : 'PASS'}\n${results.join('\n')}`;

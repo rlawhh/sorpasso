@@ -1,173 +1,168 @@
 import { openOverlay } from '../overlay';
-import { formatDuration } from '../upload/records';
+import { plain } from '../plot';
+import { formatDay } from '../upload/records';
 import { formatKm } from '../upload/totals';
-import type { Versus } from '../versus/versusData';
-import {
-  arrivalsOf,
-  behindText,
-  lookOf,
-  raceOf,
-  ranks,
-  type Entrant,
-} from './entrants';
-import { createPodium, type PodiumStage } from './podiumStage';
+import { timeText, wordsOf, type Battle } from './battleHistory';
+import { behindText } from './entrants';
+import { CHEER, drawPaper, drawRays, GOLD } from './festive';
+import { createPodium, POSED_S, type PodiumStage } from './podiumStage';
+import { openShare } from './shareResult';
 import './podium.css';
-
-/** Where one entrant ended up. */
-export interface Standing {
-  /** The lane they raced in: their place among the entrants, and so their look. */
-  lane: number;
-  name: string;
-  /** 1 for the winner; two with the very same time share a place. 0: no place, their time is not known. */
-  place: number;
-  /**
-   * Seconds they took: to the finish of a shared course, else to the distance everybody ran. Null when they passed
-   * that distance while GPS was lost: nobody saw when.
-   */
-  seconds: number | null;
-  /** Seconds after the winner. */
-  behind: number | null;
-}
-
-/** The result of a race, the winner first. */
-export function standingsOf(versus: Versus): Standing[] {
-  const { runs, names } = versus;
-  const seconds = arrivalsOf(versus);
-  const place = ranks(seconds.map((taken) => (taken === null ? null : -taken)));
-  const best = Math.min(...seconds.filter((taken) => taken !== null));
-  return runs
-    .map((_, lane) => {
-      const taken = seconds[lane];
-      return {
-        lane,
-        name: names[lane],
-        place: place[lane],
-        seconds: taken,
-        behind: taken === null ? null : taken - best,
-      };
-    })
-    .sort(
-      // Those without a place come last.
-      (a, b) =>
-        (a.place || Infinity) - (b.place || Infinity) || a.lane - b.lane,
-    );
-}
-
-export const standings = (entrants: readonly Entrant[]) =>
-  standingsOf(raceOf(entrants));
-
-/** Bits of paper that come down once when the podium opens: how many, and how long the last one takes (seconds). */
-const CONFETTI = 36;
-const CONFETTI_S = 2.6;
 
 export interface PodiumScreen {
   element: HTMLElement;
-  /** Settles once the characters stand there (or are known not to come). */
+  /** Settles once the characters are there (or are known not to come). */
   ready: Promise<void>;
   close(): void;
 }
 
-/** The ceremony after a battle: the first three on their steps, and everyone's time. Laid over the race screen. */
+/** Free between the ground and the words under it, and over the buttons (pixels). */
+const UNDER_PX = 16;
+
+/**
+ * The ceremony after a battle, laid over the race or over the line-up: the blocks come up, everyone drops onto
+ * theirs, the winner last, and paper flies. Who it was and how long they took is written under their feet.
+ */
 export function openPodium(
   root: HTMLElement,
-  entrants: readonly Entrant[],
-  versus: Versus = raceOf(entrants),
+  battle: Battle,
   /**
-   * What can be done next, as buttons under the result: both take the ceremony away first. Going back is leaving:
-   * the race is over, so nothing of it is waiting behind the ceremony.
+   * What can be done next, as buttons: both take the ceremony away first. Going back is leaving: the race is over, so
+   * nothing of it is waiting behind the ceremony. A battle from the past has neither.
    */
   next: { again?: () => void; leave?: () => void } = {},
-  /** What the way back leads to. */
-  backTo = '참가자',
 ): PodiumScreen {
-  const result = standingsOf(versus);
-  const looks = result.map(({ lane }) => lookOf(entrants[lane], lane));
-  const winners = result.filter(({ place }) => place === 1);
-  // The runners' own colours, and the gold and white of a ceremony between them.
-  const festive = [...looks.map(({ shirt }) => shirt), '#e0b23c', '#ffffff'];
+  const { runners } = battle;
+  const words = wordsOf(battle);
+  const best = runners[0].seconds;
+  const colours = [
+    ...runners.map(({ look }) => look.shirt),
+    CHEER,
+    GOLD,
+    '#fff',
+  ];
 
   const element = document.createElement('section');
   element.className = 'podium-screen';
   element.setAttribute('aria-label', '시상대');
   element.innerHTML = `
-    <header class="pd-head">
-      <button type="button" class="pd-back btn-plain btn-back">${backTo}</button>
-      <h1>${winners.map(({ name }) => name).join(', ')} ${winners.length > 1 ? '공동 우승' : '우승'}</h1>
-      <p class="pd-sub">${
-        versus.same
-          ? `${formatKm(versus.total)} 대결`
-          : `코스가 서로 달라서 ${formatKm(versus.total)}까지 걸린 시간으로 순위를 매겼어요.`
-      }</p>
-    </header>
-    <div class="pd-stage">
-      <canvas aria-hidden="true"></canvas>
-      ${result.map(({ place }) => (place >= 1 && place <= 3 ? `<b class="pd-step" aria-hidden="true">${place}</b>` : '<b class="pd-step" hidden></b>')).join('')}
-      ${result.map(({ name, lane }) => `<span class="pd-name${lane ? '' : ' pd-mine'}" aria-hidden="true">${name}</span>`).join('')}
-      <div class="pd-confetti" aria-hidden="true">${Array.from(
-        { length: CONFETTI },
-        (_, k) =>
-          // Spread by a fixed rule, not by chance: the same every time, and nothing to seed.
-          `<i style="left:${((k * 37) % 100) + 0.5}%;background:${festive[k % festive.length]};animation-delay:${((k * 53) % 100) / 100}s;animation-duration:${CONFETTI_S - ((k * 29) % 100) / 100}s"></i>`,
-      ).join('')}</div>
-      <p class="vs-wait" role="status">분신을 불러오는 중이에요</p>
+    <div class="pd-stage" aria-hidden="true">
+      <canvas class="pd-rays"></canvas>
+      <canvas class="pd-figures"></canvas>
+      <canvas class="pd-paper"></canvas>
     </div>
-    <ol class="pd-list">${result
-      .map(
-        (
-          { name, place, seconds, behind },
-          k,
-        ) => `<li${place === 1 ? ' class="pd-first"' : ''}>
-          <span class="pd-place">${place ? `${place}등` : '순위 없음'}</span>
-          <b><i style="background:${looks[k].shirt}"></i><span>${name}</span></b>
-          <span class="pd-time">${seconds === null ? 'GPS가 끊겨 알 수 없어요' : formatDuration(Math.floor(seconds) * 1000)}</span>
-          <span class="pd-behind">${place <= 1 || behind === null ? '' : behindText(behind, true)}</span>
-        </li>`,
-      )
+    <p class="vs-wait" role="status">분신을 불러오는 중이에요</p>
+    <button type="button" class="pd-back btn-plain btn-back">참가자</button>
+    <header class="pd-head">
+      <p class="pd-what">${
+        battle.same
+          ? `${formatDay(battle.at)}, ${formatKm(battle.metres)} 대결`
+          : `코스가 서로 달라서 ${formatKm(battle.metres)}까지 걸린 시간으로 겨뤘어요`
+      }</p>
+      <h1${words.title.length > 11 ? ' class="pd-long"' : ''}>${plain(words.title)}</h1>
+      <p class="pd-say">${plain(words.say)}</p>
+    </header>
+    <ol class="pd-list">${runners
+      .map((runner) => {
+        const { name, place, seconds } = runner;
+        const onBlock = place >= 1 && place <= 3;
+        return `<li><b title="${plain(name)}"><span class="pd-place${onBlock ? ' pd-said' : ''}">${place ? `${place}등` : '순위 없음'}</span> ${plain(name)}</b><span class="pd-time">${timeText(runner)}</span>${
+          place > 1 && seconds !== null && best !== null
+            ? `<small>${behindText(seconds - best, true)}</small>`
+            : ''
+        }</li>`;
+      })
       .join('')}</ol>
-    ${
-      next.again || next.leave
-        ? `<footer class="pd-actions">
-            ${next.again ? '<button type="button" class="pd-again btn-main">다시 달리기</button>' : ''}
-            ${next.leave ? '<button type="button" class="pd-leave btn-line">참가자 바꾸기</button>' : ''}
-          </footer>`
-        : ''
-    }
+    <footer class="pd-actions">
+      <button type="button" class="pd-share btn-main">결과 공유</button>
+      ${next.again ? '<button type="button" class="pd-again btn-line">다시 달리기</button>' : ''}
+      ${next.leave ? '<button type="button" class="pd-leave btn-line">참가자 바꾸기</button>' : ''}
+    </footer>
   `;
   const find = <T extends HTMLElement>(selector: string) =>
     element.querySelector<T>(selector)!;
   const closeOverlay = openOverlay(root, element);
-  // A long name is cut short in the list: the whole of it can still be read.
-  for (const name of element.querySelectorAll<HTMLElement>('.pd-list b span'))
-    name.title = name.textContent ?? '';
-  const numbers = element.querySelectorAll<HTMLElement>('.pd-step');
-  const nameTags = element.querySelectorAll<HTMLElement>('.pd-name');
+  const [head, say, list, actions] = [
+    '.pd-head',
+    '.pd-say',
+    '.pd-list',
+    '.pd-actions',
+  ].map((selector) => find(selector));
+  const lines = [...list.querySelectorAll('li')];
+  const [rays, paper] = ['.pd-rays', '.pd-paper'].map((selector) =>
+    find<HTMLCanvasElement>(selector),
+  );
+  const pen = paper.getContext('2d')!;
 
   let stage: PodiumStage | null = null;
   let closed = false;
   let frame = 0;
+  let begun = 0;
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  function draw(now: number): void {
+  /** The podium stands between the headline and the names, whatever the size of the window. */
+  const room = () => {
+    const ground = actions.offsetTop - list.offsetHeight - UNDER_PX * 2;
+    return {
+      ground,
+      tall: ground - head.offsetTop - head.offsetHeight - UNDER_PX,
+      wide: element.clientWidth - 80,
+    };
+  };
+  function draw(seconds: number): void {
     if (!stage) return;
-    stage.draw(still ? 0.3 : now / 1000).forEach(({ x, step, head }, k) => {
-      numbers[k].style.transform =
-        `translate(${x}px, ${step}px) translate(-50%, -50%)`;
-      nameTags[k].style.transform =
-        `translate(${x}px, ${head}px) translate(-50%, -150%)`;
+    const spots = stage.draw(seconds);
+    const { ground } = room();
+    spots.forEach(({ x, landed }, k) => {
+      lines[k].style.width = `${stage!.apart - 10}px`;
+      lines[k].style.transform =
+        `translate(${x.toFixed(1)}px, ${(ground + UNDER_PX).toFixed(1)}px) translateX(-50%)`;
+      lines[k].classList.toggle('pd-in', landed);
     });
-    if (!still) frame = requestAnimationFrame(draw);
+    element.classList.toggle('pd-won', seconds >= stage.won);
+    pen.clearRect(0, 0, paper.width, paper.height);
+    drawPaper(
+      pen,
+      paper.width,
+      paper.height,
+      seconds - stage.won,
+      colours,
+      spots[0].x,
+      spots[0].head + (ground - spots[0].head) * 0.4,
+      [
+        ...spots.map(({ face }) => face),
+        {
+          x: paper.width / 2,
+          y: head.offsetTop + say.offsetTop + say.offsetHeight / 2,
+          wide: say.offsetWidth / 2 + 24,
+          tall: say.offsetHeight,
+        },
+      ],
+    );
   }
-  const size = new ResizeObserver(() => {
-    stage?.resize();
-    if (still) draw(0);
-  });
-  size.observe(find('.pd-stage'));
+  function tick(now: number): void {
+    draw((now - begun) / 1000);
+    frame = requestAnimationFrame(tick);
+  }
+  /** Sizes everything to the window, and the light to where the winner is. */
+  function fit(): void {
+    if (!stage) return;
+    stage.resize();
+    for (const canvas of [rays, paper]) {
+      canvas.width = canvas.clientWidth;
+      canvas.height = canvas.clientHeight;
+    }
+    const [{ x, head: top }] = stage.draw(stage.won + POSED_S);
+    drawRays(rays.getContext('2d')!, x, top + 60, rays.height * 0.95);
+    draw(still ? stage.won + POSED_S : (performance.now() - begun) / 1000);
+  }
+  const size = new ResizeObserver(fit);
+  size.observe(element);
 
   const ready = createPodium(
-    find<HTMLCanvasElement>('canvas'),
-    looks,
-    result.map(({ place }) => place),
-    // The day in the stadium ends with the ceremony.
-    'sunset',
+    find<HTMLCanvasElement>('.pd-figures'),
+    runners.map(({ look }) => look),
+    runners.map(({ place }) => place),
+    room,
   ).then(
     (made) => {
       if (closed) {
@@ -175,14 +170,16 @@ export function openPodium(
         return;
       }
       stage = made;
+      begun = performance.now();
       element.classList.add('vs-ready');
-      draw(performance.now());
+      fit();
+      if (!still) frame = requestAnimationFrame(tick);
     },
     (error: unknown) => {
-      // The list below says everything the picture would.
+      // The words say everything the picture would.
       console.error(error);
-      find('.vs-wait').textContent =
-        '분신을 불러오지 못했어요. 순위는 옆에서 볼 수 있어요.';
+      element.classList.add('vs-alone', 'pd-won');
+      find('.vs-wait').textContent = '분신을 불러오지 못했어요.';
     },
   );
 
@@ -194,18 +191,16 @@ export function openPodium(
     stage?.close();
     closeOverlay();
   }
-  find('.pd-back').addEventListener('click', () => {
-    close();
-    next.leave?.();
-  });
-  element.querySelector('.pd-again')?.addEventListener('click', () => {
-    close();
-    next.again?.();
-  });
-  element.querySelector('.pd-leave')?.addEventListener('click', () => {
-    close();
-    next.leave?.();
-  });
+  /** A way on from here: the ceremony leaves first. */
+  const on = (selector: string, act?: () => void) =>
+    element.querySelector(selector)?.addEventListener('click', () => {
+      close();
+      act?.();
+    });
+  on('.pd-back', next.leave);
+  on('.pd-again', next.again);
+  on('.pd-leave', next.leave);
+  find('.pd-share').addEventListener('click', () => openShare(element, battle));
   find('.pd-back').focus({ preventScroll: true });
   return { element, ready, close };
 }
