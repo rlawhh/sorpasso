@@ -68,11 +68,13 @@ export function splitTable(
 }
 
 /**
- * A gap graph as numbers: seconds ahead of the first run at every kilometre and at the end. Nothing is filled in.
+ * A gap graph as numbers: seconds ahead of the first run at every kilometre and at the end. `leads` tells the
+ * seconds at a distance; it is asked at the very metre, as the next point of a graph may lie across a GPS gap. Nothing is
+ * filled in.
  */
 export function gapTable(
   headers: readonly string[],
-  curves: readonly (readonly (number | null)[])[],
+  leads: readonly ((metres: number) => number | null)[],
   total: number,
 ): string {
   const stops = [
@@ -82,8 +84,8 @@ export function gapTable(
     ),
     total,
   ];
-  const cell = (lead: number | null | undefined) =>
-    lead == null
+  const cell = (lead: number | null) =>
+    lead === null
       ? 'GPS 끊김'
       : Math.round(lead) === 0
         ? '같음'
@@ -93,12 +95,7 @@ export function gapTable(
     <tbody>${stops
       .map(
         (metres) =>
-          `<tr><th scope="row">${metres === total ? '끝' : `${metres / 1000} km`}</th>${curves
-            .map(
-              (curve) =>
-                `<td>${cell(curve[Math.round((metres / total) * (curve.length - 1))])}</td>`,
-            )
-            .join('')}</tr>`,
+          `<tr><th scope="row">${metres === total ? '끝' : `${metres / 1000} km`}</th>${leads.map((lead) => `<td>${cell(lead(metres))}</td>`).join('')}</tr>`,
       )
       .join('')}</tbody>
   </table></details>`;
