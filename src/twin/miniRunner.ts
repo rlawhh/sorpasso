@@ -1,0 +1,79 @@
+import * as THREE from 'three';
+import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js';
+import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
+import {
+  dressKenney,
+  kenneyCharacterUrl,
+  type KenneyCharacter,
+} from '../outfit/kenneyOutfit';
+import type { Runner } from './runner';
+
+export interface MiniLook {
+  character: KenneyCharacter;
+  /** Shirt colour, "#rrggbb". */
+  shirt: string;
+}
+
+/** Drawn this tall (metres): the stage is laid out for people, and these characters are about 0.7 units in their files. */
+const HEIGHT_M = 1.55;
+/** Everybody wears the same below the shirt, so the shirt alone says who is who. */
+const BOTTOM = '#3d4447';
+const SHOES = '#f1f1ee';
+
+const files = new Map<KenneyCharacter, Promise<GLTF>>();
+/** Every copy of a character comes from one download. A failed one is forgotten, so the next try asks again. */
+function loadFile(character: KenneyCharacter): Promise<GLTF> {
+  let file = files.get(character);
+  if (!file) {
+    file = new GLTFLoader()
+      .loadAsync(kenneyCharacterUrl(character))
+      .catch((error: unknown) => {
+        files.delete(character);
+        throw error;
+      });
+    files.set(character, file);
+  }
+  return file;
+}
+
+/** A small, round character for the battle mode. It stands in for a person the same way the human runner does. */
+export async function loadMini({
+  character,
+  shirt,
+}: MiniLook): Promise<Runner> {
+  const { scene, animations } = await loadFile(character);
+  const clip = THREE.AnimationClip.findByName(animations, 'sprint');
+  if (!clip) throw new Error(`${character}: 달리는 동작이 없어요.`);
+
+  const root = SkeletonUtils.clone(scene);
+  dressKenney(root, { top: shirt, bottom: BOTTOM, shoes: SHOES });
+  const height = new THREE.Box3()
+    .setFromObject(scene)
+    .getSize(new THREE.Vector3());
+  root.scale.setScalar(HEIGHT_M / (height.y || 1));
+  root.traverse((node) => {
+    // Skinned meshes move away from their bind-pose bounds, so culling would wrongly hide them.
+    node.frustumCulled = false;
+    if (node instanceof THREE.Mesh) node.castShadow = true;
+  });
+
+  const mixer = new THREE.AnimationMixer(root);
+  const action = mixer.clipAction(clip).play();
+  return {
+    root,
+    pose(stride) {
+      action.time = (stride - Math.floor(stride)) * clip.duration;
+      mixer.update(0);
+    },
+    dispose() {
+      mixer.stopAllAction();
+      mixer.uncacheRoot(root);
+      // Only the painted body is this copy's own; the head and the palette picture belong to the shared file.
+      const body = root.getObjectByName('body-mesh');
+      if (body instanceof THREE.Mesh) {
+        (body.geometry as THREE.BufferGeometry).dispose();
+        (body.material as THREE.Material).dispose();
+      }
+    },
+  };
+}
