@@ -1,5 +1,6 @@
 import { FitBaseType, FitEncoder } from 'fit-file-parser/encoder';
 import { createUploadPanel } from '../src/ui/upload/uploadPanel';
+import type { UploadedRecord } from '../src/ui/upload/records';
 import {
   formatClock,
   formatDay,
@@ -401,6 +402,83 @@ await test('a record that never moved cannot be compared, and the screen says wh
   spot.click();
   equal(button.disabled, false, 'the run alone is fine');
   panel.remove();
+});
+
+/** A stand-in for the browser's store that keeps records in a plain list. */
+function memoryStore(failing = false) {
+  const saved = new Map<string, UploadedRecord>();
+  return {
+    saved,
+    listRuns: () => Promise.resolve([...saved.values()]),
+    saveRun: (record: UploadedRecord) =>
+      failing
+        ? Promise.reject(new Error('no room'))
+        : Promise.resolve(void saved.set(record.id, record)),
+    deleteRun: (id: string) => Promise.resolve(void saved.delete(id)),
+  };
+}
+
+await test('a record is kept: it is there when the screen opens again, until it is forgotten', async () => {
+  const storage = memoryStore();
+  const first = createUploadPanel({ storage });
+  choose(first, [seaRun('a.gpx', 60, 2)]);
+  await whenRead(first);
+  equal(storage.saved.size, 1, 'saved');
+
+  const again = createUploadPanel({ storage });
+  await whenRead(again);
+  equal(again.querySelectorAll('.up-row').length, 1, 'back again');
+  again.querySelector<HTMLButtonElement>('.up-forget')!.click();
+  await whenRead(again);
+  equal(again.querySelectorAll('.up-row').length, 0, 'gone from the list');
+  equal(storage.saved.size, 0, 'and from the store');
+  const later = createUploadPanel({ storage });
+  await whenRead(later);
+  equal(later.querySelectorAll('.up-row').length, 0, 'and it stays gone');
+});
+
+await test('a record that cannot be deleted stays on the list, and the screen says so', async () => {
+  const storage = memoryStore();
+  const first = createUploadPanel({ storage });
+  choose(first, [seaRun('a.gpx', 60, 2)]);
+  await whenRead(first);
+  const stubborn = {
+    ...storage,
+    deleteRun: () => Promise.reject(new Error('deletion denied')),
+  };
+  const panel = createUploadPanel({ storage: stubborn });
+  document.body.append(panel);
+  await whenRead(panel);
+  panel.querySelector<HTMLInputElement>('.up-box')!.click();
+  panel.querySelector<HTMLButtonElement>('.up-forget')!.click();
+  await whenRead(panel);
+  equal(panel.querySelectorAll('.up-row').length, 1, 'still listed');
+  equal(
+    panel.querySelector<HTMLInputElement>('.up-box')!.checked,
+    true,
+    'still picked',
+  );
+  assert(
+    panel
+      .querySelector('.up-problems')!
+      .textContent!.includes('지우지 못했어요'),
+    'warning',
+  );
+  equal(storage.saved.size, 1, 'and still in the store');
+  panel.remove();
+});
+
+await test('when a record cannot be kept it still shows, and the screen says so', async () => {
+  const panel = createUploadPanel({ storage: memoryStore(true) });
+  choose(panel, [seaRun('a.gpx', 60, 2)]);
+  await whenRead(panel);
+  equal(panel.querySelectorAll('.up-row').length, 1, 'shown');
+  assert(
+    panel
+      .querySelector('.up-problems')!
+      .textContent!.includes('저장하지 못했어요'),
+    'warning',
+  );
 });
 
 await test('the button says what the picks will do, and a fifth pick is off', async () => {
