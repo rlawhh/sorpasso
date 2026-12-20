@@ -259,6 +259,8 @@ function recordLine(record: UploadedRecord, forget: () => void): RecordRow {
   day.textContent = formatLongDay(record.startMs);
   const file = document.createElement('small');
   file.textContent = `${formatClock(record.startMs)}, ${record.fileName}`;
+  // A long file name is cut short in the row: the whole of it can still be read.
+  file.title = record.fileName;
   main.append(day, file);
 
   const number = (className: string, text: string) => {

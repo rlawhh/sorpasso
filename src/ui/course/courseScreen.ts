@@ -136,13 +136,13 @@ export function openCourseScreen(
             (split, i) => `<tr tabindex="0">
               <th scope="row">${kmName(split, i)}</th>
               <td class="cs-pace">${formatPace(split.pace)}</td>
-              <td class="cs-rise"></td>
+              <td class="cs-rise">${NO_VALUE}</td>
               ${before ? `<td>${change(split, before.splits[i])}</td>` : ''}
             </tr>`,
           )
           .join('')}</tbody>
       </table>
-      <p class="cs-note"><span class="cs-why"></span> <span class="cs-height-from"></span></p>
+      <p class="cs-note"><span class="cs-why"></span> <span class="cs-height-from">높이를 불러오는 중이에요.</span></p>
       <div class="cs-foot">
         ${
           before && onCompare
@@ -154,24 +154,28 @@ export function openCourseScreen(
     </div>
     <div class="cs-map">
       <div class="cs-map-box"></div>
+      <div class="tabs cs-tint" role="group" aria-label="코스의 색과 그래프">
+        <button type="button" data-tint="pace" aria-pressed="true">페이스</button>
+        <button type="button" data-tint="slope" aria-pressed="false" disabled>경사</button>
+      </div>
       <p class="cs-key" aria-hidden="true"><span></span><i></i><span></span></p>
-      <div class="tabs" role="group" aria-label="지도 종류">
+      <div class="tabs cs-base" role="group" aria-label="지도 종류">
         <button type="button" data-base="plain" aria-pressed="true">지도</button>
         ${VWORLD_KEY ? '<button type="button" data-base="photo" aria-pressed="false">위성</button>' : ''}
         <button type="button" data-base="solid" aria-pressed="false">입체</button>
       </div>
     </div>
     <div class="cs-graph">
-      <div class="tabs" role="group" aria-label="그래프">
-        <button type="button" data-tint="pace" aria-pressed="true">페이스</button>
-        <button type="button" data-tint="slope" aria-pressed="false" disabled>경사</button>
-      </div>
+      <p class="cs-what" aria-hidden="true"></p>
       <p class="cs-now" aria-live="polite"></p>
       <div class="plot" tabindex="0" role="slider" aria-label="코스 위 위치"
         aria-valuemin="0" aria-valuemax="${Math.round(metres)}" aria-valuenow="0">
         <svg viewBox="0 0 ${PLOT_WIDTH} ${PLOT_HEIGHT}" preserveAspectRatio="none" aria-hidden="true">
+          <path class="plot-grid" d="M0 ${CURVE_BOTTOM - CURVE_TALL}H${PLOT_WIDTH}M0 ${CURVE_BOTTOM}H${PLOT_WIDTH}" />
           <path class="plot-area" /><path class="plot-line" />
         </svg>
+        <span class="plot-y" style="top:${CURVE_BOTTOM - CURVE_TALL}%" aria-hidden="true"></span>
+        <span class="plot-y" style="top:${CURVE_BOTTOM}%" aria-hidden="true"></span>
         <i class="plot-cut" hidden></i>
       </div>
       <ol class="cs-km" aria-hidden="true">${kmMarks(metres)}</ol>
@@ -209,10 +213,15 @@ export function openCourseScreen(
     const text = [formatPace(paces[index])];
     if (slope) text.push(formatSlope(slope[index]));
     course.showSpot(index, text.join(', '));
-    const now = `${formatKm(distance)}  ${text.join(', ')}`;
-    find('.cs-now').textContent = now;
+    // The value leads, in the type's full colour; where it was read follows.
+    const value = document.createElement('b');
+    value.textContent = text.join(', ');
+    find('.cs-now').replaceChildren(value, ` ${formatKm(distance)}`);
     find('.plot').setAttribute('aria-valuenow', String(Math.round(distance)));
-    find('.plot').setAttribute('aria-valuetext', now);
+    find('.plot').setAttribute(
+      'aria-valuetext',
+      `${formatKm(distance)}, ${text.join(', ')}`,
+    );
   }
 
   function showTint(): void {
@@ -234,6 +243,14 @@ export function openCourseScreen(
     const sorted = [...curve].sort((a, b) => a - b);
     const low = sorted[tint ? 0 : Math.floor(last * CUT_OFF)];
     const high = sorted[last];
+    // The two lines the curve lies between, each with its value: the graph can be read without pointing at it.
+    const [top, bottom] = element.querySelectorAll('.plot-y');
+    const scale = (value: number) =>
+      tint ? `${Math.round(value)} m` : colours.text(value);
+    top.textContent = scale(high);
+    // The slowest few spots are drawn on the bottom line, so it stands for that pace and anything slower.
+    bottom.textContent = tint ? scale(low) : `${scale(low)} 이상`;
+    find('.cs-what').textContent = tint ? '높이' : '페이스';
     const place = (i: number): [number, number] => [
       (points[i].distance / (metres || 1)) * PLOT_WIDTH,
       CURVE_BOTTOM -
@@ -295,8 +312,15 @@ export function openCourseScreen(
     }
   }
 
+  /** The satellite picture is not to be had: its tab stays where it is, switched off, so the tabs beside it do not move under the pointer. */
   function dropPhoto(): void {
-    element.querySelector('[data-base="photo"]')?.remove();
+    const photo = element.querySelector<HTMLButtonElement>(
+      '[data-base="photo"]',
+    );
+    if (photo) {
+      photo.disabled = true;
+      photo.setAttribute('aria-pressed', 'false');
+    }
     if (!element.querySelector('[data-base][aria-pressed="true"]')) {
       press('[data-base]', find('[data-base="plain"]'));
       course.setBase('plain');
@@ -330,6 +354,11 @@ export function openCourseScreen(
     now: () => points[spot].distance / (metres || 1),
     onLeave: () => point(null),
   });
+  // Reached by keyboard, the graph says where it stands at once; left, it stops saying it.
+  find('.plot').addEventListener('focus', () => {
+    if (find('.plot').matches(':focus-visible')) point(spot);
+  });
+  find('.plot').addEventListener('blur', () => point(null));
 
   let closed = false;
   function close(): void {

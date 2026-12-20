@@ -24,20 +24,27 @@
   border-radius: 50%;
 }
 
+/* The field says what it is and how long a name may be; the name itself is the line under it. */
+.lu-label {
+  display: grid;
+  width: min(100%, 12em);
+  color: var(--sub);
+  font-size: 12px;
+  line-height: 1.3;
+}
+
 .lu-name {
   display: block;
-  width: min(100%, 12em);
-  min-height: 44px;
+  width: 100%;
+  min-height: 40px;
   padding: 0;
   border: 0;
-  border-bottom: 1.5px solid var(--line);
+  border-bottom: 1px solid var(--line-strong);
   border-radius: 0;
   background: none;
   color: var(--ink);
   font: inherit;
-  font-size: 18px;
-  font-weight: 600;
-  letter-spacing: -0.02em;
+  font-size: 16px;
   transition: border-color 0.15s;
 }
 
@@ -54,16 +61,14 @@
   color: var(--sub);
 }
 
-/* Friends' twins kept from earlier: a quieter list under the line-up. */
+/* What can still be put in (my own records, friends' twins kept from earlier): a plain list under its heading. */
 .lu-shelf {
   margin-top: 36px;
 }
 
 .lu-shelf h2 {
-  margin: 0 0 4px;
-  color: var(--sub);
-  font-size: 14px;
-  font-weight: 500;
+  margin: 0 0 8px;
+  font-size: 15px;
 }
 
 .lu-shelf ul {
@@ -84,19 +89,32 @@
 
 .lu-shelf b {
   overflow: hidden;
-  font-weight: 600;
+  font-weight: 400;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.lu-shelf span {
+.lu-shelf li > span {
   color: var(--sub);
   white-space: nowrap;
 }
 
 .lu-join {
   color: var(--ink);
-  font-weight: 500;
+  font-weight: var(--label-weight);
+}
+
+/* The last word of a row ends on the row's own right edge, like the lines between the rows. */
+.lu-leave,
+.lu-shelf li > button:last-child {
+  justify-content: flex-end;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .lu-join:hover {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
 }
 
 @container (max-width: 620px) {
@@ -131,49 +149,55 @@
 }
 
 /*
- * Inside the app (the battle tab): the card layout of upload.css, with what only a battle has. Each person carries
- * the number of their lane; the card that starts the battle is in the app's colour; twins kept earlier get a card.
+ * Inside the app (the battle tab): the plain rows of upload.css, with what only a battle has. Each person carries
+ * the number of their lane, and the waiting room and the card that starts the battle are in the game's own colours.
  */
+.hm-arena .lu-panel {
+  --gold: #ffd43b;
+  --dark: #14171f;
+  grid-template:
+    'title title' auto
+    'hint hint' auto
+    'problems problems' auto
+    'cast cast' auto
+    'list foot' auto
+    'list add' auto
+    'list mine' auto
+    'list kept' 1fr
+    'note note' auto / minmax(0, 1fr) 320px;
+}
+
 .hm-arena .lu-list {
   counter-reset: lane;
 }
 
 .hm-arena .lu-row {
-  grid-template-columns: 46px minmax(0, 1fr) 96px 76px 104px auto;
+  grid-template-columns: 40px minmax(0, 1fr) 88px 64px 72px auto;
   gap: 20px;
-  min-height: 103px;
+  min-height: 88px;
   counter-increment: lane;
 }
 
-.hm-arena .lu-row:last-child {
-  border-bottom: 0;
-}
-
-/* The lane's colour carries its number. */
+/* The lane's colour carries its number: white with a dark edge, so it reads on any shirt a twin may bring. */
 .hm-arena .lu-row > i {
   display: grid;
-  width: 46px;
-  height: 46px;
-  color: #08080a;
-  font-family: 'Archivo', 'Pretendard Variable', sans-serif;
-  font-size: 22px;
+  width: 40px;
+  height: 40px;
+  color: #fff;
+  font-size: 20px;
   font-style: normal;
-  font-weight: 900;
+  font-weight: 700;
   place-items: center;
+  paint-order: stroke fill;
+  -webkit-text-stroke: 3px var(--dark);
 }
 
 .hm-arena .lu-row > i::after {
   content: counter(lane);
 }
 
-.hm-arena .lu-name {
-  border-bottom-color: color-mix(in srgb, var(--ink) 22%, transparent);
-  font-size: 19px;
-  font-weight: 700;
-}
-
-.hm-arena .up-count {
-  font-size: 28px;
+.hm-arena .lu-row .up-main small {
+  margin-top: 2px;
 }
 
 .hm-arena .up-count:empty::before {
@@ -181,7 +205,7 @@
 }
 
 .hm-arena .up-add::after {
-  content: 'GPX · FIT · 친구가 보낸 분신 파일. 끌어다 놓아도 돼요.';
+  content: 'GPX, FIT, 친구가 보낸 분신 파일. 끌어다 놓아도 돼요.';
 }
 
 .hm-arena .lu-mine {
@@ -194,27 +218,31 @@
 
 .hm-arena .lu-shelf {
   align-self: start;
-  margin-top: 16px;
-  padding: 18px 24px 8px;
-  border-radius: 26px;
-  background: var(--ground);
+  margin-top: 32px;
 }
 
-.hm-arena .lu-shelf h2 {
-  font-size: 13.5px;
-  font-weight: 650;
-}
-
-.hm-arena .lu-shelf ul {
-  border-top: 0;
-}
-
+/* Beside the list there is less room: the name over what it ran, then what can be done with it. */
 .hm-arena .lu-shelf li {
-  gap: 14px;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 0 12px;
+  min-height: 56px;
+  font-size: 15px;
 }
 
-.hm-arena .lu-shelf li:last-child {
-  border-bottom: 0;
+.hm-arena .lu-shelf li > span {
+  grid-column: 1;
+  grid-row: 2;
+  align-self: start;
+  font-size: 13px;
+}
+
+.hm-arena .lu-shelf li > b {
+  align-self: end;
+}
+
+.hm-arena .lu-shelf li > button {
+  grid-row: 1 / 3;
+  font-size: 14px;
 }
 
 /* The waiting room: everyone entered stands there as they will run. Part of the game, so it has the game's sky. */
@@ -222,26 +250,13 @@
   display: none;
 }
 
-.hm-arena .lu-panel {
-  grid-template:
-    'title title' auto
-    'hint hint' auto
-    'problems problems' auto
-    'cast cast' auto
-    'list foot' auto
-    'list add' auto
-    'list mine' auto
-    'list kept' 1fr
-    'note note' auto / minmax(0, 1fr) 360px;
-}
-
 .hm-arena .lu-stage {
   position: relative;
   display: block;
   grid-area: cast;
   height: 260px;
-  margin-bottom: 16px;
-  border-radius: 26px;
+  margin-bottom: 24px;
+  border-radius: var(--r-panel);
   background: linear-gradient(
     #2f93ff 0%,
     #86cbff 52%,
@@ -265,7 +280,7 @@
   margin: 0;
   color: #0c1a44;
   font-size: 20px;
-  font-weight: 800;
+  font-weight: 500;
   place-items: center;
 }
 
@@ -275,26 +290,28 @@
 
 .lu-stage .bt-tag {
   --panel: rgba(12, 26, 68, 0.72);
-  --gold: #ffd43b;
-}
-
-.hm-arena .up-list {
-  min-height: 0;
-}
-
-.hm-arena .up-empty {
-  min-height: 200px;
 }
 
 /* The card that starts the game, in the game's yellow, with the game's dark on it. */
 .hm-arena .up-foot {
-  min-height: 0;
-  background: #ffd43b;
-  color: #14171f;
+  padding: 14px 16px 16px;
+  border: 0;
+  border-radius: var(--r-panel);
+  background: var(--gold);
+}
+
+.hm-arena .up-count,
+.hm-arena .up-count:empty::before {
+  color: var(--dark);
+}
+
+.hm-arena .up-count {
+  font-size: 20px;
+  font-variant-numeric: normal;
 }
 
 .hm-arena .up-start:not(:disabled) {
-  background: #14171f;
+  background: var(--dark);
   color: #fff;
 }
 

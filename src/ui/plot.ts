@@ -56,3 +56,64 @@ export function slideAlong(
     onSlide(clamp(now() + step));
   });
 }
+
+export interface ProbeRow {
+  value: string;
+  label: string;
+  colour?: string;
+}
+
+/**
+ * A reading line that follows the mouse (or stands at the slider's own place under keyboard focus) and says every
+ * series there, value first. It moves nothing else.
+ */
+export function probeAlong(
+  element: HTMLElement,
+  read: (share: number) => ProbeRow[],
+  now: () => number,
+): void {
+  const line = document.createElement('i');
+  line.className = 'plot-probe';
+  const tip = document.createElement('output');
+  tip.className = 'plot-tip';
+  element.append(line, tip);
+  const hide = () => {
+    line.hidden = tip.hidden = true;
+  };
+  const show = (share: number) => {
+    tip.replaceChildren(
+      ...read(share).map(({ value, label, colour }) => {
+        const row = document.createElement('span');
+        if (colour) {
+          const key = document.createElement('i');
+          key.style.background = colour;
+          row.append(key);
+        }
+        const strong = document.createElement('b');
+        strong.textContent = value;
+        row.append(strong, label);
+        return row;
+      }),
+    );
+    line.style.left = tip.style.left = `${share * 100}%`;
+    tip.classList.toggle('plot-tip-left', share > 0.5);
+    line.hidden = tip.hidden = false;
+  };
+  hide();
+  element.addEventListener('pointermove', (event) => {
+    if (event.pointerType !== 'mouse' || event.buttons) return hide();
+    const { left, width } = element.getBoundingClientRect();
+    show(Math.min(Math.max((event.clientX - left) / width, 0), 1));
+  });
+  element.addEventListener('pointerleave', hide);
+  element.addEventListener('pointerdown', hide);
+  element.addEventListener('keyup', () => show(now()));
+  element.addEventListener('focus', () => {
+    if (element.matches(':focus-visible')) show(now());
+  });
+  element.addEventListener('blur', hide);
+}
+
+/** Names are whatever their owner typed: shown as text, never read as markup. */
+export const plain = (words: string) =>
+  words.replace(/[&<>"']/g, (sign) => `&#${sign.charCodeAt(0)};`);

@@ -1,20 +1,34 @@
-/* Runs set against each other: what happened in one sentence, the runners, then the gap and every kilometre on one scale. */
+/*
+ * Runs set against each other, on the page itself: what happened in one sentence, the runners on their stage, then
+ * the gap along the course and every kilometre under it on one scale. The graph and the table's kilometres share
+ * their left and right edges, so a column stands under its stretch of the line.
+ */
 .versus-screen {
   --name: 150px;
   --time: 110px;
   position: fixed;
-  z-index: 11;
+  z-index: var(--z-versus);
   inset: 0;
   display: grid;
   grid-template: auto minmax(260px, 1fr) auto / minmax(0, 1fr);
-  padding: 26px 40px 34px;
+  padding: 24px 40px 32px;
   overflow: auto;
-  background: var(--ground);
+  background: var(--paper);
+}
+
+/* The stage's ground: a quiet surface under the runners and the small map. */
+.versus-screen:not(.vs-battle)::before {
+  grid-area: 2 / 1;
+  margin-top: 16px;
+  border-radius: var(--r-panel);
+  background: var(--wash);
+  content: '';
 }
 
 .vs-head {
   position: relative;
   z-index: 2;
+  grid-area: 1 / 1;
 }
 
 .vs-after {
@@ -25,7 +39,6 @@
 
 .vs-title {
   margin-top: 8px;
-  font-size: 32px;
 }
 
 .vs-sub {
@@ -33,14 +46,16 @@
   color: var(--sub);
 }
 
-/* The small map is a card in the corner: a light map would not fade into a dark page. */
+/* The small map lies in the corner of the stage. */
 .vs-map {
   position: absolute;
-  top: 26px;
-  right: 40px;
-  width: 300px;
-  height: 244px;
-  border-radius: 22px;
+  /* Both ends are named: an open end would reach to the edge of the screen. */
+  grid-area: 2 / 1 / 3 / 2;
+  top: 28px;
+  right: 12px;
+  width: 280px;
+  height: 210px;
+  border-radius: var(--r-ctl);
   overflow: hidden;
   pointer-events: none;
 }
@@ -53,16 +68,17 @@
 .vs-dot {
   width: 13px;
   height: 13px;
-  border: 2px solid #fff;
+  border: 2px solid var(--paper);
   border-radius: 50%;
-  box-shadow: 0 0 0 1px rgb(31 36 38 / 33%);
+  box-shadow: 0 0 0 1px color-mix(in oklab, var(--ink) 33%, transparent);
 }
 
 .vs-stage {
   position: relative;
   z-index: 1; /* a name may reach over the edge of the small map */
+  grid-area: 2 / 1;
   min-height: 0;
-  margin: 0 -40px;
+  margin-top: 16px;
 }
 
 .vs-stage canvas {
@@ -70,9 +86,10 @@
   inset: 0;
   width: 100%;
   height: 100%;
+  border-radius: var(--r-panel);
   filter: saturate(0.84);
   opacity: 0;
-  transition: opacity 0.5s var(--ease);
+  transition: opacity 0.25s var(--ease);
 }
 
 .vs-ready canvas {
@@ -92,17 +109,19 @@
   display: none;
 }
 
+/* The names come in with the runners they belong to. */
 .vs-who,
 .vs-gap {
   position: absolute;
   top: 0;
   left: 0;
-  visibility: hidden;
+  opacity: 0;
+  transition: opacity 0.25s var(--ease);
 }
 
 .vs-ready .vs-who,
 .vs-ready .vs-gap {
-  visibility: visible;
+  opacity: 1;
 }
 
 .vs-who {
@@ -116,7 +135,7 @@
 .vs-who b {
   display: block;
   margin-top: -3px;
-  font-weight: 600;
+  font-weight: var(--label-weight);
 }
 
 .vs-who span {
@@ -151,10 +170,8 @@
   top: 50%;
   left: 50%;
   padding: 0 14px;
-  background: var(--ground);
-  font-size: 24px;
-  font-weight: 500;
-  letter-spacing: -0.03em;
+  background: var(--wash);
+  font-size: 22px;
   line-height: 30px;
   transform: translate(-50%, -50%);
   white-space: nowrap;
@@ -166,26 +183,32 @@
 
 .vs-race {
   position: relative;
-  padding-top: 12px;
+  grid-area: 3 / 1;
+  padding-top: 16px;
 }
 
+/* Level with the middle of the graph it plays. */
 .vs-play {
   position: absolute;
-  top: 34px;
+  top: 46px;
   left: 0;
   display: grid;
-  width: 52px;
-  height: 52px;
+  width: 44px;
+  height: 44px;
   padding: 0;
-  border-radius: 50%;
+  border-radius: var(--r-ctl);
   background: var(--ink);
-  color: var(--ground);
+  color: var(--paper);
   place-items: center;
-  transition: transform 0.16s var(--ease);
+  transition:
+    background-color 0.15s ease,
+    scale 0.1s var(--ease);
 }
 
-.vs-play:active {
-  transform: scale(0.97);
+@media (prefers-reduced-motion: no-preference) {
+  .vs-play:active {
+    scale: 0.97;
+  }
 }
 
 .vs-race .plot {
@@ -195,41 +218,42 @@
 
 .vs-race .plot-line {
   stroke: var(--ink);
-  stroke-width: 1.75;
 }
 
+/* The two sides of the gap: the newest run's in its red, the other's in the type's own colour, both as a wash. */
 .vs-mine {
   fill: var(--today);
-  opacity: 0.13;
+  opacity: 0.1;
 }
 
 .vs-theirs {
-  fill: #8d9598;
-  opacity: 0.2;
+  fill: var(--ink);
+  opacity: 0.1;
 }
 
 .vs-level {
-  stroke: #aeb5b6;
+  stroke: var(--line-strong);
   stroke-width: 1;
 }
 
 .vs-knob {
   position: absolute;
-  width: 15px;
-  height: 15px;
-  margin: -7.5px;
+  width: 12px;
+  height: 12px;
+  margin: -6px;
   border-radius: 50%;
   background: var(--ink);
-  box-shadow: 0 0 0 4px var(--ground);
+  box-shadow: 0 0 0 2px var(--paper);
   pointer-events: none;
 }
 
+/* Where the lead changed for good: a dashed line the height of the graph, with its name at the foot. */
 .vs-race .plot em {
   position: absolute;
   bottom: 2px;
-  background: var(--ground);
+  background: var(--paper);
   color: var(--sub);
-  font-size: 14px;
+  font-size: 13px;
   font-style: normal;
   pointer-events: none;
   transform: translateX(9px);
@@ -238,10 +262,15 @@
 
 .vs-race .plot em::before {
   position: absolute;
-  bottom: 2px;
+  bottom: -2px;
   left: -9px;
-  height: 44px;
-  border-left: 1px dashed #8d9598;
+  width: 1.5px;
+  height: 104px;
+  background: repeating-linear-gradient(
+    to top,
+    var(--sub) 0 6px,
+    transparent 6px 10px
+  );
   content: '';
 }
 
@@ -250,7 +279,7 @@
   bottom: calc(50% + 5px);
   left: 10px;
   color: var(--sub);
-  font-size: 14px;
+  font-size: 13px;
   pointer-events: none;
 }
 
@@ -289,7 +318,7 @@
 
 .vs-table thead th {
   height: 30px;
-  font-size: 14px;
+  font-size: 13px;
 }
 
 .vs-table tbody tr {
@@ -297,23 +326,25 @@
 }
 
 .vs-table tbody td {
-  height: 46px;
+  height: 44px;
   border-left: 1px solid var(--line);
-  font-size: 18px;
-  letter-spacing: -0.02em;
 }
 
 .vs-table tbody th {
   padding: 0;
+  overflow: hidden;
   color: var(--ink);
+  font-size: 15px;
   text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .vs-table tbody th i {
   display: inline-block;
-  width: 9px;
-  height: 9px;
-  margin-right: 9px;
+  width: 8px;
+  height: 8px;
+  margin-right: 8px;
   border-radius: 50%;
 }
 
@@ -321,48 +352,45 @@
   padding-right: 0;
 }
 
-.vs-table tbody tr > :last-child {
-  font-size: 21px;
-}
-
+/* The fastest of a column stands out by the colour of the type alone: numbers are never bold. */
 .vs-table .vs-win {
   color: var(--ink);
-  font-weight: 600;
+}
+
+.vs-race .plot-table {
+  margin-top: 8px;
 }
 
 .vs-lane {
   position: absolute;
   top: 0;
-  left: 40px;
+  left: 16px;
   line-height: 1.3;
-  visibility: hidden;
+  opacity: 0;
+  transition: opacity 0.25s var(--ease);
   white-space: nowrap;
 }
 
 .vs-ready .vs-lane {
-  visibility: visible;
+  opacity: 1;
 }
 
 .vs-lane b {
   display: inline-block;
-  font-weight: 600;
+  font-weight: var(--label-weight);
 }
 
 .vs-lane span {
   display: block;
   color: var(--sub);
-  font-size: 15px;
+  font-size: 14px;
 }
 
 /* Three or four runs: more rows, so everything else is a little smaller. */
 .vs-group .vs-map {
-  top: 26px;
-  width: 236px;
-  height: 176px;
-}
-
-.vs-group .plot-line {
-  stroke-width: 2;
+  top: 28px;
+  width: 220px;
+  height: 164px;
 }
 
 .vs-group .vs-ahead {
@@ -375,9 +403,10 @@
   bottom: -2px;
 }
 
+/* A name at the end of every line, with a short stroke in the line's colour. */
 .vs-ends {
   position: absolute;
-  top: 12px;
+  top: 16px;
   right: 0;
   width: calc(var(--time) - 10px);
   margin: 0;
@@ -388,28 +417,43 @@
 .vs-ends li {
   position: absolute;
   left: 4px;
-  font-size: 14px;
-  font-weight: 500;
+  font-size: 13px;
   transform: translateY(-50%);
   white-space: nowrap;
 }
 
 .vs-ends i {
   display: inline-block;
-  width: 8px;
-  height: 8px;
+  width: 12px;
+  height: 2px;
   margin-right: 6px;
-  border-radius: 50%;
-  vertical-align: 1px;
+  border-radius: 1px;
+  vertical-align: middle;
+}
+
+.vs-leads {
+  position: absolute;
+  top: 16px;
+  right: calc(var(--time) - 10px);
+  width: 10px;
+  height: 104px;
+  overflow: visible;
+}
+
+.vs-leads path {
+  fill: none;
+  stroke: var(--sub);
+  stroke-width: 1;
 }
 
 .vs-group .vs-table tbody td {
-  height: 38px;
-  font-size: 17px;
+  height: 40px;
 }
 
-.vs-group .vs-table tbody tr > :last-child {
-  font-size: 19px;
+@media (hover: hover) and (pointer: fine) {
+  .versus-screen:not(.vs-battle) .vs-play:hover {
+    background: color-mix(in oklab, var(--ink) 86%, var(--paper));
+  }
 }
 
 @media (max-width: 820px) {
@@ -422,13 +466,23 @@
   }
 
   .vs-title {
-    font-size: 26px;
+    font-size: 24px;
+  }
+
+  .versus-screen:not(.vs-battle)::before {
+    display: none;
   }
 
   .vs-stage {
     flex: none;
     height: 330px;
-    margin: 20px -20px 0;
+    margin: 20px 0 0;
+    border-radius: var(--r-panel);
+    background: var(--wash);
+  }
+
+  .vs-gap span {
+    font-size: 20px;
   }
 
   .vs-map {
@@ -439,8 +493,8 @@
     right: 0;
     width: auto;
     height: 250px;
-    margin: 20px -20px 0;
-    mask: none;
+    margin: 20px 0 0;
+    border-radius: var(--r-panel);
   }
 
   .vs-race {
@@ -481,7 +535,7 @@
   }
 
   .vs-table thead th {
-    font-size: 12.5px;
+    font-size: 13px;
   }
 
   .vs-last {
@@ -501,12 +555,8 @@
     margin-right: 5px;
   }
 
-  .vs-table tbody tr > :last-child {
-    font-size: 16px;
-  }
-
   .vs-lane {
-    left: 16px;
+    left: 12px;
     font-size: 14px;
   }
 
@@ -525,7 +575,8 @@
   }
 
   /* No room beside the graph; the dots in the table say which line is whose. */
-  .vs-ends {
+  .vs-ends,
+  .vs-leads {
     display: none;
   }
 
@@ -533,15 +584,4 @@
     height: 40px;
     font-size: 14px;
   }
-
-  .vs-group .vs-table tbody tr > :last-child {
-    font-size: 15.5px;
-  }
-}
-
-/* Numbers are set in the same face on every screen. */
-.vs-table tbody td,
-.vs-gap span {
-  font-family: 'Archivo', 'Pretendard Variable', sans-serif;
-  font-stretch: 112%;
 }

@@ -141,14 +141,12 @@ await test('the board lists everyone by place, and follows the race', () =>
   withBattle([ME, MINSU, JIHO], async ({ element, ready }) => {
     await ready;
     press(element.querySelector('.plot')!, 'End');
-    // The rows keep the order people were entered in; each says where it stands with `--at`.
+    // The rows keep the order people were entered in; each is moved down to where it stands.
+    const down = ({ style }: HTMLElement) =>
+      Number(/translateY\((\d+)px\)/.exec(style.transform)?.[1] ?? NaN);
     const board = () =>
       [...element.querySelectorAll<HTMLElement>('.bt-board li')]
-        .sort(
-          (a, b) =>
-            Number(a.style.getPropertyValue('--at')) -
-            Number(b.style.getPropertyValue('--at')),
-        )
+        .sort((a, b) => down(a) - down(b))
         .map(text);
     equal(
       board(),
@@ -527,7 +525,7 @@ await test('a twin file from a friend joins the line-up and runs in the race', a
       [
         ...screen.element.querySelectorAll<HTMLElement>('.vs-table tbody th i'),
       ].map((dot) => dot.style.background),
-      ['rgb(255, 77, 46)', 'rgb(47, 125, 91)'],
+      ['rgb(201, 42, 23)', 'rgb(47, 125, 91)'],
       "my lane colour, and the colour of the twin's own shirt",
     );
   } finally {
@@ -553,7 +551,7 @@ await test('a twin wears what its file says, anyone else the colour of their lan
   );
   equal(
     lookOf(MINSU, 1),
-    { character: 'female-a', shirt: '#7190a6' },
+    { character: 'female-a', shirt: '#3980ae' },
     'by the lane',
   );
 });
@@ -645,7 +643,13 @@ await test('a kept twin can be thrown away', async () => {
   const panel = createLineupPanel({ storage });
   await choose(panel, []);
   await settle();
-  panel.querySelector<HTMLButtonElement>('.lu-kept .lu-forget')!.click();
+  // Throwing a twin away takes two presses, like a record: the first only asks.
+  const forget = panel.querySelector<HTMLButtonElement>('.lu-kept .lu-forget')!;
+  forget.click();
+  await settle();
+  equal(panel.querySelectorAll('.lu-kept li').length, 1, 'one press: kept');
+  equal(storage.kept.size, 1, 'and still in the store');
+  forget.click();
   await settle();
   equal(panel.querySelectorAll('.lu-kept li').length, 0, 'not offered');
   equal(storage.kept.size, 0, 'gone from the store');
@@ -697,7 +701,9 @@ await test('a kept twin that cannot be deleted stays offered, and the line-up sa
   });
   await choose(panel, []);
   await settle();
-  panel.querySelector<HTMLButtonElement>('.lu-kept .lu-forget')!.click();
+  const forget = panel.querySelector<HTMLButtonElement>('.lu-kept .lu-forget')!;
+  forget.click();
+  forget.click();
   await settle();
   equal(panel.querySelectorAll('.lu-kept li').length, 1, 'still offered');
   equal(
@@ -858,6 +864,7 @@ await test('the twin screen: every character, three colours, what the file gives
   };
   // A form submits only while it is on the page.
   document.body.append(panel);
+  equal(text(panel.querySelector('.twin-said')), '', 'nothing said yet');
   try {
     panel.querySelector('form')!.requestSubmit();
   } finally {
@@ -865,6 +872,11 @@ await test('the twin screen: every character, three colours, what the file gives
     panel.remove();
   }
   equal(saved, ['sorpasso-twin-2026-01-20.json'], 'the file, named by its day');
+  equal(
+    text(panel.querySelector('.twin-said')),
+    'sorpasso-twin-2026-01-20.json 파일로 내려받았어요.',
+    'and the screen says so',
+  );
 });
 
 await test('the twin of a record is kept: the screen shows it again, and it is how that record stands in a battle', () => {

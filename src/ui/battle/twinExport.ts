@@ -48,7 +48,8 @@ const fields = ({
   <label class="twin-colour">셔츠 색 <input type="color" name="shirt" value="${shirt}" /></label>
   <label class="twin-colour">바지 색 <input type="color" name="bottom" value="${bottom}" /></label>
   <label class="twin-colour">신발 색 <input type="color" name="shoes" value="${shoes}" /></label>
-  <p class="twin-warning">파일에는 달린 길의 위치가 그대로 들어가요. 집 앞에서 출발했다면 받는 사람이 그곳을 알 수 있어요. 이름과 날짜는 들어가지 않아요.</p>`;
+  <p class="twin-warning">파일에는 달린 길의 위치가 그대로 들어가요. 집 앞에서 출발했다면 받는 사람이 그곳을 알 수 있어요. 이름과 날짜는 들어가지 않아요.</p>
+  <p class="twin-said" role="status"></p>`;
 
 const lookOfForm = (form: HTMLFormElement): Required<TwinLook> => {
   const answers = new FormData(form);
@@ -62,17 +63,20 @@ const lookOfForm = (form: HTMLFormElement): Required<TwinLook> => {
 
 /** Hands the twin file to the browser to save. `day` goes into the file's name only, so I can tell my files apart. */
 function save(run: Run, day: string, form: HTMLFormElement): void {
+  // On the screen the outcome is said beside the button. The small sheet has closed by now, so it can only alert.
+  const said = form.closest('dialog') ? null : form.querySelector('.twin-said');
   let json: string;
   try {
     json = twinFileOf(run, lookOfForm(form));
   } catch (error) {
     // 김재환's writer refuses a run it would not read back (a GPS jump, for one) and says why.
     console.error(error);
-    alert(
+    const words =
       error instanceof TwinFileError
         ? `분신 파일을 만들지 못했어요. ${error.message}`
-        : '분신 파일을 만들지 못했어요.',
-    );
+        : '분신 파일을 만들지 못했어요.';
+    if (said) said.textContent = words;
+    else alert(words);
     return;
   }
   const link = document.createElement('a');
@@ -82,6 +86,7 @@ function save(run: Run, day: string, form: HTMLFormElement): void {
   link.download = `sorpasso-twin-${day}.json`;
   link.click();
   URL.revokeObjectURL(link.href);
+  if (said) said.textContent = `${link.download} 파일로 내려받았어요.`;
 }
 
 /**

@@ -1,4 +1,4 @@
-/* "My records": one list on the page's own ground. Lines part the rows; the numbers line up on the right. */
+/* "My records": one list on the page itself. Lines part the rows; the numbers line up on the right. */
 .up-panel {
   container-type: inline-size;
   width: min(100%, 1040px);
@@ -32,13 +32,15 @@
 
 .up-add {
   color: var(--ink);
-  font-weight: 500;
+  font-weight: var(--label-weight);
 }
 
+/* What went wrong with a file. Red is kept for the newest run, so this is said in the type's own colour. */
 .up-problems {
   margin: 0 0 24px;
-  padding: 0;
-  color: var(--today);
+  padding: 10px 14px;
+  border-radius: var(--r-ctl);
+  background: var(--wash);
   list-style: none;
   overflow-wrap: anywhere;
 }
@@ -65,7 +67,9 @@
   min-height: 92px;
   border-bottom: 1px solid var(--line);
   cursor: pointer;
-  transition: background-color 0.15s;
+  transition:
+    background-color 0.15s,
+    box-shadow 0.15s;
 }
 
 /* The real checkbox stays for the keyboard and screen readers; the tick beside it is what is seen. */
@@ -78,8 +82,8 @@
   display: grid;
   width: 22px;
   height: 22px;
-  border: 1.5px solid #869093;
-  border-radius: 4px;
+  border: 1.5px solid var(--bar);
+  border-radius: var(--r-ctl);
   place-items: center;
   transition:
     background-color 0.12s,
@@ -90,11 +94,11 @@
   width: 10px;
   height: 5px;
   margin-top: -3px;
-  border: solid var(--ground);
+  border: solid var(--paper);
   border-width: 0 0 2px 2px;
   content: '';
   opacity: 0;
-  transform: rotate(-45deg) scale(0.6);
+  transform: rotate(-45deg) scale(0.9);
   transition:
     transform 0.16s var(--ease),
     opacity 0.1s;
@@ -118,7 +122,7 @@
 .up-glyph {
   width: 48px;
   height: 48px;
-  color: #869093;
+  color: var(--bar);
   transition: color 0.15s;
 }
 
@@ -136,8 +140,7 @@
 .up-main b {
   display: block;
   font-size: 18px;
-  font-weight: 600;
-  letter-spacing: -0.02em;
+  font-weight: 400;
 }
 
 .up-main small {
@@ -157,9 +160,7 @@
 
 .up-time {
   color: var(--ink);
-  font-size: 24px;
-  font-weight: 500;
-  letter-spacing: -0.03em;
+  font-size: 18px;
 }
 
 .up-off {
@@ -188,11 +189,11 @@
   gap: 22px;
   padding: 18px max(40px, calc((100% - 960px) / 2));
   border-top: 1px solid var(--line);
-  background: var(--ground);
+  background: var(--paper);
   color: var(--sub);
 }
 
-@media (hover: hover) {
+@media (hover: hover) and (pointer: fine) {
   .up-row:not(.up-off):hover {
     background: var(--hover);
   }
@@ -245,10 +246,15 @@
     grid-column: 2 / 4;
   }
 
+  /* The question it asks before it deletes is long: here it breaks over lines, so the date keeps its room. */
   .up-forget {
     grid-column: 4;
     grid-row: 1;
     justify-self: end;
+    max-width: 4.6em;
+    font-size: 13px;
+    line-height: 1.3;
+    text-align: right;
   }
 
   .up-c {
@@ -264,17 +270,16 @@
   }
 
   .up-time {
-    font-size: 20px;
+    font-size: 16px;
   }
 }
 
 /*
- * Inside the app (the records list, the battle line-up): the same panel laid out as cards. The list on the left;
- * on the right the card with the one button, and the place to add a file.
+ * Inside the app (the records list, the battle line-up): the list on the left as plain rows, and beside it, with no
+ * box round it, what is picked and the one button. Both hang from the same fine line. Only the place a file is
+ * dropped on has an edge, because it is a thing to drop onto.
  */
 .hm-view .up-panel {
-  /* The lists stand on a card. */
-  --ground: var(--card);
   display: grid;
   grid-template:
     'title title' auto
@@ -283,8 +288,8 @@
     'list foot' auto
     'list add' auto
     'list kept' 1fr
-    'note note' auto / minmax(0, 1fr) 360px;
-  gap: 0 16px;
+    'note note' auto / minmax(0, 1fr) 320px;
+  gap: 0 48px;
   width: auto;
   min-height: 0;
   margin: 0;
@@ -297,105 +302,96 @@
 
 .hm-view .up-head h1 {
   grid-area: title;
-  font-size: 32px;
-  font-weight: 850;
 }
 
 .hm-view .up-hint {
   grid-area: hint;
-  padding: 4px 0 18px;
+  padding: 4px 0 24px;
 }
 
 .hm-view .up-problems {
   grid-area: problems;
   margin: 0 0 16px;
-  padding: 12px 16px;
-  border-radius: 16px;
-  background: var(--ink);
-  color: var(--page);
 }
 
 .hm-view .up-list {
   grid-area: list;
   align-self: start;
-  min-height: 424px;
-  padding: 6px 24px;
-  border: 0;
-  border-radius: 26px;
-  background: var(--ground);
 }
 
-.hm-view .up-dragging .up-list,
+/* A file held over the screen: the place it goes shows it is ready. */
+.hm-view .up-dragging .up-list {
+  outline: 0;
+}
+
 .hm-view .up-dragging .up-add {
-  outline: 2px dashed var(--today);
-  outline-offset: -8px;
-  border-radius: 26px;
+  border-style: solid;
+  border-color: var(--ink);
+  background: var(--wash);
 }
 
 .hm-view .up-row {
-  min-height: 103px;
-  margin: 0 -12px;
-  padding: 0 12px;
+  grid-template-columns: 22px 32px minmax(0, 1fr) 88px 64px 72px auto;
+  gap: 20px;
+  min-height: 56px;
 }
 
-.hm-view .up-row:last-child {
-  border-bottom: 0;
+.hm-view .up-glyph {
+  width: 32px;
+  height: 32px;
 }
 
-.hm-view .up-time {
-  font-family: 'Archivo', 'Pretendard Variable', sans-serif;
-  font-stretch: 112%;
-  font-variant-numeric: tabular-nums;
-  font-weight: 800;
+.hm-view .up-main b {
+  font-size: 16px;
+}
+
+.hm-view .up-main small {
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.hm-view .up-c {
+  font-size: 15px;
+}
+
+.hm-view .up-c.up-time {
+  font-size: 16px;
+}
+
+.hm-view .up-forget {
+  font-size: 14px;
 }
 
 .hm-view .up-empty {
-  display: grid;
-  min-height: 412px;
-  padding: 0 40px;
+  max-width: 44ch;
+  padding: 20px 0 24px;
   border: 0;
-  place-items: center;
-  text-align: center;
 }
 
-/* The card with the one button: what is picked, and what pressing it does. */
+/* What is picked, and what pressing the one button does. */
 .hm-view .up-foot {
-  position: relative;
+  position: static;
   display: flex;
   flex-direction: column;
   grid-area: foot;
   align-items: stretch;
-  justify-content: space-between;
-  gap: 18px;
-  min-height: 168px;
-  padding: 22px 24px 20px;
-  border: 0;
-  border-radius: 26px;
-  background: var(--ink);
-  color: var(--page);
-  overflow: hidden;
+  justify-content: flex-start;
+  gap: 14px;
+  padding: 16px 0 0;
+  border-top: 1px solid var(--line);
+  background: none;
 }
 
 .hm-view .up-count {
-  font-size: 26px;
-  font-weight: 900;
-  letter-spacing: -0.045em;
-  line-height: 1.2;
+  color: var(--ink);
+  font-weight: var(--label-weight);
+  line-height: 1.4;
 }
 
 .hm-view .up-count:empty::before {
+  color: var(--sub);
+  font-weight: 400;
   content: '기록을 골라 주세요';
-}
-
-.hm-view .up-start {
-  position: relative;
-  background: var(--page);
-  color: var(--ink);
-}
-
-.hm-view .up-start:disabled {
-  background: color-mix(in srgb, var(--page) 14%, transparent);
-  color: color-mix(in srgb, var(--page) 50%, transparent);
 }
 
 /* Where a file goes in: pressed, or dropped anywhere on the screen. */
@@ -404,28 +400,43 @@
   grid-area: add;
   align-content: center;
   justify-items: start;
-  gap: 4px;
-  min-height: 104px;
-  margin-top: 16px;
-  padding: 0 24px;
-  border: 1.5px dashed color-mix(in srgb, var(--ink) 28%, transparent);
-  border-radius: 26px;
-  font-size: 17px;
-  font-weight: 700;
+  gap: 2px;
+  min-height: 88px;
+  margin-top: 32px;
+  padding: 0 20px;
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--r-panel);
   text-align: left;
+  transition:
+    background-color 0.15s,
+    border-color 0.15s;
 }
 
 .hm-view .up-add::after {
   color: var(--sub);
   font-size: 13px;
-  font-weight: 500;
-  content: 'GPX · FIT 파일. 끌어다 놓아도 돼요.';
+  font-weight: 400;
+  content: 'GPX나 FIT 파일. 끌어다 놓아도 돼요.';
 }
 
 .hm-view .up-note {
   grid-area: note;
-  margin-top: 14px;
+  margin-top: 20px;
   font-size: 13px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  /* The wash under the pointer reaches a little past the row, so its words do not touch the edge of it. */
+  .hm-view .up-row:not(.up-off):hover {
+    box-shadow:
+      -8px 0 0 var(--hover),
+      8px 0 0 var(--hover);
+  }
+
+  .hm-view .up-add:hover {
+    border-color: color-mix(in oklab, var(--ink) 40%, transparent);
+    background: var(--wash);
+  }
 }
 
 @media (max-width: 1000px) {
@@ -438,16 +449,14 @@
     margin-top: 16px;
   }
 
-  .hm-view .up-list,
-  .hm-view .up-empty {
-    min-height: 0;
-  }
-
-  .hm-view .up-empty {
-    padding: 48px 20px;
-  }
-
   .hm-view .up-add {
     width: 100%;
+  }
+}
+
+/* Less motion: the tick appears, it does not turn. */
+@media (prefers-reduced-motion: reduce) {
+  .up-tick::after {
+    transition: opacity 0.1s;
   }
 }

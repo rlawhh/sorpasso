@@ -125,6 +125,9 @@ export function openPodium(
   const find = <T extends HTMLElement>(selector: string) =>
     element.querySelector<T>(selector)!;
   const closeOverlay = openOverlay(root, element);
+  // A long name is cut short in the list: the whole of it can still be read.
+  for (const name of element.querySelectorAll<HTMLElement>('.pd-list b span'))
+    name.title = name.textContent ?? '';
   const numbers = element.querySelectorAll<HTMLElement>('.pd-step');
   const nameTags = element.querySelectorAll<HTMLElement>('.pd-name');
 

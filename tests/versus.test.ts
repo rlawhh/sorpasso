@@ -13,6 +13,7 @@ import {
   metresAt,
   readVersus,
 } from '../src/ui/versus/versusData';
+import { gapTable } from '../src/ui/versus/splitTable';
 import type { UploadedRecord } from '../src/ui/upload/records';
 
 const results: string[] = [];
@@ -152,6 +153,32 @@ await test('where GPS was lost there is no number, only where each one was last 
   equal(metresAhead(versus, 1, 21), null, 'after the end');
 });
 
+await test('the table asks at the kilometre itself, not at the nearest point of the graph', () => {
+  const steady = (startMs: number) =>
+    inParts(
+      startMs,
+      Array.from({ length: 421 }, (_, second): [number, number] => [
+        second,
+        second * 5,
+      ]),
+    );
+  const versus = readVersus([steady(NOON), steady(NOON - DAY)], 12, NOON);
+  const lead = (metres: number) => leadAt(versus, 1, metres);
+  const cells = () =>
+    [
+      ...gapTable(['어제'], [lead], versus.total).matchAll(/<td>(.*?)<\/td>/g),
+    ].map(([, words]) => words);
+  equal(cells(), ['같음', '같음', '같음'], '1 km, 2 km and the end');
+  // Seen up to 998 m, and again from 1,000 m on.
+  const { samples } = versus.runs[1].track;
+  samples[199].distance = 998;
+  samples[200].distance = 1000;
+  samples[200].breakBefore = true;
+  equal(lead(997.5) === null, false, 'known just before');
+  equal(lead(1000), null, 'not known at 1 km');
+  equal(cells(), ['GPS 끊김', '같음', '같음'], '1 km was not seen');
+});
+
 await test('a graph line stops where the lead is not known', () => {
   equal(
     brokenLine([[0, 0], [1, 1], null, [3, 3], [4, 4]]),
@@ -246,6 +273,29 @@ await test('the screen opens with the result, and the graph goes back along the 
       [`5'00"`, '11:00', `5'30"`],
       'what stands out',
     );
+    // The graph's own numbers can be read as a table: seconds ahead at every kilometre and at the end.
+    const rows = [...element.querySelectorAll('.plot-table tbody tr')].map(
+      text,
+    );
+    equal(
+      [rows[0], rows[rows.length - 1]],
+      ['1 km30초 뒤', '끝30초 앞'],
+      'the graph as a table',
+    );
+    // Pointing at the graph reads it there, value first, and moves nothing.
+    const { left, width } = plot.getBoundingClientRect();
+    plot.dispatchEvent(
+      new PointerEvent('pointermove', {
+        pointerType: 'mouse',
+        clientX: left + width / 2,
+      }),
+    );
+    equal(
+      text(element.querySelector('.plot-tip')),
+      '30초1월 13일이 앞, 1.00 km',
+      'what the pointer reads',
+    );
+    equal(title(), '1월 13일이 30초 앞서요', 'the title stays');
   }));
 
 await test('different courses: the finishing times are not set against each other', () =>
@@ -355,6 +405,16 @@ await test('three runs: a lane each, set against the newest', async () => {
       'lanes half way',
     );
     equal(element.querySelectorAll('.plot-line').length, 3, 'lines');
+    equal(
+      [...element.querySelectorAll('.vs-ends li')].map(text),
+      ['1월 20일', '1월 13일', '1월 6일'],
+      'a name at the end of every line',
+    );
+    equal(
+      [...element.querySelectorAll('.plot-table thead th')].map(text),
+      ['지점', '1월 13일', '1월 6일'],
+      'the graph as a table, set against the newest',
+    );
   } finally {
     close();
     root.remove();

@@ -22,7 +22,6 @@ const root = app;
 function showStartScreen(): void {
   const home = createHomePage({
     storage: new RunStorage(),
-    onReplay: (pair) => openPairScreen(root, pair, { backTo: '홈' }),
     onCourse: (record, records) => {
       const course = openCourseScreen(root, record, {
         records,

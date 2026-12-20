@@ -35,7 +35,7 @@ export function paceTint(pace: readonly number[]): Tint {
   const values = pace.map((seconds) => -seconds);
   return {
     values,
-    colours: ['#ffc7b8', '#ff2a05'],
+    colours: ['#e8a59c', '#c92a17'],
     range: middle(values),
     text: (value) => formatPace(-value),
   };

@@ -1,5 +1,5 @@
 import { openOverlay } from '../overlay';
-import { PLOT_HEIGHT, PLOT_WIDTH } from '../plot';
+import { plain, PLOT_HEIGHT, PLOT_WIDTH, probeAlong } from '../plot';
 import { formatDuration, type UploadedRecord } from '../upload/records';
 import { formatKm } from '../upload/totals';
 import { hostStage } from './hostStage';
@@ -11,12 +11,18 @@ import {
   type VersusScreen,
 } from './pairScreen';
 import { createPlayback, type Playback } from './playback';
-import { DIFFERENT_COURSE, splitTable, tableColumns } from './splitTable';
+import {
+  DIFFERENT_COURSE,
+  gapTable,
+  splitTable,
+  tableColumns,
+} from './splitTable';
 import type { Runner } from '../../twin/runner';
 import { createTrack, SHIRTS, type Track } from './stage';
 import {
   clockAt,
   finishedBefore,
+  leadAt,
   leadCurve,
   metresAhead,
   metresAt,
@@ -179,6 +185,8 @@ export function openRace(
     }),
   );
   const colours = voice.colours ?? SHIRTS.slice(0, runs.length);
+  // What only the comparison of my own runs gets: the battle is a game and reads its race off the board.
+  const own = voice === OWN_RUNS;
 
   const element = document.createElement('section');
   element.className = 'versus-screen vs-group';
@@ -194,7 +202,7 @@ export function openRace(
     ${same ? '<div class="vs-map" aria-hidden="true" inert></div>' : ''}
     <div class="vs-stage">
       <canvas aria-hidden="true"></canvas>
-      ${names.map((name) => `<div class="vs-lane"><b>${name}</b><span></span></div>`).join('')}
+      ${names.map((name) => `<div class="vs-lane"><b>${plain(name)}</b><span></span></div>`).join('')}
       <p class="vs-wait" role="status">분신을 불러오는 중이에요</p>
     </div>
     <div class="vs-race">
@@ -202,12 +210,26 @@ export function openRace(
       <div class="plot" tabindex="0" role="slider" aria-label="달린 거리"
         aria-valuemin="0" aria-valuemax="${Math.round(total)}">
         <svg viewBox="0 0 ${PLOT_WIDTH} ${PLOT_HEIGHT}" preserveAspectRatio="none" aria-hidden="true"></svg>
-        <span class="vs-ahead" ${Math.max(...all) < SIDE_S ? 'hidden' : ''}>${names[0]}보다 앞</span>
-        <span class="vs-ahead vs-below" ${Math.min(...all) > -SIDE_S ? 'hidden' : ''}>${names[0]}보다 뒤</span>
+        <span class="vs-ahead" ${Math.max(...all) < SIDE_S ? 'hidden' : ''}>${plain(names[0])}보다 앞</span>
+        <span class="vs-ahead vs-below" ${Math.min(...all) > -SIDE_S ? 'hidden' : ''}>${plain(names[0])}보다 뒤</span>
         <i class="plot-cut"></i>
       </div>
+      ${own ? '<svg class="vs-leads" aria-hidden="true"></svg>' : ''}
       <ol class="vs-ends" aria-hidden="true"></ol>
       ${splitTable(versus, colours)}
+      ${
+        own
+          ? gapTable(
+              names.slice(1),
+              runs
+                .slice(1)
+                .map(
+                  (_, i) => (metres: number) => leadAt(versus, i + 1, metres),
+                ),
+              total,
+            )
+          : ''
+      }
     </div>
   `;
   const find = <T extends Element = HTMLElement>(selector: string) =>
@@ -227,12 +249,22 @@ export function openRace(
   const ends = curves.map(
     (curve) => (y(carried(curve)[STEPS]) / 100) * GRAPH_PX,
   );
-  find('.vs-ends').innerHTML = spreadOut(ends, NAME_PX, GRAPH_PX)
+  const tops = spreadOut(ends, NAME_PX, GRAPH_PX);
+  find('.vs-ends').innerHTML = tops
     .map(
       (top, i) =>
-        `<li style="top:${top}px"><i style="background:${colours[i]}"></i>${names[i]}</li>`,
+        `<li style="top:${top}px"><i style="background:${colours[i]}"></i>${plain(names[i])}</li>`,
     )
     .join('');
+  // A name moved away from the end of its line is tied back to it.
+  if (own)
+    find('.vs-leads').innerHTML = tops
+      .map((top, i) =>
+        Math.abs(top - ends[i]) < 1
+          ? ''
+          : `<path d="M0 ${ends[i].toFixed(1)}L10 ${top.toFixed(1)}" />`,
+      )
+      .join('');
 
   const map = same
     ? createMiniMap(
@@ -250,6 +282,33 @@ export function openRace(
     { seconds: voice.seconds, onEnd: voice.ended },
   );
   const lanes = element.querySelectorAll<HTMLElement>('.vs-lane');
+  // Found once: `show` runs on every frame of a replay.
+  const plot = find('.plot');
+  const titleEl = find('.vs-title');
+  const subEl = find('.vs-sub');
+  const cut = find('.plot-cut');
+  // Pointing at the graph reads every line there; only pressing or dragging moves the runners.
+  if (own)
+    probeAlong(
+      plot,
+      (share) =>
+        curves.map((curve, i) => {
+          const lead = curve[Math.round(share * STEPS)];
+          return {
+            colour: colours[i],
+            value:
+              i === 0
+                ? '기준'
+                : lead === null
+                  ? 'GPS 끊김'
+                  : Math.round(lead) === 0
+                    ? '나란히'
+                    : `${Math.abs(Math.round(lead))}초 ${lead > 0 ? '앞' : '뒤'}`,
+            label: names[i],
+          };
+        }),
+      () => playback.metres / total,
+    );
 
   function show(): void {
     const { metres } = playback;
@@ -285,16 +344,13 @@ export function openRace(
       total,
     };
     const text = voice.title(moment, formatKm(metres));
-    find('.vs-title').textContent = text;
-    find('.vs-sub').textContent =
+    titleEl.textContent = text;
+    subEl.textContent =
       `${formatKm(metres)}, ${formatDuration(clock * 1000)}` +
       voice.aside(moment);
-    find('.plot-cut').style.left = `${(metres / total) * 100}%`;
-    find('.plot').setAttribute('aria-valuenow', String(Math.round(metres)));
-    find('.plot').setAttribute(
-      'aria-valuetext',
-      `${formatKm(metres)}, ${text}`,
-    );
+    cut.style.left = `${(metres / total) * 100}%`;
+    plot.setAttribute('aria-valuenow', String(Math.round(metres)));
+    plot.setAttribute('aria-valuetext', `${formatKm(metres)}, ${text}`);
     runs.forEach((run, i) => {
       map?.move(i, run, metresAt(run, clock));
       lanes[i].lastElementChild!.textContent = voice.lane(i, moment);

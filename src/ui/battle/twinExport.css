@@ -1,25 +1,40 @@
 /*
- * My twin: who it is and what it wears. As a screen of the app the twin stands in a card of its own beside the
+ * My twin: who it is and what it wears. As a screen of the app the twin stands on a stage of its own beside the
  * questions; as a small sheet (from a course) only the questions are asked.
  */
 .twin-export {
   width: min(100% - 32px, 480px);
   padding: 28px;
   border: 0;
-  border-radius: 26px;
-  background: var(--card);
+  border-radius: var(--r-panel);
+  background: var(--paper);
+  box-shadow: 0 12px 40px color-mix(in oklab, var(--ink) 22%, transparent);
   color: var(--ink);
+  transition:
+    opacity 0.2s var(--ease),
+    transform 0.2s var(--ease);
 }
 
 .twin-export::backdrop {
-  background: rgb(0 0 0 / 0.5);
+  background: color-mix(in oklab, var(--ink) 50%, transparent);
+  transition: opacity 0.2s var(--ease);
+}
+
+/* The sheet comes in from a little smaller; it stays in the middle, where it is not tied to any one button. */
+@starting-style {
+  .twin-export[open] {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+
+  .twin-export[open]::backdrop {
+    opacity: 0;
+  }
 }
 
 .twin-export h2 {
   margin: 0 0 8px;
-  font-size: 24px;
-  font-weight: 850;
-  letter-spacing: -0.04em;
+  font-size: 22px;
 }
 
 .twin-export p,
@@ -41,8 +56,7 @@
   margin-bottom: 10px;
   padding: 0;
   color: var(--sub);
-  font-size: 13.5px;
-  font-weight: 650;
+  font-size: 14px;
 }
 
 /* The real radio stays for the keyboard and screen readers; the chip over it is what is seen. */
@@ -54,12 +68,12 @@
 .twin-who span {
   display: grid;
   min-width: 68px;
-  height: 40px;
-  padding: 0 14px;
-  border-radius: 22px;
-  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--ink) 45%, transparent);
-  font-size: 14.5px;
-  font-weight: 650;
+  height: 44px;
+  padding: 0 16px;
+  border-radius: var(--r-chip);
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+  font-size: 15px;
+  font-weight: var(--label-weight);
   place-items: center;
   cursor: pointer;
   transition:
@@ -70,7 +84,7 @@
 .twin-who input:checked + span {
   background: var(--ink);
   box-shadow: none;
-  color: var(--page);
+  color: var(--paper);
 }
 
 .twin-who input:focus-visible + span {
@@ -84,7 +98,6 @@
   justify-content: space-between;
   min-height: 52px;
   border-top: 1px solid var(--line);
-  font-weight: 600;
 }
 
 .twin-colour input {
@@ -102,12 +115,12 @@
 }
 
 .twin-colour input::-webkit-color-swatch {
-  border: 2px solid color-mix(in srgb, var(--ink) 50%, transparent);
+  border: 1px solid var(--line-strong);
   border-radius: 50%;
 }
 
 .twin-colour input::-moz-color-swatch {
-  border: 2px solid color-mix(in srgb, var(--ink) 50%, transparent);
+  border: 1px solid var(--line-strong);
   border-radius: 50%;
 }
 
@@ -117,7 +130,21 @@
   padding: 16px 0 20px;
   border-top: 1px solid var(--line);
   color: var(--sub);
-  font-size: 13.5px;
+  font-size: 13px;
+}
+
+/* What came of the button: the file's name once it is saved, or why it could not be made. */
+.twin-said {
+  margin: 0 0 12px;
+  font-size: 13px;
+}
+
+.twin-form .twin-said {
+  color: var(--ink);
+}
+
+.twin-said:empty {
+  display: none;
 }
 
 .twin-actions {
@@ -127,38 +154,30 @@
   gap: 20px;
 }
 
-/* The screen. */
+/* The screen: the twin on its stage, and the questions beside it on the page itself. */
 .twin-panel {
   display: grid;
   grid-template:
     'head head' auto
     'whose whose' auto
-    'stage form' minmax(440px, calc(100svh - 262px)) / minmax(0, 1fr) 440px;
-  gap: 0 16px;
+    'stage form' minmax(440px, calc(100svh - 312px)) / minmax(0, 1fr) 400px;
+  gap: 0 48px;
 }
 
 .twin-head {
   grid-area: head;
 }
 
-.twin-head h1 {
-  font-size: 32px;
-  font-weight: 850;
-}
-
 .twin-head p {
-  margin: 4px 0 18px;
+  max-width: 72ch;
+  margin: 4px 0 24px;
 }
 
 .twin-stage {
   position: relative;
   grid-area: stage;
-  border-radius: 26px;
-  background: radial-gradient(
-    80% 70% at 50% 30%,
-    color-mix(in srgb, var(--ink) 10%, var(--card)) 0%,
-    var(--card) 72%
-  );
+  border-radius: var(--r-panel);
+  background: var(--wash);
   overflow: hidden;
 }
 
@@ -173,9 +192,6 @@
   display: flex;
   flex-direction: column;
   grid-area: form;
-  padding: 22px 24px;
-  border-radius: 26px;
-  background: var(--card);
   overflow-y: auto;
 }
 
@@ -187,6 +203,12 @@
   margin-top: auto;
 }
 
+@media (hover: hover) and (pointer: fine) {
+  .twin-who input:not(:checked) + span:hover {
+    background: var(--hover);
+  }
+}
+
 @media (max-width: 1000px) {
   .twin-panel {
     display: block;
@@ -195,5 +217,18 @@
   .twin-stage {
     height: 360px;
     margin-bottom: 16px;
+  }
+}
+
+/* Less motion: the sheet fades in where it is. */
+@media (prefers-reduced-motion: reduce) {
+  .twin-export {
+    transition: opacity 0.2s var(--ease);
+  }
+
+  @starting-style {
+    .twin-export[open] {
+      transform: none;
+    }
   }
 }
