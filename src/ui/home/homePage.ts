@@ -64,7 +64,7 @@ const NOT_FORGOTTEN = '지우지 못했어요. 아직 이 브라우저에 남아
 const ICON_UP =
   '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M5 20h14"/></svg>';
 const ICON_MARK =
-  '<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6l6 6-6 6" stroke="currentColor" opacity=".4"/><path d="M12 6l6 6-6 6" stroke="#ff4d2e"/></svg>';
+  '<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6l6 6-6 6" stroke="currentColor" opacity=".4"/><path d="M12 6l6 6-6 6" style="stroke:var(--today)"/></svg>';
 /** Made-up runs that come with the app (public/samples). */
 const SAMPLES = ['sample-run-1.gpx', 'sample-run-2.gpx'];
 const ICON_PAUSE =
@@ -107,13 +107,19 @@ export function gapPicture(
   // The words stand over the crossing, on the side of the level line that has room for them.
   const over = MID >= H / 2;
   const [here, where] = over ? [MID - 44, MID - 64] : [MID + 66, MID + 46];
-  const passing =
+  // The mark of the passing is drawn with the curve; its words are a picture of their own, laid over the veil that
+  // pales what has not been run yet, so they can always be read.
+  const mark =
     cross === null
       ? ''
-      : `<circle cx="${cross.toFixed(1)}" cy="${MID.toFixed(1)}" r="5.5" class="hm-cross"/>
-         <path d="M${cross.toFixed(1)} ${(MID + (over ? -9 : 9)).toFixed(1)}V${(MID + (over ? -38 : 38)).toFixed(1)}" class="hm-stem"/>
-         <text x="${(cross + (cross > W / 2 ? -8 : 8)).toFixed(1)}" y="${here.toFixed(1)}" text-anchor="${cross > W / 2 ? 'end' : 'start'}" class="hm-here">${faster ? '여기서 앞질렀어요' : '여기서 따라잡혔어요'}</text>
-         <text x="${(cross + (cross > W / 2 ? -8 : 8)).toFixed(1)}" y="${where.toFixed(1)}" text-anchor="${cross > W / 2 ? 'end' : 'start'}" class="hm-where">${formatKm(passed! * total, 1)}</text>`;
+      : `<path d="M${cross.toFixed(1)} ${(MID + (over ? -9 : 9)).toFixed(1)}V${(MID + (over ? -38 : 38)).toFixed(1)}" class="hm-stem"/>
+         <circle cx="${cross.toFixed(1)}" cy="${MID.toFixed(1)}" r="5.5" class="hm-cross"/>`;
+  const beside = `x="${((cross ?? 0) + ((cross ?? 0) > W / 2 ? -8 : 8)).toFixed(1)}" text-anchor="${(cross ?? 0) > W / 2 ? 'end' : 'start'}"`;
+  const words =
+    cross === null
+      ? ''
+      : `<text ${beside} y="${here.toFixed(1)}" class="hm-here">${faster ? '여기서 앞질렀어요' : '여기서 따라잡혔어요'}</text>
+         <text ${beside} y="${where.toFixed(1)}" class="hm-where">${formatKm(passed! * total, 1)}</text>`;
   // How it ended, written at the end of the line: the picture alone must say which way and by how much.
   const last = shape[shape.length - 1];
   const ending =
@@ -130,9 +136,9 @@ export function gapPicture(
     <path d="${area}" class="hm-behind" clip-path="url(#hm-down)"/>
     <path d="M0 ${MID.toFixed(1)}H${W}" class="hm-level"/>
     <path d="${line}" class="hm-line"/>
-    ${passing}
-    ${ending}
-  </svg>`;
+    ${mark}
+  </svg>
+  <svg viewBox="0 -10 ${W} ${H + 20}" class="hm-words" aria-hidden="true">${words}${ending}</svg>`;
 }
 
 /** "3 km", or what is left at the end: "마지막 0.62 km". */
@@ -287,8 +293,7 @@ export function createHomePage(options: HomeOptions = {}): HTMLElement {
   /** The way into the game. Quiet here: only the battle itself looks like a game. */
   const battleCard = () => `
     <section class="hm-panel hm-invite">
-      <h2 class="hm-k">대결</h2>
-      <b>친구랑 붙어 보기</b>
+      <h2 class="hm-k">친구랑 붙어 보기</h2>
       <p>친구의 기록이나 분신 파일을 올리면 네 명까지 같이 달려요.</p>
       <button type="button" class="btn-line hm-battle">대결하러 가기</button>
     </section>`;
@@ -393,7 +398,7 @@ export function createHomePage(options: HomeOptions = {}): HTMLElement {
         <section class="hm-view hm-home">
           <header class="hm-top">
             <div class="hm-verdict">
-              <p class="hm-lead" aria-live="off">${said ? said.lead : days[0]}</p>
+              <p class="hm-lead">${said ? said.lead : days[0]}</p>
               <h1>${said ? said.head : `${formatKm(newest.metres)}를 달렸어요`}</h1>
               <p class="hm-say">${said ? said.say : '같은 길을 한 번 더 달리면 지난 나와 나란히 달리게 할 수 있어요.'}</p>
             </div>
@@ -493,7 +498,7 @@ export function createHomePage(options: HomeOptions = {}): HTMLElement {
               <h2 class="hm-k">${month + 1}월에 달린 거리</h2>
               <div class="hm-mid">${formatKm(inMonth.reduce((sum, { metres }) => sum + metres, 0))}</div>
               <p class="hm-count">${inMonth.length}번 달렸어요</p>
-              <div class="hm-weeks">${weeks.map((metres, i) => `<div><i style="height:${Math.max((metres / most) * 100, 4).toFixed(0)}%"${i === 3 ? ' class="hm-this"' : ''}></i><small>${['3주 전', '2주 전', '지난주', '이번 주'][i]}</small></div>`).join('')}</div>
+              <div class="hm-weeks">${weeks.map((metres, i) => `<div><i style="height:${((metres / most) * 100).toFixed(0)}%"${i === 3 ? ' class="hm-this"' : ''}></i><small>${['3주 전', '2주 전', '지난주', '이번 주'][i]}</small></div>`).join('')}</div>
             </section>
             ${battleCard()}
           </div>
@@ -729,21 +734,7 @@ export function createHomePage(options: HomeOptions = {}): HTMLElement {
     const { runs, total, names } = versus;
     const find = <T extends HTMLElement>(selector: string) =>
       page.querySelector<T>(selector)!;
-    const [
-      lead,
-      apart,
-      flash,
-      clock,
-      at,
-      now,
-      fill,
-      knob,
-      veil,
-      cut,
-      play,
-      speed,
-    ] = [
-      '.hm-lead',
+    const [apart, flash, clock, at, now, fill, knob, veil, cut, play, speed] = [
       '.hm-apart',
       '.hm-flash',
       '.hm-clock',
@@ -819,8 +810,6 @@ export function createHomePage(options: HomeOptions = {}): HTMLElement {
               : Math.abs(ahead) < 0.5
                 ? '나란히'
                 : who(ahead);
-      lead.textContent = done ? said.lead : `${formatKm(metres)} · ${live}`;
-      lead.classList.toggle('hm-behind-now', !done && (ahead ?? 0) < -0.5);
       apart.textContent =
         Math.abs(gap) < 1 ? '나란히' : `${Math.round(Math.abs(gap))} m 차이`;
       now.textContent = live;

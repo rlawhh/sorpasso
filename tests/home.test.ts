@@ -504,9 +504,9 @@ await test('one bar moves everything: the start, a spot on the way and the finis
   for (let k = 0; k < 50; k++) key('ArrowRight');
   equal(now(), '12월 6일이 30초 앞', 'after 1 km');
   equal(
-    text(page.querySelector('.hm-lead')).startsWith('1.00 km'),
+    /km 지점에서$/.test(text(page.querySelector('.hm-lead'))),
     true,
-    'the line above the headline follows',
+    'the verdict above stays the verdict: the moment is said in the bar',
   );
   equal(
     page.querySelectorAll('.hm-split.hm-on').length,
@@ -515,11 +515,6 @@ await test('one bar moves everything: the start, a spot on the way and the finis
   );
   key('End');
   equal(now(), '30초 차이로 도착', 'at the finish');
-  equal(
-    /km 지점에서$/.test(text(page.querySelector('.hm-lead'))),
-    true,
-    'the verdict is back',
-  );
   page.remove();
 });
 
