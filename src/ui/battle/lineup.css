@@ -196,7 +196,8 @@
   align-self: start;
   margin-top: 16px;
   padding: 18px 24px 8px;
-  border-radius: 26px;
+  border-radius: var(--r-panel);
+  border: 1px solid var(--line);
   background: var(--ground);
 }
 
@@ -241,7 +242,7 @@
   grid-area: cast;
   height: 260px;
   margin-bottom: 16px;
-  border-radius: 26px;
+  border-radius: var(--r-panel);
   background: linear-gradient(
     #2f93ff 0%,
     #86cbff 52%,

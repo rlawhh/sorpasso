@@ -6,7 +6,7 @@
   width: min(100% - 32px, 480px);
   padding: 28px;
   border: 0;
-  border-radius: 26px;
+  border-radius: var(--r-panel);
   background: var(--card);
   color: var(--ink);
 }
@@ -19,7 +19,7 @@
   margin: 0 0 8px;
   font-size: 24px;
   font-weight: 850;
-  letter-spacing: -0.04em;
+  letter-spacing: -0.03em;
 }
 
 .twin-export p,
@@ -56,7 +56,7 @@
   min-width: 68px;
   height: 40px;
   padding: 0 14px;
-  border-radius: 22px;
+  border-radius: var(--r-panel);
   box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--ink) 45%, transparent);
   font-size: 14.5px;
   font-weight: 650;
@@ -153,7 +153,8 @@
 .twin-stage {
   position: relative;
   grid-area: stage;
-  border-radius: 26px;
+  border-radius: var(--r-panel);
+  border: 1px solid var(--line);
   background: radial-gradient(
     80% 70% at 50% 30%,
     color-mix(in srgb, var(--ink) 10%, var(--card)) 0%,
@@ -174,7 +175,8 @@
   flex-direction: column;
   grid-area: form;
   padding: 22px 24px;
-  border-radius: 26px;
+  border-radius: var(--r-panel);
+  border: 1px solid var(--line);
   background: var(--card);
   overflow-y: auto;
 }

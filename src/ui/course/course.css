@@ -64,7 +64,7 @@
   margin-left: -4px;
   font-size: 76px;
   font-weight: 400;
-  letter-spacing: -0.055em;
+  letter-spacing: -0.03em;
   line-height: 1;
 }
 
@@ -186,7 +186,7 @@
   width: 220px;
   margin: 0 0 0 -110px;
   padding: 8px 14px;
-  border-radius: 20px;
+  border-radius: var(--r-panel);
   background: var(--ground);
   font-size: 13px;
   font-weight: 600;
@@ -380,6 +380,6 @@
 .cs-facts dd,
 .cs-splits .cs-pace {
   font-family: 'Archivo', 'Pretendard Variable', sans-serif;
-  font-stretch: 112%;
+  font-stretch: 84%;
   font-weight: 800;
 }

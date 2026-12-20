@@ -310,7 +310,7 @@
   grid-area: problems;
   margin: 0 0 16px;
   padding: 12px 16px;
-  border-radius: 16px;
+  border-radius: var(--r-panel);
   background: var(--ink);
   color: var(--page);
 }
@@ -320,8 +320,8 @@
   align-self: start;
   min-height: 424px;
   padding: 6px 24px;
-  border: 0;
-  border-radius: 26px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-panel);
   background: var(--ground);
 }
 
@@ -329,7 +329,7 @@
 .hm-view .up-dragging .up-add {
   outline: 2px dashed var(--today);
   outline-offset: -8px;
-  border-radius: 26px;
+  border-radius: var(--r-panel);
 }
 
 .hm-view .up-row {
@@ -344,7 +344,7 @@
 
 .hm-view .up-time {
   font-family: 'Archivo', 'Pretendard Variable', sans-serif;
-  font-stretch: 112%;
+  font-stretch: 84%;
   font-variant-numeric: tabular-nums;
   font-weight: 800;
 }
@@ -370,7 +370,7 @@
   min-height: 168px;
   padding: 22px 24px 20px;
   border: 0;
-  border-radius: 26px;
+  border-radius: var(--r-panel);
   background: var(--ink);
   color: var(--page);
   overflow: hidden;
@@ -379,7 +379,7 @@
 .hm-view .up-count {
   font-size: 26px;
   font-weight: 900;
-  letter-spacing: -0.045em;
+  letter-spacing: -0.03em;
   line-height: 1.2;
 }
 
@@ -409,7 +409,7 @@
   margin-top: 16px;
   padding: 0 24px;
   border: 1.5px dashed color-mix(in srgb, var(--ink) 28%, transparent);
-  border-radius: 26px;
+  border-radius: var(--r-panel);
   font-size: 17px;
   font-weight: 700;
   text-align: left;
