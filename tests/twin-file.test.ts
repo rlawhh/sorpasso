@@ -151,6 +151,72 @@ test('Reject invalid gap flags, gap speed and missing samples', () => {
   );
 });
 
+test('Reject excessive distance increases even when distance never decreases', () => {
+  for (const index of [1, 3, 4, record.samples.length - 1]) {
+    rejects((value) => {
+      for (const sample of value.record.samples.slice(index)) {
+        sample.distance += 1000;
+      }
+    });
+  }
+});
+
+test('The 100 m per sample distance limit also applies when exporting', () => {
+  const first = { lng: 125, lat: 33, speed: 0, distance: 0, elevation: null };
+  const last = { ...first, distance: 100 };
+  const boundary = { durationSeconds: 1, samples: [first, last] };
+  assert(
+    parseTwinFile(serializeTwinFile({ ...input, record: boundary })).record
+      .samples[1].distance === 100,
+  );
+  last.distance = 100.01;
+  try {
+    serializeTwinFile({ ...input, record: boundary });
+    throw new Error('Excessive distance accepted on export');
+  } catch (error) {
+    assert(error instanceof TwinFileError);
+  }
+});
+
+test('Keep observed distance at fractional GPS gaps and short sections', () => {
+  const at = (timestampMs: number, metres: number) =>
+    point(timestampMs, 33 + metres / 111_195, 125);
+  const shortSections = normalizeGpx({
+    name: null,
+    segments: [
+      [at(0, 0), at(400, 1)],
+      [at(1200, 50), at(1500, 51)],
+      [at(3000, 90), at(4000, 94)],
+    ],
+  });
+  assert(shortSections.samples[1].gap && shortSections.samples[2].gap);
+  assert(shortSections.samples[2].distance > shortSections.samples[1].distance);
+  const fractionalBreak = normalizeGpx({
+    name: null,
+    segments: [
+      [at(0, 0), at(1200, 3)],
+      [at(1600, 100), at(2500, 104)],
+    ],
+  });
+  assert(fractionalBreak.samples[2].breakBefore);
+  assert(
+    fractionalBreak.samples[2].distance > fractionalBreak.samples[1].distance,
+  );
+  for (const normalized of [shortSections, fractionalBreak]) {
+    const restored = parseTwinFile(
+      serializeTwinFile({ ...input, record: normalized }),
+    );
+    assert(restored.record.durationSeconds === normalized.durationSeconds);
+    assert(
+      restored.record.samples.every((sample, i) =>
+        Object.entries(normalized.samples[i]).every(
+          ([key, value]) => sample[key as keyof typeof sample] === value,
+        ),
+      ),
+    );
+  }
+});
+
 const output = document.querySelector('#results');
 if (!output) throw new Error('Missing test output');
 output.textContent = `${results.join('\n')}\nTOTAL ${results.length}; FAILED ${failures}`;
