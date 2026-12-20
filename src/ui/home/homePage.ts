@@ -38,6 +38,7 @@ import { createChange } from './change';
 import { createOpening, type Opening } from './opening';
 import { createPlayer, type Player } from './player';
 import { askTwice } from '../twice';
+import type { Passage } from '../passage';
 import { readLook, readPerson, type PersonLook } from '../battle/looks';
 import { HOURS, LIGHTS, skyline, type Hour } from '../stadium';
 import { hourAt } from '../daylight';
@@ -71,6 +72,8 @@ export interface HomeOptions {
   onTwin?(run: RecordRun): void;
   /** Makes the screen of the twin of a run, shown inside the app under its tab: every record has its own. Asked once for a run. */
   twin?(run: RecordRun): HTMLElement;
+  /** How one screen becomes another (passage.ts). Left out, it is there at once. */
+  passage?: Passage;
 }
 
 const NOT_KEPT =
@@ -238,6 +241,8 @@ export function createHomePage(options: HomeOptions = {}): HTMLElement {
   let course: CourseMap | null = null;
   let watching: IntersectionObserver | null = null;
   let drawn = 0;
+  /** Opens a screen of the page as it stands, without drawing it anew. */
+  let reopen: ((to: typeof view) => void) | null = null;
   function closeStage(): void {
     drawn++;
     closers.forEach((close) => close());
@@ -691,15 +696,23 @@ export function createHomePage(options: HomeOptions = {}): HTMLElement {
         ),
       { passive: true },
     );
+    /** Another screen, the way there included: the battle is another world, with a way in and a way out. */
     const go = (to: typeof view): void => {
+      if (!views[to]) return;
+      if (to === view || !options.passage) {
+        void enter(to);
+        return;
+      }
+      options.passage.go(
+        () => enter(to),
+        to === 'battle' ? 'in' : view === 'battle' ? 'out' : undefined,
+      );
+    };
+    const enter = (to: typeof view): void | Promise<void> => {
       const shown = views[to];
       if (!shown) return;
       // Records may have been thrown away on the list: the store is read again before anything else is shown.
-      if (view === 'records' && to !== 'records') {
-        view = to;
-        void restore();
-        return;
-      }
+      if (view === 'records' && to !== 'records') return restore(to);
       view = to;
       for (const screen of Object.values(views))
         if (screen) screen.hidden = screen !== shown;
@@ -788,8 +801,17 @@ export function createHomePage(options: HomeOptions = {}): HTMLElement {
     const kept = view;
     view = 'home';
     cover(views.home!);
-    if (kept !== 'home' && views[kept]) go(kept);
+    if (kept !== 'home') void enter(kept);
     const dress = openHome(latest, all);
+    reopen = (to) => void enter(to);
+    const mine = latest[0] && readLook(latest[0].record.id);
+    options.passage?.prepare({
+      person: clothesOf(latest[0]),
+      figure: mine ?? {
+        character: 'female-c',
+        shirt: clothesOf(latest[0]).shirt,
+      },
+    });
     if (!newest) return;
     const everyone = all.map(({ record }) => record);
     on('.hm-twin', () => (options.twin ? go('me') : options.onTwin?.(newest)));
@@ -1351,13 +1373,22 @@ export function createHomePage(options: HomeOptions = {}): HTMLElement {
   }
 
   /** What the store holds now. */
-  async function restore(): Promise<void> {
+  /** Reads the store again. `to` is the screen to show then; the page is only drawn anew when the records are others. */
+  async function restore(to?: typeof view): Promise<void> {
+    const ids = () => records.map(({ id }) => id).join();
+    const had = ids();
     try {
       const kept = await storage?.listRuns();
       if (kept) records = [...kept];
     } catch (error) {
       console.error(error);
     }
+    if (to) view = 'home';
+    if (to && reopen && ids() === had) {
+      reopen(to);
+      return;
+    }
+    if (to) view = to;
     show();
   }
 

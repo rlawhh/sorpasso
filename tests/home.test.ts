@@ -454,6 +454,37 @@ await test('home turns from run to run: the numbers, the words and the light go 
   page.remove();
 });
 
+await test('the battle has a way in and a way out, and coming from the list draws nothing anew', async () => {
+  const ways: (string | undefined)[] = [];
+  const page = createHomePage({
+    storage: memory([madeUp(Date.UTC(2026, 11, 13, 3), [300, 300])]),
+    battle: () => document.createElement('section'),
+    records: () => document.createElement('section'),
+    passage: {
+      prepare: () => {},
+      go: (change, way) => {
+        ways.push(way);
+        void change();
+      },
+    },
+  });
+  document.body.append(page);
+  await settle();
+  const picture = page.querySelector('.hm-open');
+  const seen = () => text(page.querySelector('[aria-current]'));
+  const open: string[] = [];
+  for (const tab of ['battle', 'records', 'home', 'home']) {
+    page.querySelector<HTMLElement>(`.hm-to-${tab}`)!.click();
+    await settle();
+    open.push(seen());
+  }
+  equal(open, ['대결', '기록', '홈', '홈'], 'the screens');
+  // The tab that is open already leads nowhere.
+  equal(ways, ['in', 'out', undefined], 'the ways');
+  equal(page.querySelector('.hm-open') === picture, true, 'the same picture');
+  page.remove();
+});
+
 await test('the bar lies white over the picture again whenever home comes back', async () => {
   const page = createHomePage({
     storage: memory([madeUp(NOON, [360, 300])]),

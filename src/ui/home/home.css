@@ -8,7 +8,7 @@
 .home {
   position: relative;
   display: grid;
-  grid-template-rows: 60px minmax(0, 1fr);
+  grid-template-rows: 64px minmax(0, 1fr);
   height: 100svh;
   overflow: hidden;
   background: var(--paper);
@@ -39,13 +39,12 @@
 }
 
 /*
- * The bar: the tabs of the app as words, and the one thing to do at its end. It keeps the same room for a scroll bar
- * as the screen under it, so its two ends stand on that screen's edges.
+ * The bar: the tabs of the app as words. It is as wide and as high on every screen, so no word moves when another
+ * screen is opened.
  */
 .hm-rail {
   min-width: 0;
   overflow: hidden;
-  scrollbar-gutter: stable;
   padding: 0 40px;
   border-bottom: 1px solid var(--line);
 }
@@ -142,11 +141,6 @@
 .hm-front .hm-rail,
 .hm-front .hm-strip {
   max-width: none;
-}
-
-.hm-front .hm-rail {
-  scrollbar-gutter: auto;
-  padding: 0 40px;
 }
 
 .hm-front:not(.hm-past) .hm-rail {
