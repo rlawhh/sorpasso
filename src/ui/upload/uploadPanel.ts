@@ -7,6 +7,7 @@ import {
   formatDay,
   formatDuration,
   formatLongDay,
+  formatYear,
   readRecordFiles,
   type UploadedRecord,
   type UploadProblem,
@@ -174,7 +175,9 @@ export function createUploadPanel(
       chosen.length > 1 && chosen.some((record) => !rows.get(record.id)?.moved);
     count.textContent = still
       ? NOTHING_TO_COMPARE
-      : chosen.map((record) => formatDay(record.startMs)).join(', ');
+      : chosen
+          .map(({ startMs }) => `${formatYear(startMs)} ${formatDay(startMs)}`)
+          .join(', ');
     startButton.disabled = picked.length === 0 || still;
     startButton.textContent =
       picked.length > 1 ? `${picked.length}개 비교하기` : '코스 보기';
@@ -260,7 +263,8 @@ function recordLine(record: UploadedRecord, forget: () => void): RecordRow {
   const main = document.createElement('span');
   main.className = 'up-main';
   const day = document.createElement('b');
-  day.textContent = formatLongDay(record.startMs);
+  const named = `${formatYear(record.startMs)} ${formatLongDay(record.startMs)}`;
+  day.textContent = named;
   const file = document.createElement('small');
   file.textContent = `${formatClock(record.startMs)}, ${record.fileName}`;
   // A long file name is cut short in the row: the whole of it can still be read.
@@ -277,10 +281,7 @@ function recordLine(record: UploadedRecord, forget: () => void): RecordRow {
   out.type = 'button';
   out.className = 'up-forget btn-plain';
   out.textContent = '지우기';
-  out.setAttribute(
-    'aria-label',
-    `${formatLongDay(record.startMs)} 기록 지우기`,
-  );
+  out.setAttribute('aria-label', `${named} 기록 지우기`);
   // The row is a label: without this the click would also tick its box.
   out.addEventListener('click', (event) => event.preventDefault());
   askTwice(out, forget);
