@@ -33,6 +33,7 @@ if (
 } else {
   console.log('SKIP received-twin-storage: feature not present');
 }
+suites.push('demo-integration');
 
 const dom = new JSDOM('<!doctype html><body></body>', {
   url: 'https://sorpasso.test/',
